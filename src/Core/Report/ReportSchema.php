@@ -248,6 +248,12 @@ final readonly class ReportSchema
                 ], []),
                 'heatmap' => HeatmapSchema::report(),
                 'costReport' => CostReportSchema::report(),
+                'reused' => self::object([
+                    'commit' => self::TEXT,
+                    'from' => self::TEXT,
+                    'inputs' => self::TEXT,
+                    'run' => self::TEXT,
+                ], ['run']),
             ], [
                 'sample',
                 'score',
@@ -259,6 +265,7 @@ final readonly class ReportSchema
                 'pruning',
                 'heatmap',
                 'costReport',
+                'reused',
             ]),
         ]);
     }
