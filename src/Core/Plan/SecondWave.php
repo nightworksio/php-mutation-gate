@@ -120,7 +120,7 @@ final readonly class SecondWave
         $capacity = [];
 
         foreach ($started as $number => $since) {
-            $capacity[$number] = Seconds::of(max(0.0, $limit->seconds() - $since->seconds()));
+            $capacity[$number] = Seconds::of(max(Seconds::none()->seconds(), $limit->seconds() - $since->seconds()));
         }
 
         return $capacity;
