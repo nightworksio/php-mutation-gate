@@ -200,14 +200,24 @@ final readonly class Handoff
         }
 
         $slices = MapSlices::of();
-        $beside = [];
+        /** @var Once<Contents> $killers */
+        $killers = new Once();
+        /** @var Once<Contents|NotGiven> $subsumed */
+        $subsumed = new Once();
 
         foreach ($plan as $shard) {
             $considered = Units::of(...$considered, ...$shard->units());
             $files = $this->filesOf($shard->units(), $map);
             $slices = $slices->with(MapSlice::of($this->fileOf($shard->id()), $files));
-            $beside[self::keyOf($files)] ??= self::besideFiles($files, $history, $held);
-            $wrote = $this->besideShard($shard, ...$beside[self::keyOf($files)]);
+            $key = $this->keyOf($files);
+            $wrote = $this->besideShard(
+                $shard,
+                $killers->of(
+                    $key,
+                    static fn(): Contents => Contents::of(KillHistoryFile::encode($history->onlyIn($files))),
+                ),
+                $subsumed->of($key, static fn(): Contents|NotGiven => self::subsumedIn($files, $held)),
+            );
 
             if ($wrote instanceof CannotJudge) {
                 return $wrote;
@@ -240,13 +250,19 @@ final readonly class Handoff
             ? $this->engine->split(CoverageMapFile::in(Workspace::coverage()), $slices)
             : NotWritten::because(self::NO_ENGINE);
 
-        $encoded = [];
+        /** @var Once<Contents> $encoded */
+        $encoded = new Once();
 
         foreach ($split instanceof Written ? [] : $slices as $slice) {
-            $encoded[self::keyOf($slice->files())] ??= Contents::of(
-                CoverageMapFile::encode($text->onlyFor($slice->files()), Unplaced::map(), level: $this->level),
+            $wrote = $this->project->write(
+                $slice->into(),
+                $encoded->of(
+                    $this->keyOf($slice->files()),
+                    fn(): Contents => Contents::of(
+                        CoverageMapFile::encode($text->onlyFor($slice->files()), Unplaced::map(), level: $this->level),
+                    ),
+                ),
             );
-            $wrote = $this->project->write($slice->into(), $encoded[self::keyOf($slice->files())]);
 
             if ($wrote instanceof CannotJudge) {
                 return $wrote;
@@ -256,19 +272,10 @@ final readonly class Handoff
         return $split;
     }
 
-    /**
-     * What a shard of these files is handed beside its map: the history of
-     * their functions, and which mutant subsumes which in them where its run
-     * holds the subsumed back; written once for every shard of the same files.
-     *
-     * @return array{Contents, Contents|NotGiven}
-     */
-    private static function besideFiles(Paths $files, KillHistory $history, Subsumption|NotGiven $held): array
+    /** Which mutant subsumes which in these files, as a shard is handed it; nothing where the run holds none. */
+    private static function subsumedIn(Paths $files, Subsumption|NotGiven $held): Contents|NotGiven
     {
-        return [
-            Contents::of(KillHistoryFile::encode($history->onlyIn($files))),
-            $held instanceof Subsumption ? Contents::of(SubsumptionFile::encode($held->onlyIn($files))) : $held,
-        ];
+        return $held instanceof Subsumption ? Contents::of(SubsumptionFile::encode($held->onlyIn($files))) : $held;
     }
 
     /** What a shard is handed beside its map (see besideFiles), written for it. */
@@ -282,7 +289,7 @@ final readonly class Handoff
     }
 
     /** What the same files are known by, wherever they are listed again. */
-    private static function keyOf(Paths $files): string
+    private function keyOf(Paths $files): string
     {
         $listed = [];
 
