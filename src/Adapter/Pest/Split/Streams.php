@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest\Split;
 
-use function array_diff_key;
 use function array_keys;
 use function count;
 use function getcwd;
@@ -24,7 +23,6 @@ use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\RunningProcesses;
 use NightWorksIO\MutationGate\Core\Test\TestPart;
 use Pest\Mutate\MutationSuite;
-use Pest\Mutate\MutationTest;
 
 use function sprintf;
 
@@ -128,15 +126,13 @@ final readonly class Streams
         StreamPasses::ended($results, Step::FirstPass, microtime(as_float: true) - $from, count($sites), $bound);
         [$again, $left] = new SecondPass($sites, $covering, $held, $cheapest)->of($byId, $unrun, $verdicts, $settings);
         $settled = $settings->pace()->earlyVerdicts ? SettledFirst::of($byId, $covering, $again, $left) : [];
-        self::given($verdicts, $settled, $covering);
+        $giving = new Giving($byId, $covering);
+        $giving->to($verdicts, $settled);
         $from = microtime(as_float: true);
         StreamPasses::started($results, Step::SecondPass, count($again), $bound);
         $verdicts = $again === [] ? $verdicts : $streaming->pass(2, $again, $left, $verdicts);
         StreamPasses::ended($results, Step::SecondPass, microtime(as_float: true) - $from, count($again), $bound);
-        self::given($verdicts, array_diff_key($byId, $settled), $covering);
-        StreamPasses::ownRunsStarted($results, OwnRuns::leftBy($byId), $bound);
-
-        ForkStatesLine::writtenFor($verdicts, $results);
+        $giving->ended($verdicts, $settled, $results, $bound);
         StreamProgress::unnamed($results);
 
         StreamDirectory::removed($directory);
@@ -146,20 +142,6 @@ final readonly class Streams
     public static function parts(StreamSettings $settings): TestParts
     {
         return self::partsOf($settings->part(), $settings);
-    }
-
-    /**
-     * Gives each of these mutants its result, as the streams' verdicts so
-     * far judged it, each written as it is given.
-     *
-     * @param array<string, MutationTest> $mutants
-     * @param array<string, list<string>> $covering
-     */
-    private static function given(StreamVerdicts $verdicts, array $mutants, array $covering): void
-    {
-        foreach ($mutants as $test) {
-            $verdicts->give($test->mutation->id, $test, $covering[$test->mutation->id]);
-        }
     }
 
     /**
