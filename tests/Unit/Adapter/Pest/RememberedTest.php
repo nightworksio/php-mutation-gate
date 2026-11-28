@@ -250,3 +250,38 @@ it('lists each set of suites afresh where pest.remember is off, taking a listing
         ->and($again[0])->not->toBe($taken)
         ->and($starts->asked)->toBe([[Suites::listed('Process')->joined()], [Suites::listed('Process')->joined()]]);
 });
+
+it('names the tests, describes the platform and runs a baseline afresh at each ask where pest.remember is off', function (): void {
+    $remembered = new Remembered(remembers: false);
+    $asked = ['named' => 0, 'described' => 0, 'ran' => 0];
+    $naming = static function () use (&$asked): CannotJudge {
+        ++$asked['named'];
+
+        return CannotJudge::because('unnamed');
+    };
+    $describing = static function () use (&$asked): CannotJudge {
+        ++$asked['described'];
+
+        return CannotJudge::because('undescribed');
+    };
+    $running = static function (array $keys) use (&$asked): array {
+        ++$asked['ran'];
+
+        return array_values(array_map(static fn(): ControlRun => ControlRun::passed(Seconds::of(1.0)), $keys));
+    };
+    putenv(sprintf('%s=a', ChildVariable::TestsKey->value));
+
+    try {
+        $remembered->names(Withheld::standard(), $naming);
+        $remembered->names(Withheld::standard(), $naming);
+    } finally {
+        putenv(ChildVariable::TestsKey->value);
+    }
+
+    $remembered->platform(Withheld::standard(), $describing);
+    $remembered->platform(Withheld::standard(), $describing);
+    $remembered->baselines(['k'], $running);
+    $remembered->baselines(['k'], $running);
+
+    expect($asked)->toBe(['named' => 2, 'described' => 2, 'ran' => 2]);
+});
