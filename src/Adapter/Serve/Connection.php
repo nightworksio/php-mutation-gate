@@ -177,10 +177,10 @@ final readonly class Connection
         }
     }
 
-    /** Whether the last read gave up on its wait with the other end still there. */
+    /** Whether the last read gave up on its wait, which a read the other end closed never does. */
     private function isOnlyQuiet(): bool
     {
-        return stream_get_meta_data($this->stream)['timed_out'] && ! feof($this->stream);
+        return stream_get_meta_data($this->stream)['timed_out'];
     }
 
     /**
