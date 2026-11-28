@@ -6,9 +6,8 @@ namespace NightWorksIO\MutationGate\Adapter\Pest\Warm;
 
 use function file_get_contents;
 use function in_array;
-use function is_readable;
 use function is_string;
-use function mb_strrpos;
+use function mb_strrchr;
 use function mb_substr;
 use function restore_error_handler;
 use function set_error_handler;
@@ -32,29 +31,24 @@ final readonly class Living
 
     private const array ENDED = ['Z', 'X'];
 
-    /** Whether Linux says the process of this id has ended, its state read from this file where it is there. */
-    public static function hasEnded(int $pid, string $stat = self::STAT): bool
-    {
-        return in_array(self::stateIn(sprintf($stat, $pid)), self::ENDED, strict: true);
-    }
-
     /**
-     * The state a process's stat file names; empty where it cannot be read
-     * or names none, as where its process is gone between finding the file
+     * Whether Linux says the process of this id has ended, its state read
+     * from this file where it is there: not where the file cannot be read or
+     * names no state, as where its process is gone between finding the file
      * and reading it, which the read says with a notice.
      */
-    private static function stateIn(string $file): string
+    public static function hasEnded(int $pid, string $stat = self::STAT): bool
     {
         set_error_handler(static fn(): bool => true);
 
         try {
-            $read = is_readable($file) ? file_get_contents($file) : false;
+            $read = sprintf('%s', file_get_contents(sprintf($stat, $pid)));
         } finally {
             restore_error_handler();
         }
 
-        $ends = is_string($read) ? mb_strrpos($read, self::COMMAND_ENDS) : false;
+        $state = mb_strrchr($read, self::COMMAND_ENDS);
 
-        return is_string($read) && $ends !== false ? mb_substr($read, $ends + 2, 1) : '';
+        return is_string($state) && in_array(mb_substr($state, 2, 1), self::ENDED, strict: true);
     }
 }

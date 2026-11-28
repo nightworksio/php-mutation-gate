@@ -35,6 +35,7 @@ it('says nothing has ended, and raises nothing, where the state can be found and
     $unreadable = sprintf('%s/%%d', Scratch::directory());
     mkdir(sprintf($unreadable, $own));
     $raised = [];
+    error_clear_last();
     set_error_handler(static function (int $level, string $said) use (&$raised): bool {
         $raised[] = $said;
 
@@ -48,7 +49,8 @@ it('says nothing has ended, and raises nothing, where the state can be found and
     }
 
     expect($ended)->toBeFalse()
-        ->and($raised)->toBe([]);
+        ->and($raised)->toBe([])
+        ->and(error_get_last())->toBeNull();
 });
 
 it('says a child that ended and was not collected has ended, where Linux tells its state', function (): void {
