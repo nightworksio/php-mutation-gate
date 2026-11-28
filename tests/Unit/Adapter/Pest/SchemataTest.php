@@ -9,6 +9,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Schemata;
 use NightWorksIO\MutationGate\Adapter\Pest\ServedClasses;
 use NightWorksIO\MutationGate\Core\Format\Node as Decoded;
 use NightWorksIO\MutationGate\Tests\Fakes\PinnedPestMutatorFake;
+use NightWorksIO\MutationGate\Tests\Support\Environment;
 use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\Mutations;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
@@ -255,3 +256,23 @@ it('switches a mutant on in its own file\'s schema alone, though another file\'s
     expect(array_map(static fn(array $told): string => $told[GateVariable::SchemaOn->value] ?? '', $schemata))->toBe(['1', '1'])
         ->and($returned)->toBe([-1, 3]);
 });
+
+it('makes its mutants with no schema asked for, and restores what the run asked, or that it asked nothing', function (string $asked): void {
+    $variable = GateVariable::Schemata->value;
+    $seen = Environment::during([$variable => $asked === '' ? null : $asked], static function () use ($variable): ArrayObject {
+        $seen = new ArrayObject();
+        Schemata::off(static function () use ($seen, $variable): array {
+            $seen->append(getenv($variable));
+
+            return [];
+        });
+        $seen->append(getenv($variable));
+
+        return $seen;
+    });
+
+    expect($seen->getArrayCopy())->toBe(['0', $asked === '' ? false : $asked]);
+})->with([
+    'schemata asked for' => ['1'],
+    'nothing asked' => [''],
+]);
