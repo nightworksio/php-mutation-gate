@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamVerdicts;
 use NightWorksIO\MutationGate\Adapter\Process\LiveProcesses;
 use NightWorksIO\MutationGate\Core\Config\SlowdownCarry;
 use NightWorksIO\MutationGate\Core\NotGiven;
+use NightWorksIO\MutationGate\Core\Runner\PhpUnitOption;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
 use Pest\Mutate\Plugins\Mutate;
@@ -227,4 +228,55 @@ it('starts each pass\'s streams at the highest slowdown the streams of the pass 
 
     expect($slowdowns)->toBe([1.0, 2.5])
         ->and(StreamSlowdown::carried(SlowdownCarry::Shard, $results)->start())->toBe(4.0);
+});
+
+/**
+ * A stream's run that says the arguments it was started with, and where it says them.
+ *
+ * @return array{list<string>, string}
+ */
+function streamSayingItsArguments(): array
+{
+    $said = sprintf('%s/arguments.json', Scratch::directory());
+
+    return [['-r', sprintf('file_put_contents(%s, json_encode(array_slice($argv, 1)));', var_export($said, return: true)), '--'], $said];
+}
+
+it('starts a pass of killers on their ids in a file, one named by digits among them, then the test files that declare them', function (): void {
+    $directory = Scratch::directory();
+    [$run, $said] = streamSayingItsArguments();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming($directory, [], $run, 1, 1, new LiveProcesses())
+        ->killersPass(1, ['m1' => ['f1', 1, $test, []], 'm2' => ['f1', 2, '7', []]], StreamVerdicts::none());
+    $ids = sprintf('%s/killers-1.ids', $directory);
+
+    expect(json_decode((string) file_get_contents($said), associative: true))->toBe([PhpUnitOption::TestIdFilterFile->value, $ids, __FILE__])
+        ->and(file_get_contents($ids))->toBe(sprintf("%s\n7\n", $test));
+});
+
+it('starts a stream of its covering tests alone on their ids in a file, then the test files that declare them', function (): void {
+    $directory = Scratch::directory();
+    [$run, $said] = streamSayingItsArguments();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming($directory, [], $run, 1, 1, new LiveProcesses(), coveringOnly: true)
+        ->pass(1, ['m1' => ['f1', 1, '', []]], ['m1' => [$test]], StreamVerdicts::none());
+
+    expect(json_decode((string) file_get_contents($said), associative: true))
+        ->toBe([PhpUnitOption::TestIdFilterFile->value, sprintf('%s/selected-1-0.ids', $directory), __FILE__]);
+});
+
+it('leaves a stream that records its tests\' lines an empty file to record them in', function (): void {
+    $recording = Scratch::directory();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming(Scratch::directory(), [], ['-r', 'exit(0);', '--'], 1, 1, new LiveProcesses(), $recording)
+        ->pass(1, ['m1' => ['f1', 1, '', []]], ['m1' => [$test]], StreamVerdicts::none());
+    $recorded = sprintf(Streaming::RECORDED, $recording, 1, 0);
+
+    expect(is_file($recorded) ? file_get_contents($recorded) : false)->toBe('');
 });

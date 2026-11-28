@@ -143,7 +143,7 @@ final readonly class Streaming
     {
         $forks = array_count_values(array_map(static fn(array $site): string => $site[2], $sites));
         $file = IdsFile::written(
-            TestIds::of(...array_map(TestId::of(...), array_map(strval(...), array_keys($forks)))),
+            TestIds::of(...array_map(static fn(array $site): TestId => TestId::of($site[2]), $sites)),
             sprintf(self::KILLERS, $this->directory, $pass),
         );
 
