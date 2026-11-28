@@ -237,6 +237,12 @@ final readonly class StreamSettings
         return $this->killersFirst;
     }
 
+    /** Whether a stream forks each mutant first at its likely killer: where told to, and only where a stream forks. */
+    public function forksAtKillersFirst(bool $forks): bool
+    {
+        return $forks && $this->killersFirst;
+    }
+
     /** The part of the test files whose tests judge the run's mutants: every test file, unless it was told one. */
     public function part(): TestPart
     {

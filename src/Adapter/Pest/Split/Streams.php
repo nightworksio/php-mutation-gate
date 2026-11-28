@@ -80,7 +80,7 @@ final readonly class Streams
         }
 
         $forks = Forking::isAvailable();
-        $ordered = $forks && $settings->killersFirst();
+        $ordered = $settings->forksAtKillersFirst($forks);
         $hints = $ordered
             ? KillerHints::of($suite, getenv(GateVariable::Order->value), Root::of(sprintf('%s', getcwd())))
             : KillerHints::none();

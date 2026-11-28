@@ -96,6 +96,17 @@ it('reads a run told nothing as one that does not split, checking changes and ki
         ->toBe([false, 1, true, true]);
 });
 
+it('forks each mutant first at its likely killer where told to, and only where a stream forks', function (bool $killersFirst, bool $forks, bool $first): void {
+    $settings = StreamSettings::of(enabled: true, children: 2, changeCheck: true, killersFirst: $killersFirst);
+
+    expect($settings->forksAtKillersFirst($forks))->toBe($first);
+})->with([
+    'told to, forking' => [true, true, true],
+    'told to, no fork' => [true, false, false],
+    'not told to, forking' => [false, true, false],
+    'neither' => [false, false, false],
+]);
+
 it('streams only killers in a first pass where told to and forking killers first, and reads it back', function (bool $killersFirst, bool $streams): void {
     $told = StreamSettings::of(enabled: true, children: 1, changeCheck: true, killersFirst: $killersFirst, killerStreams: true);
 
