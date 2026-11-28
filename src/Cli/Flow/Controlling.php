@@ -8,6 +8,7 @@ use function array_diff_key;
 use function array_filter;
 use function array_flip;
 use function array_intersect_key;
+use function array_key_exists;
 use function array_map;
 use function array_values;
 use function count;
@@ -30,6 +31,7 @@ use NightWorksIO\MutationGate\Core\Control\TimeoutControls;
 use NightWorksIO\MutationGate\Core\Control\UnnamedKillControls;
 use NightWorksIO\MutationGate\Core\Cost\Step;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
+use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Hold\HeldCovered;
 use NightWorksIO\MutationGate\Core\Mutant\Evidences;
@@ -41,6 +43,8 @@ use NightWorksIO\MutationGate\Core\Runner\MutationRequest;
 use NightWorksIO\MutationGate\Core\Runner\Pool;
 use NightWorksIO\MutationGate\Core\Runner\UnfilteredRuns;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
+
+use function usort;
 
 /**
  * The controls of one runner invocation (ADR-0008): each timeout, each kill a
@@ -351,15 +355,15 @@ final readonly class Controlling
      */
     private function inOrderOf(array $asked, Paths $files): array
     {
-        $ordered = [];
+        $places = array_flip(array_map(static fn(Path $file): string => $file->value(), [...$files]));
+        $after = count($places);
+        $placeOf = static function (Control $control) use ($places, $after): int {
+            $file = $control->file()->value();
 
-        foreach ($files as $file) {
-            $ofFile = static fn(Control $control): bool => $control->file()->value() === $file->value();
-            $ordered = [...$ordered, ...array_filter($asked, $ofFile)];
-        }
+            return array_key_exists($file, $places) ? $places[$file] : $after;
+        };
+        usort($asked, static fn(Control $one, Control $other): int => $placeOf($one) <=> $placeOf($other));
 
-        $unlisted = static fn(Control $control): bool => ! $files->has($control->file());
-
-        return [...$ordered, ...array_filter($asked, $unlisted)];
+        return $asked;
     }
 }
