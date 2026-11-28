@@ -168,7 +168,7 @@ it('names the tests that ran a span of lines in the order of the lines, whatever
         ->and($running(4, 9))->toBe(['MoneyTest::middle', 'MoneyTest::last'])
         ->and($running(6, 8))->toBe([])
         ->and($running(5, 5))->toBe(['MoneyTest::middle'])
-        ->and($running(9, 3))->toBe([]);
+        ->and($running(4, PHP_INT_MAX))->toBe(['MoneyTest::middle', 'MoneyTest::last']);
 });
 
 it('answers the tests of a span in the order of its lines, whatever order they were held in', function (): void {

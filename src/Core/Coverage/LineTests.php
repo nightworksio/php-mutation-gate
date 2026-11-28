@@ -199,7 +199,13 @@ final readonly class LineTests
         $lines = $this->linesOf($file);
         $from = $first->number();
         $to = $last->number();
-        $spanned = $from > $to ? [] : array_intersect_key($lines, array_flip(range($from, $to)));
+        $spanned = $to - $from < count($lines)
+            ? array_intersect_key($lines, array_flip(range($from, $to)))
+            : array_filter(
+                $lines,
+                static fn(int $number): bool => $number >= $from && $number <= $to,
+                ARRAY_FILTER_USE_KEY,
+            );
         ksort($spanned);
 
         return $this->testsOf(...$spanned);
