@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Adapter\Pest\Split;
 
 use function array_diff_key;
-use function array_filter;
 use function array_keys;
 use function count;
 use function getcwd;
@@ -124,7 +123,8 @@ final readonly class Streams
         $bound = PassBound::of($covering, LoadedMap::timed(), $processes);
         $from = microtime(as_float: true);
         StreamPasses::started($results, Step::FirstPass, count($sites), $bound);
-        [$verdicts, $unrun] = self::firstPass($streaming, $sites, self::firstHeld($held, $sites, $cheapest), $settings);
+        [$verdicts, $unrun] = new FirstPass($sites, self::firstHeld($held, $sites, $cheapest))
+            ->of($streaming, killers: $settings->streamsKillers());
         StreamPasses::ended($results, Step::FirstPass, microtime(as_float: true) - $from, count($sites), $bound);
         [$again, $left] = new SecondPass($sites, $covering, $held, $cheapest)->of($byId, $unrun, $verdicts, $settings);
         $settled = $settings->pace()->earlyVerdicts ? SettledFirst::of($byId, $covering, $again, $left) : [];
@@ -160,31 +160,6 @@ final readonly class Streams
         foreach ($mutants as $test) {
             $verdicts->give($test->mutation->id, $test, $covering[$test->mutation->id]);
         }
-    }
-
-    /**
-     * The first pass's verdicts, and the sites it left for the second: under
-     * `splitStream.killerStreams`, where any site has a likely killer and
-     * PHPUnit selects tests by their ids, a pass that runs only those
-     * killers, leaving every site without one to the second (ADR-0136);
-     * otherwise a pass of the files of the shard's part that cover them,
-     * leaving none.
-     *
-     * @param  array<string, array{string, int, string, array<string, string>}> $sites
-     * @param  array<string, list<string>>                                       $held  the covering tests a first pass
-     *                                                                                  streams for each mutant
-     * @return array{StreamVerdicts, array<string, array{string, int, string, array<string, string>}>}
-     */
-    private static function firstPass(Streaming $streaming, array $sites, array $held, StreamSettings $settings): array
-    {
-        $hinted = array_filter($sites, static fn(array $site): bool => $site[2] !== '');
-        $killed = $settings->streamsKillers() && $hinted !== []
-            ? $streaming->killersPass(1, $hinted, StreamVerdicts::none())
-            : NotGiven::value();
-
-        return $killed instanceof StreamVerdicts
-            ? [$killed, array_diff_key($sites, $hinted)]
-            : [$streaming->pass(1, $sites, $held, StreamVerdicts::none()), []];
     }
 
     /**
