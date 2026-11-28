@@ -689,13 +689,22 @@ it('takes each round after one that planned as quick under local.quick, the save
         ]);
 });
 
-it('leaves the units a change moved to the next round where local.cancelByUnit is on, and says so', function (): void {
+it('leaves the units a change moved to the next round where local.cancelByUnit is on, the rest of the round judged, and stops the round where it is off, saying which', function (bool $byUnit, string $said, string $saved): void {
     $checkout = ChangingCheckout::becomingAt(3, ChangingCheckout::with('src/Money.php', "<?php\n\n// changed\n"));
-    $composition = FlowCommands::watching(watchedProject('"local": {"watchPoll": "0s", "cancelByUnit": true}'), ScriptedRunner::fixture(), new ProofStoreFake(), $checkout);
+    $local = sprintf('"local": {"watchPoll": "0s", "cancelByUnit": %s}', $byUnit ? 'true' : 'false');
+    $composition = FlowCommands::watching(watchedProject($local), ScriptedRunner::fixture(), new ProofStoreFake(), $checkout);
 
     $ran = FlowCommands::run(WatchCommand::command($composition, static fn(): bool => false, watchOnMains()));
 
     expect($ran->code)->toBe(0)
-        ->and($ran->output)->toStartWith(sprintf("%sA change arrived: the units it moved wait for the next round, which judges again.\nWrote memory:refs/heads/main.\n", WATCHING))
+        ->and($ran->output)->toStartWith(sprintf("%s%sWrote memory:refs/heads/main.\n", WATCHING, $said))
+        ->and($ran->output)->toContain($saved)
         ->and(substr_count($ran->output, 'mutation-gate: '))->toBe(1);
-});
+})->with([
+    'by unit: the round that judges again has the first\'s history' => [
+        true,
+        "A change arrived: the units it moved wait for the next round, which judges again.\n",
+        'A full one-job run: 1m (0% measured). Reach saved 0s, proofs 0s.',
+    ],
+    'the whole round: it left no history' => [false, ARRIVED, 'No history yet, so nothing saved is shown.'],
+]);
