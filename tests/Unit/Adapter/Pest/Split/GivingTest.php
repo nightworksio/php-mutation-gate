@@ -20,6 +20,7 @@ use Pest\Mutate\MutationTest;
 use Pest\Mutate\Support\MutationTestResult;
 
 afterEach(function (): void {
+    putenv(GateVariable::Results->value);
     Scratch::sweep();
 });
 

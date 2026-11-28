@@ -27,6 +27,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 
+use function range;
 use function sort;
 use function strval;
 
@@ -198,11 +199,7 @@ final readonly class LineTests
         $lines = $this->linesOf($file);
         $from = $first->number();
         $to = $last->number();
-        $spanned = array_filter(
-            $lines,
-            static fn(int $number): bool => $number >= $from && $number <= $to,
-            ARRAY_FILTER_USE_KEY,
-        );
+        $spanned = $from > $to ? [] : array_intersect_key($lines, array_flip(range($from, $to)));
         ksort($spanned);
 
         return $this->testsOf(...$spanned);
