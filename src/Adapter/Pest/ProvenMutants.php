@@ -9,6 +9,7 @@ use function array_keys;
 use function is_string;
 
 use NightWorksIO\MutationGate\Core\Analysis\Checkable;
+use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\File\Contents;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
 use NightWorksIO\MutationGate\Core\Mutant\PrintsDeclarations;
@@ -50,7 +51,7 @@ final readonly class ProvenMutants
         Records $records,
         Project $project,
         ProvesBeforeRun $equivalence,
-        bool $duplicatesOnce,
+        Duplicates $duplicates,
     ): self {
         $pairs = [];
         $prints = [];
@@ -74,11 +75,11 @@ final readonly class ProvenMutants
         }
 
         $proofs = $equivalence->proven($pairs);
-        $duplicates = $duplicatesOnce
+        $twins = $duplicates === Duplicates::JudgeOnce
             ? self::duplicatesAmong($equivalence, $proofs->proofs, $sites, $proofs->programs, $copies)
             : [];
 
-        return new self($proofs->proofs, $duplicates);
+        return new self($proofs->proofs, $twins);
     }
 
     /** What proved a planned mutant equivalent before it ran; nothing where nothing did. */

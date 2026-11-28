@@ -20,6 +20,7 @@ use NightWorksIO\MutationGate\Core\Analysis\PreChecker;
 use NightWorksIO\MutationGate\Core\Analysis\Rejection;
 use NightWorksIO\MutationGate\Core\Analysis\Rejections;
 use NightWorksIO\MutationGate\Core\CannotJudge;
+use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\Coverage\OwnTime;
 use NightWorksIO\MutationGate\Core\File\Root;
 use NightWorksIO\MutationGate\Core\Mutant\Location;
@@ -75,7 +76,7 @@ final class HandOff implements ProcessWatch
         private readonly Bridges $bridges,
         private readonly Subsumption|NotGiven $held = new NotGiven(),
         private readonly ProvesBeforeRun|NotGiven $equivalence = new NotGiven(),
-        private readonly bool $duplicatesOnce = true,
+        private readonly Duplicates $duplicates = Duplicates::JudgeOnce,
     ) {
         $this->proven = ProvenMutants::none();
     }
@@ -111,7 +112,7 @@ final class HandOff implements ProcessWatch
 
         try {
             $this->proven = $this->equivalence instanceof ProvesBeforeRun
-                ? ProvenMutants::among($records, $this->project, $this->equivalence, $this->duplicatesOnce)
+                ? ProvenMutants::among($records, $this->project, $this->equivalence, $this->duplicates)
                 : ProvenMutants::none();
             $held = $this->heldBack($records);
             $this->rejected = $this->checker instanceof NoPreCheck ? [] : $this->checked($records);

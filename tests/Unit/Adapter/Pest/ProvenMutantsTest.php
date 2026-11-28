@@ -8,6 +8,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\ProvenMutants;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordLine;
 use NightWorksIO\MutationGate\Adapter\Pest\Records;
+use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Path;
@@ -68,7 +69,7 @@ $copy = static fn(PlannedMutant $mutant): string => $mutant->mutated()->value();
 it('decides a mutant proven equivalent before it runs, with what proved it, and leaves every other to run', function () use ($copy): void {
     [$project, $records, [$plus, $minus, $twin]] = provenProject();
     $proof = Reason::that('Its op arrays are its original\'s.');
-    $proven = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([$copy($plus) => $proof, $copy($twin) => $proof]), duplicatesOnce: true);
+    $proven = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([$copy($plus) => $proof, $copy($twin) => $proof]), Duplicates::JudgeOnce);
 
     expect($proven->equivalenceOf($plus))->toBe($proof)
         ->and($proven->equivalenceOf($minus))->toEqual(NotGiven::value())
@@ -81,9 +82,9 @@ it('judges once a mutant whose program and declarations are those of one made be
     [$project, $records, [$plus, $minus, , $later]] = provenProject();
     $programs = [$copy($plus) => 'same', $copy($minus) => 'same', $copy($later) => 'same'];
     $declaring = ['<?php // plus' => 'add', '<?php // minus' => 'add', '<?php // later' => 'add'];
-    $proven = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, $declaring), duplicatesOnce: true);
-    $apart = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, ['<?php // plus' => 'add', '<?php // minus' => 'sub']), duplicatesOnce: true);
-    $everyOne = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, $declaring), duplicatesOnce: false);
+    $proven = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, $declaring), Duplicates::JudgeOnce);
+    $apart = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, ['<?php // plus' => 'add', '<?php // minus' => 'sub']), Duplicates::JudgeOnce);
+    $everyOne = ProvenMutants::among($records, $project, new ProvesBeforeRunFake([], $programs, $declaring), Duplicates::JudgeEach);
 
     expect($proven->copies())->toBe([$copy($minus)])
         ->and($proven->judgedAs($minus))->toEqual($minus->asTwin()->servedAs(DiskPath::of($copy($plus))))

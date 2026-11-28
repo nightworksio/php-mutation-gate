@@ -22,7 +22,6 @@ use NightWorksIO\MutationGate\Core\Analysis\NoPreCheck;
 use NightWorksIO\MutationGate\Core\Analysis\PreChecker;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Composer\PackageFiles;
-use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\Config\NarrowedKillTrust;
 use NightWorksIO\MutationGate\Core\Config\Preloaded;
 use NightWorksIO\MutationGate\Core\Config\Toggle;
@@ -479,7 +478,7 @@ final readonly class MutationRun
                 $this->bridges,
                 $held,
                 $prover,
-                $this->patching->steps()->duplicates() === Duplicates::JudgeOnce,
+                $this->patching->steps()->duplicates(),
             )
             : NotGiven::value();
     }
