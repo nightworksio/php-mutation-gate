@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Cli\Flow\Workspace;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\Config\Shards as ShardSettings;
+use NightWorksIO\MutationGate\Core\Cost\JobTimes;
 use NightWorksIO\MutationGate\Core\Cost\Step;
 use NightWorksIO\MutationGate\Core\Cost\StepTime;
 use NightWorksIO\MutationGate\Core\Cost\StepTimes;
@@ -197,6 +198,28 @@ it('gives a job of the second wave the limit less the time its shard took to sta
     'no opening: the whole limit' => [0.0, 1],
     'opened 30 s: 70 s left' => [30.0, 2],
     'opened past the limit: a share each' => [150.0, 2],
+]);
+
+it('prices what a shard left at the second pass\'s factor its own job of the first wave measured', function (float|NotGiven $factor, int $shares): void {
+    [$project, $plan, $whole] = LeftAtTheDeadline::run();
+    leftoverCuttingApart($project, $whole);
+    $file = sprintf('%s/1.json', Workspace::results()->value());
+    $stopped = ShardResultFile::decode((string) file_get_contents(sprintf('%s/%s', $project, $file)));
+    Scratch::write($project, $file, $stopped instanceof ShardResult ? ShardResultFile::encode(ShardResult::of(
+        $stopped->plan(),
+        $stopped->shard(),
+        $stopped->units(),
+        $stopped->outcome(),
+        $stopped->measured()->timingTheJob(JobTimes::of('linux', NotGiven::value(), NotGiven::value(), $factor)),
+    )) : '');
+    leftoverCuttingMap($project, ['MoneyTest::compares' => [50.0, 'src/Money.php', 16], 'OtherTest::subtracts' => [40.0, 'src/Other.php', 21]]);
+
+    $cut = new LeftoverCutting(Flows::adapters($project))->cut($plan, Workspace::results(), Workspace::coverage(), ShardSettings::of(jobLimit: Seconds::of(100.0)), StreamWall::of(1, 0.0));
+
+    expect($cut instanceof LeftoverShares ? count($cut->ofShard(ShardId::of(1))) : $cut)->toBe($shares);
+})->with([
+    'it measured none: the wall\'s own' => [NotGiven::value(), 1],
+    'it measured twice the bound' => [2.0, 2],
 ]);
 
 it('prices a mutant its shard left unrun once its own runs began at what each finished own run took, at its covering tests\' seconds where none finished, and counts the share\'s time from when they began', function (Closure $passes, float $limit, int $shares, int $processes = 1): void {
