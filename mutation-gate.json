@@ -32,6 +32,9 @@
         "auto": "10m",
         "top": true
     },
+    "newCode": {
+        "alone": true
+    },
     "proofs": {
         "ignore": [
             ".docs/decisions/**"

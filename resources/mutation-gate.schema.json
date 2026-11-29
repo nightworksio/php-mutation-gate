@@ -682,6 +682,9 @@
                     "minimum": 0,
                     "maximum": 100,
                     "default": 100
+                },
+                "alone": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -5748,6 +5751,9 @@
                             "type": "number",
                             "minimum": 0,
                             "maximum": 100
+                        },
+                        "alone": {
+                            "type": "boolean"
                         }
                     },
                     "additionalProperties": false

@@ -32,12 +32,14 @@ enum HeldTo
     /**
      * The floors a command names, or, where it names none, those its run
      * decides: a pull request's or merge group's trees and new code, and any
-     * other run's trees.
+     * other run's trees. A pull request or merge group whose config holds
+     * the new code alone (`newCode.alone`, ADR-0337) is held to that alone.
      */
-    public static function named(self|NotGiven $named, bool $proposed): self
+    public static function named(self|NotGiven $named, bool $proposed, bool $newCodeAlone = false): self
     {
         return match (true) {
             $named instanceof self => $named,
+            $proposed && $newCodeAlone => self::NewCode,
             $proposed => self::TreesAndNewCode,
             default => self::Trees,
         };

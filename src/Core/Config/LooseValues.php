@@ -47,6 +47,9 @@ final readonly class LooseValues implements Countable, IteratorAggregate
     private const string TOP
         = 'a run that samples passes a tree held to 100 where no mutant it ran survived, though it ran a sample';
 
+    private const string NEW_CODE_ALONE
+        = 'a pull request passes on its new code alone, though a tree is below its floor';
+
     private const string ALONE = <<<'SAID'
         a kill's control runs its killers alone, so a test that fails only after the tests before it counts as a kill
         SAID;
@@ -132,6 +135,10 @@ final readonly class LooseValues implements Countable, IteratorAggregate
             ...self::when(
                 $reach->sampling()->samplesTheTop(),
                 LooseValue::of('sampling.top', 'true', self::TOP),
+            ),
+            ...self::when(
+                $settings->floors()->holdsNewCodeAlone(),
+                LooseValue::of('newCode.alone', 'true', self::NEW_CODE_ALONE),
             ),
             ...self::when(
                 $reach->lockMoves() !== LockMoveReach::Everything,

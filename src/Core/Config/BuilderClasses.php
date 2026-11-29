@@ -51,6 +51,7 @@ final readonly class BuilderClasses
         'LocalWork' => self::BUILDER,
         'Mutants' => self::BUILDER,
         'Mutators' => self::BUILDER,
+        'NewCode' => self::BUILDER,
         'Option' => self::BUILDER,
         'Outbreak' => self::BUILDER,
         'OutbreakCache' => self::BUILDER,

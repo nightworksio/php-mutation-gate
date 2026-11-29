@@ -29,6 +29,7 @@ final readonly class Floors implements Part
     private function __construct(
         private Listed|Absent $trees,
         private Floor|Absent $newCode,
+        private bool|Absent $newCodeAlone,
         private Floor|Absent $security,
         private Uncovered|Absent $uncovered,
         private Path|Absent $baseline,
@@ -46,10 +47,12 @@ final readonly class Floors implements Part
         Path|Absent $baseline = new Absent(),
         Improvement|Absent $improvement = new Absent(),
         OwnerSettings|Absent $owners = new Absent(),
+        bool|Absent $newCodeAlone = new Absent(),
     ): self {
         return new self(
             $trees,
             $newCode,
+            $newCodeAlone,
             $security,
             $uncovered,
             $baseline,
@@ -82,6 +85,7 @@ final readonly class Floors implements Part
             ? new self(
                 Absent::laid($this->trees, $later->trees),
                 Absent::laid($this->newCode, $later->newCode),
+                Absent::laid($this->newCodeAlone, $later->newCodeAlone),
                 Absent::laid($this->security, $later->security),
                 Absent::laid($this->uncovered, $later->uncovered),
                 Absent::laid($this->baseline, $later->baseline),
@@ -101,6 +105,15 @@ final readonly class Floors implements Part
     public function newCode(): Floor
     {
         return $this->newCode instanceof Floor ? $this->newCode : Floor::whole();
+    }
+
+    /**
+     * `newCode.alone`: whether a pull request and a merge group are held to their new code alone, each tree
+     * shown against its floor without failing the run (ADR-0337); never by default.
+     */
+    public function holdsNewCodeAlone(): bool
+    {
+        return $this->newCodeAlone === true;
     }
 
     /** `security.floor`, which declares none by default (ADR-0021) */
@@ -145,6 +158,7 @@ final readonly class Floors implements Part
                 'newCode',
                 Json::object(
                     Member::of('floor', $this->newCode instanceof Floor ? $this->newCode->written() : $this->newCode),
+                    Member::of('alone', $this->newCodeAlone),
                 ),
             ),
             Member::unlessEmpty(
@@ -223,6 +237,12 @@ final readonly class Floors implements Part
             Improvement::Report => 'Baseline::reportingImprovement()',
         }] : [];
 
-        return [...$uncovered, ...$baseline, ...$improvement];
+        $alone = match ($this->newCodeAlone) {
+            true => ['NewCode::heldAlone()'],
+            false => ['NewCode::heldWithTheTrees()'],
+            default => [],
+        };
+
+        return [...$uncovered, ...$baseline, ...$improvement, ...$alone];
     }
 }

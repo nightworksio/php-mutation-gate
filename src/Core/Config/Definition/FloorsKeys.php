@@ -38,6 +38,7 @@ final readonly class FloorsKeys
         $floor = Field::optional('floor', Percent::floor(), $judges);
         $path = Field::optional('path', Location::path($origin), $judges);
         $improvement = Field::optional('improvement', Enumerated::of(Improvement::cases()), $judges);
+        $alone = Field::optional('alone', Flag::boolean(), $judges);
 
         return [
             Field::entries(
@@ -49,9 +50,22 @@ final readonly class FloorsKeys
             ),
             Field::section(
                 'newCode',
-                Section::single(
+                Section::of(
+                    static function (Node $newCode) use ($floor, $alone): Layer|Invalid {
+                        $held = $floor->read($newCode);
+                        $only = $alone->read($newCode);
+
+                        return Reading::built(
+                            static fn(): Layer => Layer::of(Floors::of(
+                                newCode: $held->value(),
+                                newCodeAlone: $only->value(),
+                            )),
+                            $held,
+                            $only,
+                        );
+                    },
                     $floor,
-                    static fn(Floor|Absent $newCode): Layer => Layer::of(Floors::of(newCode: $newCode)),
+                    $alone,
                 ),
             ),
             Field::section(
