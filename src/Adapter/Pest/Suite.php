@@ -102,7 +102,9 @@ final readonly class Suite
         $whole = [];
 
         foreach ($held as $group => $tests) {
-            $whole = [...$whole, ...count($tests) === $sizes[$group] ? [$group] : []];
+            if (count($tests) === $sizes[$group]) {
+                $whole[] = $group;
+            }
         }
 
         return $whole;
