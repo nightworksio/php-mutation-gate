@@ -303,7 +303,12 @@ presets for Laravel, Symfony and plain libraries.
    request's pool where the runner runs processes so, and two mutants of the
    same file, tests and limit share one. A mutant judged by a trial
    (ADR-0004), which no coverage marks, has run that control already: the
-   trial's run of its tests on their own, unmutated, under the same limit. The
+   trial's run of its tests on their own, unmutated, under the same limit.
+   The trials' runs of their tests on their own go side by side, and a set
+   that fails while another runs beside it runs once more with none beside
+   it, its JUnit log written anew: two sets that share a fixture directory, a
+   port or a file fail beside each other and pass apart, and what it ends as
+   apart is how its tests end on their own. The
    map's time of the tests only sets the limit; the triage weighs the timeout
    against the control:
    - **The control finished within the limit.** The tests passed unmutated,

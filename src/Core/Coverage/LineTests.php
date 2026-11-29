@@ -98,7 +98,7 @@ final readonly class LineTests
 
         foreach ($covered as $line) {
             foreach ($line as $test) {
-                $tests[$test] = true;
+                $tests[$test] = null;
             }
         }
 
@@ -199,13 +199,7 @@ final readonly class LineTests
         $lines = $this->linesOf($file);
         $from = $first->number();
         $to = $last->number();
-        $spanned = $to - $from < count($lines)
-            ? array_intersect_key($lines, array_flip(range($from, $to)))
-            : array_filter(
-                $lines,
-                static fn(int $number): bool => $number >= $from && $number <= $to,
-                ARRAY_FILTER_USE_KEY,
-            );
+        $spanned = array_intersect_key($lines, array_flip(range($from, $to)));
         ksort($spanned);
 
         return $this->testsOf(...$spanned);

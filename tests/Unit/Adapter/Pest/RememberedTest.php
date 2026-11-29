@@ -2,22 +2,32 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\Pest\HandedOver;
+use NightWorksIO\MutationGate\Adapter\Pest\Project;
 use NightWorksIO\MutationGate\Adapter\Pest\Remembered;
 use NightWorksIO\MutationGate\Adapter\Pest\ReplayVerdict;
+use NightWorksIO\MutationGate\Adapter\Pest\Unexecutable\Selector;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Control\ControlEnd;
 use NightWorksIO\MutationGate\Core\Control\ControlRun;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Path;
+use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Runner\ChildVariable;
 use NightWorksIO\MutationGate\Core\Runner\Withheld;
 use NightWorksIO\MutationGate\Core\Test\Suites;
+use NightWorksIO\MutationGate\Core\Test\TestCases;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Test\TestListing;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Tests\Support\ListingStarts;
 use NightWorksIO\MutationGate\Tests\Support\ReplayRuns;
+use NightWorksIO\MutationGate\Tests\Support\Scratch;
+
+afterEach(function (): void {
+    Scratch::sweep();
+});
 
 it('learns each thing once, and each listing once for its suites and what it withheld', function (): void {
     $remembered = new Remembered();
@@ -250,3 +260,56 @@ it('lists each set of suites afresh where pest.remember is off, taking a listing
         ->and($again[0])->not->toBe($taken)
         ->and($starts->asked)->toBe([[Suites::listed('Process')->joined()], [Suites::listed('Process')->joined()]]);
 });
+
+it('names the tests, describes the platform and runs a baseline afresh at each ask where pest.remember is off', function (): void {
+    $remembered = new Remembered(remembers: false);
+    $asked = ['named' => 0, 'described' => 0, 'ran' => 0];
+    $naming = static function () use (&$asked): CannotJudge {
+        ++$asked['named'];
+
+        return CannotJudge::because('unnamed');
+    };
+    $describing = static function () use (&$asked): CannotJudge {
+        ++$asked['described'];
+
+        return CannotJudge::because('undescribed');
+    };
+    $running = static function (array $keys) use (&$asked): array {
+        ++$asked['ran'];
+
+        return array_values(array_map(static fn(): ControlRun => ControlRun::passed(Seconds::of(1.0)), $keys));
+    };
+    putenv(sprintf('%s=a', ChildVariable::TestsKey->value));
+
+    try {
+        $remembered->names(Withheld::standard(), $naming);
+        $remembered->names(Withheld::standard(), $naming);
+    } finally {
+        putenv(ChildVariable::TestsKey->value);
+    }
+
+    $remembered->platform(Withheld::standard(), $describing);
+    $remembered->platform(Withheld::standard(), $describing);
+    $remembered->baselines(['k'], $running);
+    $remembered->baselines(['k'], $running);
+
+    expect($asked)->toBe(['named' => 2, 'described' => 2, 'ran' => 2]);
+});
+
+it('scans the codebase once for a run\'s files where it remembers, and afresh at each ask where pest.remember is off', function (bool $remembers, int $scans): void {
+    $root = (string) realpath(Scratch::directory());
+    $project = Project::at($root, Paths::of(Path::of('tests')), Path::of('.mutation-gate'), Path::of('vendor'));
+    $scanned = 0;
+    $scanning = static function () use (&$scanned, $project): Selector {
+        ++$scanned;
+
+        return Selector::over($project, new HandedOver(CoverageMap::of(), $project), Paths::none(), TestCases::unknown());
+    };
+    $remembered = new Remembered(remembers: $remembers);
+
+    $first = $remembered->selector('files', $scanning);
+    $again = $remembered->selector('files', $scanning);
+
+    expect($scanned)->toBe($scans)
+        ->and($again === $first)->toBe($remembers);
+})->with(['remembering' => [true, 1], 'pest.remember off' => [false, 2]]);

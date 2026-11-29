@@ -146,13 +146,17 @@ function fixturesSaid(Reach $reach): array
     return array_map(static fn(Reason $reason): string => $reason->text(), iterator_to_array($reach->reasons(), preserve_keys: false));
 }
 
-/** How many shards the gate's own config cuts this many units into, at this cost the ledger learned of them all. */
+/**
+ * How many shards the gate's own config cuts this many units into, at this
+ * cost the ledger learned of them all, each cut to the ten minutes and under
+ * the job limit the replayed plans were made under.
+ */
 function fixturesShards(int $units, float $learned, float $opening): int|string
 {
     $config = json_decode((string) file_get_contents(Checkout::at('mutation-gate.json')), associative: true, flags: JSON_THROW_ON_ERROR);
     $config = is_array($config) ? $config : [];
     $shards = $config['shards'] ?? [];
-    $config['shards'] = [...is_array($shards) ? $shards : [], 'jobLimit' => '340m'];
+    $config['shards'] = [...is_array($shards) ? $shards : [], 'seconds' => 600, 'jobLimit' => '340m'];
     $cut = FlowOptions::configuredCut(Configs::settings(json_encode($config, JSON_THROW_ON_ERROR)))
         ->opening(Seconds::of($opening));
     $root = Package::at(Path::root());

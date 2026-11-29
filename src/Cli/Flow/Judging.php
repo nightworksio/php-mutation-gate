@@ -440,7 +440,7 @@ final readonly class Judging
             $this->adapters->isSuiteOnly() => HeldTo::Nothing,
             default => $this->heldTo,
         };
-        $heldTo = HeldTo::named($named, proposed: $proposed);
+        $heldTo = HeldTo::named($named, $proposed, $this->settings->floors()->holdsNewCodeAlone());
         $newCode = $heldTo->holdsNewCode()
             ? $judge->newCode($verdicts, $this->settings->floors()->newCode())
             : NewCodeVerdicts::none();

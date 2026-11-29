@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use function array_flip;
 use function array_key_exists;
 use function array_keys;
+use function array_map;
 use function is_string;
 
 use NightWorksIO\MutationGate\Core\Analysis\Checkable;
+use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\File\Contents;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
 use NightWorksIO\MutationGate\Core\Mutant\PrintsDeclarations;
@@ -50,16 +53,21 @@ final readonly class ProvenMutants
         Records $records,
         Project $project,
         ProvesBeforeRun $equivalence,
-        bool $duplicatesOnce,
+        Duplicates $duplicates,
     ): self {
         $pairs = [];
         $prints = [];
         $sites = [];
         $copies = [];
+        $planned = [...$records->planned()];
+        $files = array_flip(array_map(static fn(PlannedMutant $mutant): string => $mutant->file()->value(), $planned));
 
-        foreach ($records->planned() as $mutant) {
+        foreach (array_keys($files) as $file) {
+            $prints[$file] = Printed::at($project, $project->relative($file));
+        }
+
+        foreach ($planned as $mutant) {
             $file = $mutant->file()->value();
-            $prints[$file] ??= Printed::at($project, $project->relative($file));
             $checkable = Printed::served($prints[$file], $mutant);
             $original = $checkable instanceof Checkable ? $checkable->original() : NotGiven::value();
 
@@ -74,11 +82,11 @@ final readonly class ProvenMutants
         }
 
         $proofs = $equivalence->proven($pairs);
-        $duplicates = $duplicatesOnce
+        $twins = $duplicates === Duplicates::JudgeOnce
             ? self::duplicatesAmong($equivalence, $proofs->proofs, $sites, $proofs->programs, $copies)
             : [];
 
-        return new self($proofs->proofs, $duplicates);
+        return new self($proofs->proofs, $twins);
     }
 
     /** What proved a planned mutant equivalent before it ran; nothing where nothing did. */

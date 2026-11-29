@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use function array_diff_key;
 use function array_filter;
+use function array_flip;
+use function array_intersect_key;
+use function array_key_exists;
 use function array_map;
-use function array_slice;
 use function array_values;
 use function count;
-use function max;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\Settings;
 use NightWorksIO\MutationGate\Core\Config\TimeoutMode;
 use NightWorksIO\MutationGate\Core\Config\Toggle;
+use NightWorksIO\MutationGate\Core\Control\AbnormalEnds;
 use NightWorksIO\MutationGate\Core\Control\Control;
 use NightWorksIO\MutationGate\Core\Control\ControlKind;
 use NightWorksIO\MutationGate\Core\Control\ControlKinds;
 use NightWorksIO\MutationGate\Core\Control\ControlRuns;
 use NightWorksIO\MutationGate\Core\Control\Controls;
+use NightWorksIO\MutationGate\Core\Control\CrashControls;
 use NightWorksIO\MutationGate\Core\Control\HeavyMutants;
 use NightWorksIO\MutationGate\Core\Control\KillControls;
 use NightWorksIO\MutationGate\Core\Control\MemoryControls;
@@ -27,6 +31,7 @@ use NightWorksIO\MutationGate\Core\Control\TimeoutControls;
 use NightWorksIO\MutationGate\Core\Control\UnnamedKillControls;
 use NightWorksIO\MutationGate\Core\Cost\Step;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
+use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Hold\HeldCovered;
 use NightWorksIO\MutationGate\Core\Mutant\Evidences;
@@ -38,6 +43,8 @@ use NightWorksIO\MutationGate\Core\Runner\MutationRequest;
 use NightWorksIO\MutationGate\Core\Runner\Pool;
 use NightWorksIO\MutationGate\Core\Runner\UnfilteredRuns;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
+
+use function usort;
 
 /**
  * The controls of one runner invocation (ADR-0008): each timeout, each kill a
@@ -161,7 +168,7 @@ final readonly class Controlling
      * @return array{
      *     TimeoutControls,
      *     KillControls,
-     *     MemoryControls,
+     *     AbnormalEnds,
      *     UnnamedKillControls,
      *     HeavyMutants,
      *     list<Control>,
@@ -198,7 +205,10 @@ final readonly class Controlling
             $this->settings->triage()->flaky()->killControls(),
             $this->settings->effective()->running()->pest()->longFilter(),
         );
-        $memory = MemoryControls::of($outOfMemory, $unfiltered, $this->map, $this->held, $run, $bounds);
+        $memory = AbnormalEnds::of(
+            MemoryControls::of($outOfMemory, $unfiltered, $this->map, $this->held, $run, $bounds),
+            CrashControls::of($controllable, $unfiltered, $this->map, $this->held, $run, $bounds),
+        );
         $unnamed = UnnamedKillControls::of($killed, $evidence, $this->map, $this->held, $run, $controls);
         $asked = [...Controls::of(...[
             ...$timeouts->asked(),
@@ -209,8 +219,8 @@ final readonly class Controlling
         $kinds = ControlKinds::otherwise(ControlKind::Kills)
             ->asking(ControlKind::Timeout, $timeouts->asked())
             ->asking(ControlKind::Kills, $kills->asked())
-            ->asking(ControlKind::UnnamedKill, $unnamed->asked())
-            ->asking(ControlKind::Memory, $memory->asked());
+            ->asking(ControlKind::UnnamedKill, $unnamed->asked());
+        $kinds = $memory->asking($kinds);
 
         return [$timeouts, $kills, $memory, $unnamed, $heavy, $asked, $kinds];
     }
@@ -299,8 +309,9 @@ final readonly class Controlling
     /**
      * What these controls found, those that fit in the time left run side by
      * side in the request's pool and timed as this step, the controls of the
-     * request's first files first (ADR-0146), and those the time left had no
-     * room for. Where they all fit, those beside them that fit in the time
+     * request's first files first (ADR-0146), each allowed its own limit, and
+     * those the time left had no room for: a control too long for it keeps
+     * no shorter one after it from running. Where they all fit, those beside them that fit in the time
      * left run too, in the pool's spare room. The step records where each
      * control's time went, as what asked for it (ADR-0167).
      *
@@ -315,23 +326,24 @@ final readonly class Controlling
         Step $step = Step::Controls,
         array $beside = [],
     ): array {
-        $longest = max(array_map(static fn(Control $control): float => $control->limit()->seconds(), $asked));
         $asked = $this->inOrderOf($asked, $request->files());
-        $fitting = $this->timeLeft->fitting(count($asked), Seconds::of($longest), $request->pool()->processes());
-        $room = $fitting === count($asked) ? array_values(array_filter(
+        $limits = array_map(static fn(Control $control): Seconds => $control->limit(), $asked);
+        $places = array_flip($this->timeLeft->fittingEach($limits, $request->pool()->processes()));
+        $fitting = array_intersect_key($asked, $places);
+        $room = count($fitting) === count($asked) ? array_filter(
             $beside,
             fn(Control $control): bool => $this->timeLeft->fits($control->limit()),
-        )) : [];
+        ) : [];
         $from = $this->stopwatch->now();
-        $ran = Controls::of(...array_slice($asked, 0, $fitting), ...$room);
-        $runs = $fitting === 0
+        $ran = Controls::of(...$fitting, ...$room);
+        $runs = $fitting === []
             ? ControlRuns::none()
-            : $this->adapters->runner->controls($this->timeLeft->retimed($request), $ran);
+            : $this->adapters->runner->controls($this->parted->placed($this->timeLeft->retimed($request), $ran), $ran);
         $times = $runs instanceof ControlRuns ? $kinds->timesOf($ran, $runs) : [];
 
-        $this->stopwatch->handled($step, $from, $fitting + count($room), ...$times);
+        $this->stopwatch->handled($step, $from, count($ran), ...$times);
 
-        return [$runs, Controls::of(...array_slice($asked, $fitting))];
+        return [$runs, Controls::of(...array_diff_key($asked, $places))];
     }
 
     /**
@@ -343,15 +355,15 @@ final readonly class Controlling
      */
     private function inOrderOf(array $asked, Paths $files): array
     {
-        $ordered = [];
+        $places = array_flip(array_map(static fn(Path $file): string => $file->value(), [...$files]));
+        $after = count($places);
+        $placeOf = static function (Control $control) use ($places, $after): int {
+            $file = $control->file()->value();
 
-        foreach ($files as $file) {
-            $ofFile = static fn(Control $control): bool => $control->file()->value() === $file->value();
-            $ordered = [...$ordered, ...array_filter($asked, $ofFile)];
-        }
+            return array_key_exists($file, $places) ? $places[$file] : $after;
+        };
+        usort($asked, static fn(Control $one, Control $other): int => $placeOf($one) <=> $placeOf($other));
 
-        $unlisted = static fn(Control $control): bool => ! $files->has($control->file());
-
-        return [...$ordered, ...array_filter($asked, $unlisted)];
+        return $asked;
     }
 }

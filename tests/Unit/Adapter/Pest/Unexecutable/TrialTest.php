@@ -391,7 +391,7 @@ function uncappedScan(Project $at): MemoryScan
     return $scan instanceof MemoryScan ? $scan : throw new LogicException('An uncapped scan writes nothing.');
 }
 
-it('runs each new set of tests on its own for each file it judges, then the trials whose tests pass there, each batch side by side, each run writing in a directory of its own', function (): void {
+it('runs each new set of tests on its own for each file it judges, the set that fails beside the others again apart, then the trials whose tests pass there, each batch side by side, each run writing in a directory of its own', function (): void {
     $at = trialProject();
     $shell = new ShellFake(static function (Command $command): Ran {
         $environment = $command->environment();
@@ -417,15 +417,15 @@ it('runs each new set of tests on its own for each file it judges, then the tria
     $outcomes = $trial->ofEach(...$runs);
     $guards = array_map(
         static fn(Command $command): string|false => $command->environment()['MUTATION_GATE_GUARD'],
-        array_slice($shell->commands(), 3),
+        array_slice($shell->commands(), 4),
     );
 
     expect(array_map(static fn(Outcome $outcome): MutantStatus => $outcome->status(), $outcomes))
         ->toBe([MutantStatus::Killed, MutantStatus::Unjudged, MutantStatus::Killed])
-        ->and($shell->batches())->toBe([3, 2])
+        ->and($shell->batches())->toBe([3, 1, 2])
         ->and($guards)->toBe([sprintf('%s/0/guard.json', $at->root()), sprintf('%s/1/guard.json', $at->root())])
         ->and($trial->ofEach(...$runs))->toHaveCount(3)
-        ->and($shell->batches())->toBe([3, 2, 2]);
+        ->and($shell->batches())->toBe([3, 1, 2, 2]);
 });
 
 it('judges nothing of a mutant whose tests fail only while Pest\'s override serves a file, as they fail on their own with it served unmutated', function (): void {

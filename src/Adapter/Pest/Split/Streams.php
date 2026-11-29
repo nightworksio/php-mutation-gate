@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest\Split;
 
-use function array_diff_key;
-use function array_filter;
-use function array_key_exists;
 use function array_keys;
 use function count;
 use function getcwd;
 use function getenv;
-use function max;
 use function microtime;
 
 use NightWorksIO\MutationGate\Adapter\Pest\CoveringFiles;
@@ -27,7 +23,6 @@ use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\RunningProcesses;
 use NightWorksIO\MutationGate\Core\Test\TestPart;
 use Pest\Mutate\MutationSuite;
-use Pest\Mutate\MutationTest;
 
 use function sprintf;
 
@@ -85,7 +80,7 @@ final readonly class Streams
         }
 
         $forks = Forking::isAvailable();
-        $ordered = $forks && $settings->killersFirst();
+        $ordered = $settings->forksAtKillersFirst($forks);
         $hints = $ordered
             ? KillerHints::of($suite, getenv(GateVariable::Order->value), Root::of(sprintf('%s', getcwd())))
             : KillerHints::none();
@@ -123,21 +118,21 @@ final readonly class Streams
             PcovTests::of($coveredLines),
             StreamSlowdown::carried($settings->pace()->carry, $results),
         );
-        $bound = self::boundOf($covering, $processes);
+        $bound = PassBound::of($covering, LoadedMap::timed(), $processes);
         $from = microtime(as_float: true);
         StreamPasses::started($results, Step::FirstPass, count($sites), $bound);
-        [$verdicts, $unrun] = self::firstPass($streaming, $sites, self::firstHeld($held, $sites, $cheapest), $settings);
+        [$verdicts, $unrun] = new FirstPass($sites, self::firstHeld($held, $sites, $cheapest))
+            ->of($streaming, killers: $settings->streamsKillers());
         StreamPasses::ended($results, Step::FirstPass, microtime(as_float: true) - $from, count($sites), $bound);
         [$again, $left] = new SecondPass($sites, $covering, $held, $cheapest)->of($byId, $unrun, $verdicts, $settings);
         $settled = $settings->pace()->earlyVerdicts ? SettledFirst::of($byId, $covering, $again, $left) : [];
-        self::given($verdicts, $settled, $covering);
+        $giving = new Giving($byId, $covering);
+        $giving->to($verdicts, $settled);
         $from = microtime(as_float: true);
         StreamPasses::started($results, Step::SecondPass, count($again), $bound);
         $verdicts = $again === [] ? $verdicts : $streaming->pass(2, $again, $left, $verdicts);
         StreamPasses::ended($results, Step::SecondPass, microtime(as_float: true) - $from, count($again), $bound);
-        self::given($verdicts, array_diff_key($byId, $settled), $covering);
-
-        ForkStatesLine::writtenFor($verdicts, $results);
+        $giving->ended($verdicts, $settled, $results, $bound);
         StreamProgress::unnamed($results);
 
         StreamDirectory::removed($directory);
@@ -147,66 +142,6 @@ final readonly class Streams
     public static function parts(StreamSettings $settings): TestParts
     {
         return self::partsOf($settings->part(), $settings);
-    }
-
-    /**
-     * The wall seconds a pass would take were each mutant forked at every
-     * covering test the shard judges it by, those tests' seconds by the map
-     * shared by the run's processes (ADR-0196).
-     *
-     * @param array<string, list<string>> $covering
-     */
-    private static function boundOf(array $covering, int $processes): float
-    {
-        $times = LoadedMap::timed();
-        $seconds = 0.0;
-
-        foreach ($covering as $tests) {
-            foreach ($tests as $test) {
-                $seconds += array_key_exists($test, $times) ? $times[$test] : 0.0;
-            }
-        }
-
-        return $seconds / max(1, $processes);
-    }
-
-    /**
-     * Gives each of these mutants its result, as the streams' verdicts so
-     * far judged it, each written as it is given.
-     *
-     * @param array<string, MutationTest> $mutants
-     * @param array<string, list<string>> $covering
-     */
-    private static function given(StreamVerdicts $verdicts, array $mutants, array $covering): void
-    {
-        foreach ($mutants as $test) {
-            $verdicts->give($test->mutation->id, $test, $covering[$test->mutation->id]);
-        }
-    }
-
-    /**
-     * The first pass's verdicts, and the sites it left for the second: under
-     * `splitStream.killerStreams`, where any site has a likely killer and
-     * PHPUnit selects tests by their ids, a pass that runs only those
-     * killers, leaving every site without one to the second (ADR-0136);
-     * otherwise a pass of the files of the shard's part that cover them,
-     * leaving none.
-     *
-     * @param  array<string, array{string, int, string, array<string, string>}> $sites
-     * @param  array<string, list<string>>                                       $held  the covering tests a first pass
-     *                                                                                  streams for each mutant
-     * @return array{StreamVerdicts, array<string, array{string, int, string, array<string, string>}>}
-     */
-    private static function firstPass(Streaming $streaming, array $sites, array $held, StreamSettings $settings): array
-    {
-        $hinted = array_filter($sites, static fn(array $site): bool => $site[2] !== '');
-        $killed = $settings->streamsKillers() && $hinted !== []
-            ? $streaming->killersPass(1, $hinted, StreamVerdicts::none())
-            : NotGiven::value();
-
-        return $killed instanceof StreamVerdicts
-            ? [$killed, array_diff_key($sites, $hinted)]
-            : [$streaming->pass(1, $sites, $held, StreamVerdicts::none()), []];
     }
 
     /**

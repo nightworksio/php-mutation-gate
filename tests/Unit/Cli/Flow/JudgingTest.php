@@ -14,6 +14,7 @@ use NightWorksIO\MutationGate\Cli\Flow\Workspace;
 use NightWorksIO\MutationGate\Config\Baseline as BaselineSetting;
 use NightWorksIO\MutationGate\Config\Ci;
 use NightWorksIO\MutationGate\Config\Floor as NewCodeFloor;
+use NightWorksIO\MutationGate\Config\NewCode;
 use NightWorksIO\MutationGate\Config\Owner;
 use NightWorksIO\MutationGate\Config\Proofs;
 use NightWorksIO\MutationGate\Config\Report;
@@ -65,6 +66,7 @@ use NightWorksIO\MutationGate\Core\Unit\Units;
 use NightWorksIO\MutationGate\Core\Verdict\JudgedKill;
 use NightWorksIO\MutationGate\Core\Verdict\JudgedMutant;
 use NightWorksIO\MutationGate\Core\Verdict\Judgement;
+use NightWorksIO\MutationGate\Core\Verdict\NewCodeVerdict;
 use NightWorksIO\MutationGate\Core\Verdict\OwnerVerdict;
 use NightWorksIO\MutationGate\Core\Verdict\Verdict;
 use NightWorksIO\MutationGate\Core\Verdict\Warning;
@@ -578,6 +580,45 @@ it('judges a pull request\'s new code against its own floor, and fails a raise n
             SAID])
         ->and($verdict->judgement())->toBe(Judgement::Failed);
 });
+
+it('holds a pull request or merge group to its new code alone where newCode.alone says so, showing a tree below its floor without failing on it', function (Closure $on, bool $alone, array $sets, Judgement $judgement) use (
+    $makeTree,
+    $makeReporting,
+    $makeJudged,
+): void {
+    $tree = $makeTree();
+    $reporting = $makeReporting();
+    $judged = $makeJudged();
+
+    $runOn = $on();
+    assert($runOn instanceof RunOn);
+    $plan = Planned::twoShards()
+        ->on($runOn)
+        ->considering(Considered::everything()->reaching(
+            Changes::of(Change::modified(Path::of('src/Money.php'), Lines::of(Line::of(16)))),
+            Reasons::of(Reason::that('src/Money.php changed.')),
+        ));
+
+    $verdict = JudgingRuns::verdictOf($judged(
+        $plan,
+        Flows::adapters(Flows::project(), [], $tree(Floor::of(90))),
+        JudgingRuns::settings(NewCodeFloor::of(0), $alone ? NewCode::heldAlone() : NewCode::heldWithTheTrees()),
+        $reporting(new ReporterFake()),
+    ));
+    $trees = [...$verdict->trees()];
+    $newCode = [...$verdict->sets()->newCode()];
+
+    expect($trees[0]->judgement())->toBe(Judgement::Failed)
+        ->and(array_map(static fn(NewCodeVerdict $set): Judgement => $set->judgement(), $newCode))
+        ->toBe($sets)
+        ->and(JudgingRuns::texts($verdict->failures()))->toBe([])
+        ->and($verdict->judgement())->toBe($judgement);
+})->with([
+    'a pull request held to its trees too' => [fn(): RunOn => RunOn::at(Scope::pullRequest(7), Scope::branch('main')), false, [Judgement::Passed], Judgement::Failed],
+    'a pull request held to its new code alone' => [fn(): RunOn => RunOn::at(Scope::pullRequest(7), Scope::branch('main')), true, [Judgement::Passed], Judgement::Passed],
+    'a merge group held to its new code alone' => [fn(): RunOn => RunOn::mergeGroup(Revision::ref('base'), Scope::branch('main')), true, [Judgement::Passed], Judgement::Passed],
+    'the default branch, held to its trees whatever the setting' => [fn(): RunOn => RunOn::at(Scope::branch('main'), Scope::branch('main')), true, [], Judgement::Failed],
+]);
 
 it('judges a merge group\'s new code against its own floor, and reports a raise nothing can commit to it', function () use (
     $makeTree,

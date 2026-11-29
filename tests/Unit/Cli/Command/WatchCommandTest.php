@@ -41,6 +41,7 @@ use NightWorksIO\MutationGate\Tests\Fakes\ChangeSourceFake;
 use NightWorksIO\MutationGate\Tests\Fakes\ProofStoreFake;
 use NightWorksIO\MutationGate\Tests\Fakes\RepositoryFake;
 use NightWorksIO\MutationGate\Tests\Support\AnsweringDaemon;
+use NightWorksIO\MutationGate\Tests\Support\CallLimit;
 use NightWorksIO\MutationGate\Tests\Support\ChangingCheckout;
 use NightWorksIO\MutationGate\Tests\Support\CoverageAsked;
 use NightWorksIO\MutationGate\Tests\Support\FlowCommands;
@@ -75,6 +76,23 @@ function waitsChanging(ChangingCheckout $checkout, int $waits): Closure
         $checkout->change();
 
         return $waited <= $waits;
+    };
+}
+
+/**
+ * A wait that always says to go on, and refuses to be asked more often than
+ * the rounds a test counts take, so a watch that never ends fails.
+ *
+ * @return Closure(): bool
+ */
+function waitsOn(): Closure
+{
+    $limit = new CallLimit(64, 'The watch waited more often than the rounds it was to run take.');
+
+    return static function () use ($limit): bool {
+        $limit->called();
+
+        return true;
     };
 }
 
@@ -531,7 +549,7 @@ it('ends after the rounds --rounds counts though the wait goes on, passed where 
     $runner = new CoverageAsked(ScriptedRunner::fixture(), Flows::map());
     $composition = FlowCommands::watching(watchedProject(), $runner, new ProofStoreFake(), $changing());
 
-    $ran = FlowCommands::run(WatchCommand::command($composition, static fn(): bool => true, watchOnMains()), '--rounds=1');
+    $ran = FlowCommands::run(WatchCommand::command($composition, waitsOn(), watchOnMains()), '--rounds=1');
 
     expect([$ran->code, $ran->errors])->toBe([0, ''])
         ->and(substr_count($ran->output, 'mutation-gate: '))->toBe(1)
@@ -542,7 +560,7 @@ it('fails where the last round --rounds counts could not judge, saying why', fun
     $failing = new CoverageAsked(ScriptedRunner::fixture(), CannotJudge::because('1 test failed.'));
     $composition = FlowCommands::watching(watchedProject(), $failing, new ProofStoreFake(), $changing());
 
-    $ran = FlowCommands::run(WatchCommand::command($composition, static fn(): bool => true, watchOnMains()), '--rounds=1');
+    $ran = FlowCommands::run(WatchCommand::command($composition, waitsOn(), watchOnMains()), '--rounds=1');
 
     expect($ran->code)->not->toBe(0)
         ->and(sprintf('%s%s', $ran->output, $ran->errors))->toContain('1 test failed.');
@@ -607,7 +625,7 @@ function watchEvents(string $output): array
 {
     $events = [];
 
-    foreach (array_filter(explode("\n", $output), static fn(string $line): bool => $line !== '') as $line) {
+    foreach (array_filter(explode("\n", $output), static fn(string $line): bool => str_contains($line, '"mutant":"')) as $line) {
         $event = Node::decode($line);
         $by = $event->field('by');
         $events[] = sprintf(
@@ -637,6 +655,17 @@ it('says each mutant a batch judged as one line of JSON with --output=events, an
         ]);
 });
 
+it('ends each round with one event line with --output=events: how it ended and how many mutants it said', function () use ($changing): void {
+    $composition = FlowCommands::watching(watchedProject(), ScriptedRunner::fixture(), new ProofStoreFake(), $changing());
+
+    $ran = FlowCommands::run(WatchCommand::command($composition, static fn(): bool => false, watchOnMains()), '--output=events');
+    $lines = array_values(array_filter(explode("\n", $ran->output), static fn(string $line): bool => $line !== ''));
+
+    expect($ran->code)->toBe(0)
+        ->and(array_slice($lines, -1))->toBe(['{"round":"judged","mutants":5,"why":null}'])
+        ->and(count($lines))->toBe(6);
+});
+
 it('takes each round after one that planned as quick under local.quick, the saved file first, each event saying so', function (): void {
     $project = watchedProject('"local": {"quick": true}');
     $files = withHeldTest($project);
@@ -660,13 +689,22 @@ it('takes each round after one that planned as quick under local.quick, the save
         ]);
 });
 
-it('leaves the units a change moved to the next round where local.cancelByUnit is on, and says so', function (): void {
+it('leaves the units a change moved to the next round where local.cancelByUnit is on, the rest of the round judged, and stops the round where it is off, saying which', function (bool $byUnit, string $said, string $saved): void {
     $checkout = ChangingCheckout::becomingAt(3, ChangingCheckout::with('src/Money.php', "<?php\n\n// changed\n"));
-    $composition = FlowCommands::watching(watchedProject('"local": {"watchPoll": "0s", "cancelByUnit": true}'), ScriptedRunner::fixture(), new ProofStoreFake(), $checkout);
+    $local = sprintf('"local": {"watchPoll": "0s", "cancelByUnit": %s}', $byUnit ? 'true' : 'false');
+    $composition = FlowCommands::watching(watchedProject($local), ScriptedRunner::fixture(), new ProofStoreFake(), $checkout);
 
     $ran = FlowCommands::run(WatchCommand::command($composition, static fn(): bool => false, watchOnMains()));
 
     expect($ran->code)->toBe(0)
-        ->and($ran->output)->toStartWith(sprintf("%sA change arrived: the units it moved wait for the next round, which judges again.\nWrote memory:refs/heads/main.\n", WATCHING))
+        ->and($ran->output)->toStartWith(sprintf("%s%sWrote memory:refs/heads/main.\n", WATCHING, $said))
+        ->and($ran->output)->toContain($saved)
         ->and(substr_count($ran->output, 'mutation-gate: '))->toBe(1);
-});
+})->with([
+    'by unit: the round that judges again has the first\'s history' => [
+        true,
+        "A change arrived: the units it moved wait for the next round, which judges again.\n",
+        'A full one-job run: 1m (0% measured). Reach saved 0s, proofs 0s.',
+    ],
+    'the whole round: it left no history' => [false, ARRIVED, 'No history yet, so nothing saved is shown.'],
+]);

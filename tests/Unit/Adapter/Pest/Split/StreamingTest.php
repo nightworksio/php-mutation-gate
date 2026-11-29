@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Pest\CoveringFiles;
+use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Streaming;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPace;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlanFile;
@@ -11,8 +12,10 @@ use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamVerdicts;
 use NightWorksIO\MutationGate\Adapter\Process\LiveProcesses;
 use NightWorksIO\MutationGate\Core\Config\SlowdownCarry;
 use NightWorksIO\MutationGate\Core\NotGiven;
+use NightWorksIO\MutationGate\Core\Runner\PhpUnitOption;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
+use Pest\Mutate\Plugins\Mutate;
 
 afterEach(function (): void {
     CoveringFiles::forget();
@@ -29,8 +32,45 @@ it('cuts the test files into parts of about the same time, longest first, each b
 
     expect(Streaming::cut($units, $times, 2))->toBe([
         ['files' => ['tests/A.php'], 'tests' => ['A::one', 'A::two']],
-        ['files' => ['tests/B.php', 'tests/C.php', 'tests/Helper.php'], 'tests' => ['B::one', 'C::one']],
+        ['files' => ['tests/C.php', 'tests/Helper.php', 'tests/B.php'], 'tests' => ['C::one', 'B::one']],
     ]);
+});
+
+it('gives its parts in their own order, whichever file the map lists first, and one empty part where there is no test file', function (): void {
+    $units = [
+        'tests/Short.php' => ['files' => ['tests/Short.php'], 'tests' => ['Short::one']],
+        'tests/Long.php' => ['files' => ['tests/Long.php'], 'tests' => ['Long::one']],
+    ];
+    $times = ['Short::one' => 1.0, 'Long::one' => 9.0];
+
+    expect(Streaming::cut($units, $times, 2))->toBe([
+        ['files' => ['tests/Long.php'], 'tests' => ['Long::one']],
+        ['files' => ['tests/Short.php'], 'tests' => ['Short::one']],
+    ])
+        ->and(Streaming::cut($units, $times, 0))->toBe(Streaming::cut($units, $times, 1))
+        ->and(Streaming::cut([], [], 3))->toBe([['files' => [], 'tests' => []]]);
+});
+
+it('runs a part\'s files fastest first, one the map timed no test of after every one it did, then by path', function (): void {
+    $units = [
+        'tests/Contract/SlowTest.php' => ['files' => ['tests/Contract/SlowTest.php'], 'tests' => ['Slow::one', 'Slow::two']],
+        'tests/Unit/FastTest.php' => ['files' => ['tests/Unit/FastTest.php'], 'tests' => ['Fast::one']],
+        'tests/Unit/NewTest.php' => ['files' => ['tests/Unit/NewTest.php'], 'tests' => ['New::one']],
+        'tests/Unit/AlsoNewTest.php' => ['files' => ['tests/Unit/AlsoNewTest.php'], 'tests' => ['AlsoNew::one']],
+        'tests/Unit/EvenTest.php' => ['files' => ['tests/Unit/EvenTest.php'], 'tests' => ['Even::one']],
+    ];
+    $times = ['Slow::one' => 30.0, 'Slow::two' => 30.0, 'Fast::one' => 0.1, 'Even::one' => 0.1];
+
+    expect(Streaming::cut($units, $times, 1))->toBe([[
+        'files' => [
+            'tests/Unit/EvenTest.php',
+            'tests/Unit/FastTest.php',
+            'tests/Contract/SlowTest.php',
+            'tests/Unit/AlsoNewTest.php',
+            'tests/Unit/NewTest.php',
+        ],
+        'tests' => ['Even::one', 'Fast::one', 'Slow::one', 'Slow::two', 'AlsoNew::one', 'New::one'],
+    ]]);
 });
 
 it('makes no more parts than there are test files', function (): void {
@@ -89,6 +129,48 @@ it('names each stream\'s covering tests by their ids where it runs them alone, a
     'lines recorded for a kept map' => [true, true, false],
 ]);
 
+it('starts a stream on a plan that holds what it was told, written with its slashes plain, and without the variables that make Pest\'s own process mutate', function (): void {
+    $directory = Scratch::directory();
+    $test = sprintf('%s::it_streams', $this::class);
+    $seen = sprintf('%s/seen.json', $directory);
+    $reads = sprintf(
+        'file_put_contents(%s, json_encode([getenv(%s), getenv(%s)]));',
+        var_export($seen, return: true),
+        var_export(Mutate::ENV_MUTATION_TESTING, return: true),
+        var_export(GateVariable::Results->value, return: true),
+    );
+    $held = [];
+
+    foreach ([Mutate::ENV_MUTATION_TESTING => '1', GateVariable::Results->value => '/tmp/results.jsonl', GateVariable::StepFloor->value => '3'] as $name => $value) {
+        $held[$name] = [getenv($name), array_key_exists($name, $_SERVER) ? $_SERVER[$name] : NotGiven::value()];
+        putenv(sprintf('%s=%s', $name, $value));
+        $_SERVER[$name] = $value;
+    }
+
+    try {
+        CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+        new Streaming($directory, [], ['-r', $reads, '--'], 1, 1, new LiveProcesses())
+            ->pass(1, ['m1' => ['f1', 1, '', []]], ['m1' => [$test]], StreamVerdicts::none());
+    } finally {
+        foreach ($held as $name => [$value, $served]) {
+            putenv($value === false ? $name : sprintf('%s=%s', $name, $value));
+            unset($_SERVER[$name]);
+
+            if (! $served instanceof NotGiven) {
+                $_SERVER[$name] = $served;
+            }
+        }
+    }
+
+    $written = (string) file_get_contents(sprintf('%s/plan-1-0.json', $directory));
+    $plan = json_decode($written, associative: true);
+
+    expect($written)->toContain(sprintf('"live":"%s"', $directory))
+        ->and(is_array($plan) ? array_intersect_key($plan, ['multiple' => 0, 'stepFloor' => 0, 'bootOnce' => 0, 'recording' => 0]) : [])
+        ->toBe(['multiple' => 0, 'stepFloor' => 3, 'recording' => '', 'bootOnce' => false])
+        ->and(json_decode((string) file_get_contents($seen), associative: true))->toBe([false, false]);
+});
+
 it('starts each stream in a stopped one\'s place at the backoff times the slowdown the stopped one reached, so repeated stops grow it', function (): void {
     $directory = Scratch::directory();
     $class = $this::class;
@@ -146,4 +228,55 @@ it('starts each pass\'s streams at the highest slowdown the streams of the pass 
 
     expect($slowdowns)->toBe([1.0, 2.5])
         ->and(StreamSlowdown::carried(SlowdownCarry::Shard, $results)->start())->toBe(4.0);
+});
+
+/**
+ * A stream's run that says the arguments it was started with, and where it says them.
+ *
+ * @return array{list<string>, string}
+ */
+function streamSayingItsArguments(): array
+{
+    $said = sprintf('%s/arguments.json', Scratch::directory());
+
+    return [['-r', sprintf('file_put_contents(%s, json_encode(array_slice($argv, 1)));', var_export($said, return: true)), '--'], $said];
+}
+
+it('starts a pass of killers on their ids in a file, one named by digits among them, then the test files that declare them', function (): void {
+    $directory = Scratch::directory();
+    [$run, $said] = streamSayingItsArguments();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming($directory, [], $run, 1, 1, new LiveProcesses())
+        ->killersPass(1, ['m1' => ['f1', 1, $test, []], 'm2' => ['f1', 2, '7', []]], StreamVerdicts::none());
+    $ids = sprintf('%s/killers-1.ids', $directory);
+
+    expect(json_decode((string) file_get_contents($said), associative: true))->toBe([PhpUnitOption::TestIdFilterFile->value, $ids, __FILE__])
+        ->and(file_get_contents($ids))->toBe(sprintf("%s\n7\n", $test));
+});
+
+it('starts a stream of its covering tests alone on their ids in a file, then the test files that declare them', function (): void {
+    $directory = Scratch::directory();
+    [$run, $said] = streamSayingItsArguments();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming($directory, [], $run, 1, 1, new LiveProcesses(), coveringOnly: true)
+        ->pass(1, ['m1' => ['f1', 1, '', []]], ['m1' => [$test]], StreamVerdicts::none());
+
+    expect(json_decode((string) file_get_contents($said), associative: true))
+        ->toBe([PhpUnitOption::TestIdFilterFile->value, sprintf('%s/selected-1-0.ids', $directory), __FILE__]);
+});
+
+it('leaves a stream that records its tests\' lines an empty file to record them in', function (): void {
+    $recording = Scratch::directory();
+    $test = sprintf('%s::it_streams', $this::class);
+    CoveringFiles::forget(Tree::at('tests/Unit/Adapter/Pest/Split'));
+
+    new Streaming(Scratch::directory(), [], ['-r', 'exit(0);', '--'], 1, 1, new LiveProcesses(), $recording)
+        ->pass(1, ['m1' => ['f1', 1, '', []]], ['m1' => [$test]], StreamVerdicts::none());
+    $recorded = sprintf(Streaming::RECORDED, $recording, 1, 0);
+
+    expect(is_file($recorded) ? file_get_contents($recorded) : false)->toBe('');
 });

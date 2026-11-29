@@ -74,6 +74,7 @@ final readonly class OutsideTheVerdict
             'src/Cli/Flow/HandedEach.php',
             'src/Cli/Flow/HandedWhole.php',
             'src/Cli/Flow/Handoff.php',
+            'src/Cli/Flow/Once.php',
             'src/Cli/Flow/Hidden.php',
             'src/Cli/Flow/Interruption.php',
             'src/Cli/Flow/Inventory.php',

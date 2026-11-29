@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
+use NightWorksIO\MutationGate\Cli\GateApplication;
+use NightWorksIO\MutationGate\Cli\Serve\Serving;
 use NightWorksIO\MutationGate\Core\Runner\Version;
 use NightWorksIO\MutationGate\Tests\Support\Commands;
 use NightWorksIO\MutationGate\Tests\Support\MutatePlugin;
@@ -69,7 +71,12 @@ it('offers every command the command-line reference lists', function (string $co
     'infection:patch',
     'migrate',
     'doctor',
+    'lsp',
 ]);
+
+it('hands the commands a daemon serves to one that serves the project', function () use ($console): void {
+    expect(new ReflectionProperty(GateApplication::class, 'serving')->getValue($console()))->toBeInstanceOf(Serving::class);
+});
 
 it('runs the whole gate when no command is named, beginning with the config', function (): void {
     $tester = new ApplicationTester(Commands::console(Scratch::copy('tests/Fixtures/Projects/TwoRunners')));

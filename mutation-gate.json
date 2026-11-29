@@ -28,6 +28,18 @@
     "baseline": {
         "improvement": "report"
     },
+    "sampling": {
+        "auto": "10m",
+        "top": true
+    },
+    "newCode": {
+        "alone": true
+    },
+    "proofs": {
+        "ignore": [
+            ".docs/decisions/**"
+        ]
+    },
     "reach": {
         "everything": [
             "src/Adapter/Pest/Warm/**",
@@ -89,7 +101,9 @@
     },
     "shards": {
         "max": "learned",
+        "seconds": 90,
         "jobLimit": "45m",
+        "confirm": 0.2,
         "fill": 0.3
     },
     "timeouts": {
@@ -107,9 +121,20 @@
         "holding": ["Process", "Contract"]
     },
     "contexts": {
+        "local": {
+            "tests": {
+                "holding": []
+            }
+        },
         "pr": {
             "run": {
                 "failFast": "off"
+            },
+            "pest": {
+                "narrowedKills": "trust"
+            },
+            "flaky": {
+                "killControls": "alone"
             }
         }
     }

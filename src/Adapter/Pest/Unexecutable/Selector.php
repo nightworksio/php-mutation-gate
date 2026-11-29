@@ -52,9 +52,6 @@ use NightWorksIO\MutationGate\Core\Test\TestCases;
  */
 final class Selector
 {
-    /** The last line any file could have, so that a range from the first covers a whole file. */
-    private const int WHOLE = PHP_INT_MAX;
-
     /** What separates the parts of the key a span's test files are kept by. */
     private const string BETWEEN = "\n";
 
@@ -210,7 +207,7 @@ final class Selector
 
         return Choice::of(
             Paths::union(...$reading),
-            $this->covering($file, Line::first()->number(), self::WHOLE),
+            $this->coveringAnyLineOf($file),
             $references->isAmbiguous() || $this->helpers->readAny($references),
         );
     }
@@ -243,6 +240,18 @@ final class Selector
         $tests = $this->covering($file, $first->number(), $last->number());
 
         return count($tests) === 0 ? NotGiven::value() : Choice::of($tests, Paths::none(), ambiguous: false);
+    }
+
+    /** The test files whose tests run any line of a file, worked out once. */
+    private function coveringAnyLineOf(Path $file): Paths
+    {
+        $key = $file->value();
+
+        if (! array_key_exists($key, $this->covered)) {
+            $this->covered[$key] = $this->tests->holdingAny($this->map->testsCoveringFile($file));
+        }
+
+        return $this->covered[$key];
     }
 
     /** The test files whose tests run any line from the first to the last of a file, each span worked out once. */

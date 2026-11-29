@@ -22,7 +22,6 @@ use NightWorksIO\MutationGate\Core\Analysis\NoPreCheck;
 use NightWorksIO\MutationGate\Core\Analysis\PreChecker;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Composer\PackageFiles;
-use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\Config\NarrowedKillTrust;
 use NightWorksIO\MutationGate\Core\Config\Preloaded;
 use NightWorksIO\MutationGate\Core\Config\Toggle;
@@ -206,7 +205,7 @@ final readonly class MutationRun
         }
 
         $started = $this->clock->seconds();
-        $results = $this->project->freshResults();
+        $results = $this->project->freshResults(keepingCopies: $this->only !== []);
 
         if ($results instanceof CannotJudge) {
             return $results;
@@ -215,11 +214,21 @@ final readonly class MutationRun
         $laps = Laps::since(fn(): Seconds => Seconds::of($this->clock->seconds()), Seconds::of($started));
         $opened = $this->shardMap()->of($request, $laps);
         $shared = $opened->map();
-        $result = $shared instanceof CannotJudge ? $shared : $this->ran($request, $results, $shared, $started, $laps);
-
-        return $result instanceof CannotJudge
-            ? $result
-            : $this->judged($result->withStepsBefore($opened->steps()), $request, $results, $shared, $started, $laps);
+        return $shared instanceof CannotJudge ? $shared : $this->ran(
+            $request,
+            $results,
+            $shared,
+            $started,
+            $laps,
+            fn(MutationResult $read): MutationResult|CannotJudge => $this->judged(
+                $read->withStepsBefore($opened->steps()),
+                $request,
+                $results,
+                $shared,
+                $started,
+                $laps,
+            ),
+        );
     }
 
     /**
@@ -310,12 +319,17 @@ final readonly class MutationRun
             : CoverageFile::at(Recorder::coverageBeside($results));
     }
 
+    /**
+     * @param Closure(MutationResult): (MutationResult|CannotJudge) $vouching what the run's own mutants come to,
+     *                                                                   before its trials
+     */
     private function ran(
         MutationRequest $request,
         string $results,
         CoverageMap|Unshared $shared,
         float $started,
         Laps $laps,
+        Closure $vouching,
     ): MutationResult|CannotJudge {
         $scanned = $this->scanned($request, $results, $shared);
 
@@ -338,7 +352,9 @@ final readonly class MutationRun
             $this->project,
         );
         $ran = $this->shell->run(
-            $drivers->mutating($command->with($told)->within($this->left($request, $started))),
+            $drivers->mutating($command->with($told)->within(
+                $request->search()->confirmShare()->leaving($this->left($request, $started), $request->deadline()),
+            )),
             new MutantsProgress($results, $handOff instanceof HandOff ? $handOff : new Unwatched()),
         );
         $mutation = $laps->lap(Step::Mutation, $from);
@@ -363,7 +379,7 @@ final readonly class MutationRun
         $reading = $laps->lap(Step::Reading, $from);
 
         if ($result instanceof CannotJudge || $coverage instanceof CannotJudge) {
-            return $result;
+            return $result instanceof CannotJudge ? $result : $vouching($result);
         }
 
         $read = $result
@@ -372,7 +388,9 @@ final readonly class MutationRun
                 ->and(StepTimes::of($reading)))
             ->withWarnings($warned);
 
-        return $this->patching->steps()->on(Toggle::PestTrials)
+        $vouched = $vouching($read);
+
+        return $vouched instanceof MutationResult && $this->patching->steps()->on(Toggle::PestTrials)
             ? new Trials(
                 $this->project,
                 $this->tail($request),
@@ -380,8 +398,8 @@ final readonly class MutationRun
                 $bounds,
                 $this->remembered,
                 $this->patching->steps()->on(Toggle::PestShardScan),
-            )->of($read, $request, $results, $coverage, $shared, $laps, $left)
-            : $read;
+            )->of($vouched, $request, $results, $coverage, $shared, $laps, $left)
+            : $vouched;
     }
 
     /**
@@ -460,7 +478,7 @@ final readonly class MutationRun
                 $this->bridges,
                 $held,
                 $prover,
-                $this->patching->steps()->duplicates() === Duplicates::JudgeOnce,
+                $this->patching->steps()->duplicates(),
             )
             : NotGiven::value();
     }
