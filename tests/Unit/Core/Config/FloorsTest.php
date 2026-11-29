@@ -20,7 +20,7 @@ it('reads newCode.alone, false where it is not set, a later layer laid over an e
         ->and(Floors::of(newCodeAlone: true)->over(Floors::of())->holdsNewCodeAlone())->toBeTrue()
         ->and(Floors::of(newCodeAlone: true)->over(Floors::of(newCodeAlone: false))->holdsNewCodeAlone())->toBeFalse()
         ->and(Floors::of()->over(Floors::of(newCodeAlone: true))->holdsNewCodeAlone())->toBeTrue();
-});
+})->group('holds:src/Core/Config/Floors.php');
 
 it('writes newCode.alone, and the builder call for it, only where it is set', function (): void {
     $layer = static fn(Floors $floors): Layer => Layer::of($floors);
@@ -36,4 +36,4 @@ it('writes newCode.alone, and the builder call for it, only where it is set', fu
         ->and($off->php(ProjectRoot::origin())->code())->not->toContain('NewCode::heldAlone()')
         ->and($unset->written(ProjectRoot::origin())->line())->toBe('{"newCode":{"floor":90}}')
         ->and($unset->php(ProjectRoot::origin())->code())->not->toContain('NewCode::');
-});
+})->group('holds:src/Core/Config/Floors.php');
