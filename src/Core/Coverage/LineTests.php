@@ -18,7 +18,6 @@ use function explode;
 use function implode;
 use function intval;
 use function ksort;
-use function min;
 
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Lines;
@@ -200,13 +199,7 @@ final readonly class LineTests
         $lines = $this->linesOf($file);
         $from = $first->number();
         $to = $last->number();
-        $spanned = min($to - $from, count($lines)) === $to - $from
-            ? array_intersect_key($lines, array_flip(range($from, $to)))
-            : array_filter(
-                $lines,
-                static fn(int $number): bool => $number >= $from && $number <= $to,
-                ARRAY_FILTER_USE_KEY,
-            );
+        $spanned = array_intersect_key($lines, array_flip(range($from, $to)));
         ksort($spanned);
 
         return $this->testsOf(...$spanned);
