@@ -11,7 +11,6 @@ use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\Config\Settings;
 use NightWorksIO\MutationGate\Core\Cost\FirstRun;
 use NightWorksIO\MutationGate\Core\Cost\MutantSites;
-use NightWorksIO\MutationGate\Core\Cost\PlanLaps;
 use NightWorksIO\MutationGate\Core\Cost\PlanStep;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\Coverage\EntryKeys;
@@ -81,12 +80,6 @@ final readonly class Planning
         PlanStopwatch|NotGiven $stopwatch = new NotGiven(),
     ) {
         $this->stopwatch = PlanStopwatch::given($stopwatch, $setup->clock);
-    }
-
-    /** Every step the plan ended, in the order they began (ADR-0220). */
-    public function laps(): PlanLaps
-    {
-        return $this->stopwatch->laps();
     }
 
     /**
