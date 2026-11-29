@@ -124,7 +124,7 @@ final readonly class SurvivorChecking
             ? NotGiven::value()
             : PlannedWarmUp::secondsFor($this->adapters->project, $identity);
 
-        return $left > ($warm instanceof Seconds ? $warm->seconds() : 0.0);
+        return $left > ($warm instanceof Seconds ? $warm : Seconds::none())->seconds();
     }
 
     /**

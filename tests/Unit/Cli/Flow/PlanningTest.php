@@ -14,6 +14,8 @@ use NightWorksIO\MutationGate\Cli\Flow\Setup;
 use NightWorksIO\MutationGate\Cli\Flow\ShardDeadline;
 use NightWorksIO\MutationGate\Cli\Flow\Workspace;
 use NightWorksIO\MutationGate\Config\Ignores;
+use NightWorksIO\MutationGate\Config\Outbreak as OutbreakSettings;
+use NightWorksIO\MutationGate\Config\OutbreakCache;
 use NightWorksIO\MutationGate\Config\Runner as ConfiguredRunner;
 use NightWorksIO\MutationGate\Config\Shards as ConfiguredShards;
 use NightWorksIO\MutationGate\Config\Timeouts;
@@ -116,6 +118,7 @@ use NightWorksIO\MutationGate\Tests\Fakes\RepositoryFake;
 use NightWorksIO\MutationGate\Tests\Fakes\RunnerFake;
 use NightWorksIO\MutationGate\Tests\Fakes\ServedStateFake;
 use NightWorksIO\MutationGate\Tests\Fakes\TreeSourceFake;
+use NightWorksIO\MutationGate\Tests\Support\CachingEngine;
 use NightWorksIO\MutationGate\Tests\Support\CoverageAsked;
 use NightWorksIO\MutationGate\Tests\Support\Decoded;
 use NightWorksIO\MutationGate\Tests\Support\Flows;
@@ -511,6 +514,18 @@ it('plans, guessing every unit, where its runs of no test cannot run', function 
 
     expect($planned)->toBeInstanceOf(Plan::class)
         ->and($estimates)->toEqual([[Seconds::of(0.0), Seconds::of(16.0)]]);
+});
+
+it('takes the packs the run reads from where an earlier job left them before it reads them, once', function () use ($coverage): void {
+    $engine = new CachingEngine();
+
+    new Planning(
+        Flows::adapters(Flows::project(), [], $engine),
+        Flows::settings(OutbreakSettings::on(), OutbreakCache::storedInActions()),
+        Flows::setup(),
+    )->plan(Mode::full(), $coverage(), Cut::exactly(1), MatrixKind::FirstKiller);
+
+    expect($engine->pulls)->toHaveCount(1);
 });
 
 it('leaves the whole map, in CI and out, where every shard and a later local command read it', function () use (
