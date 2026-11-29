@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Pest\Patching;
+use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\Triage;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
@@ -74,7 +75,8 @@ $capped = static function (Library $library) use ($probed): void {
         $library->runner()->reproduce(Reproducible::of($mutants[0]), $request, Seconds::of(60.0));
     });
 
-    expect($mutants)->not->toBeEmpty()
+    expect($result)->toBeInstanceOf(MutationResult::class, $result instanceof CannotJudge ? $result->why() : 'the runner gave no result')
+        ->and($mutants)->not->toBeEmpty()
         ->and($mutants[0] ?? null)->toBeInstanceOf(Mutant::class)
         ->and(inMutants($mutated))->not->toBeEmpty()
         ->and(array_unique(inMutants($mutated)))->toBe(['mutant 64M'])
