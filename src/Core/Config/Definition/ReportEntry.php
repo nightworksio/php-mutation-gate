@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Config\Definition;
 
-use function array_filter;
 use function array_find;
-use function array_map;
-use function array_values;
 
 use NightWorksIO\MutationGate\Core\Config\Absent;
 use NightWorksIO\MutationGate\Core\Config\BuiltinReporter;
@@ -133,12 +130,14 @@ final readonly class ReportEntry implements Shape
     /** @return list<string> the built-in reporters whose entries name a path so */
     private function named(EntryPath $entryPath): array
     {
-        return array_values(array_map(
-            static fn(BuiltinReporter $reporter): string => $reporter->value,
-            array_filter(
-                BuiltinReporter::cases(),
-                static fn(BuiltinReporter $reporter): bool => $reporter->entryPath() === $entryPath,
-            ),
-        ));
+        $named = [];
+
+        foreach (BuiltinReporter::cases() as $reporter) {
+            if ($reporter->entryPath() === $entryPath) {
+                $named[] = $reporter->value;
+            }
+        }
+
+        return $named;
     }
 }
