@@ -123,6 +123,9 @@
         "local": {
             "tests": {
                 "holding": []
+            },
+            "shards": {
+                "max": 1
             }
         },
         "pr": {

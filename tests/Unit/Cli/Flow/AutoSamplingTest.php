@@ -209,10 +209,12 @@ it('runs, held to its new code alone, the units that hold new code and none besi
     $planned = $plan($ran, $set, ...$ports);
     $sample = $planned instanceof Plan ? $planned->considered()->sample() : Sample::none();
     $left = array_map(static fn(Candidate $unit): string => $unit->unit()->path()->value(), [...$sample->unsampled()]);
+    $held = array_values(array_filter([...$sample->unsampled()], static fn(Candidate $unit): bool => $unit->unit()->path()->value() === 'src/Held.php'));
 
     expect($sample->isDrawn())->toBeTrue()
         ->and([...$sample->sampled()])->toBe([])
         ->and($left)->toBe(['src/Held.php', 'src/Sum.php'])
+        ->and(array_map(static fn(Candidate $unit): int => $unit->mutants(), $held))->toBe([0])
         ->and($reasonsOf($planned))->toContain('Held to its new code alone, the run judges the units that hold it and none beside them (ADR-0337).')
         ->and(implode(' ', $reasonsOf($planned)))->not->toContain('sampling.auto');
 })->with([
