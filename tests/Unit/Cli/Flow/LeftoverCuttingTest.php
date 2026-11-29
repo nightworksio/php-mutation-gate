@@ -200,7 +200,7 @@ it('gives a job of the second wave the limit less the time its shard took to sta
     'opened past the limit: a share each' => [150.0, 2],
 ]);
 
-it('prices what a shard left at the second pass\'s factor its own job of the first wave measured', function (float|NotGiven $factor, int $shares): void {
+it('prices what a shard left at the second pass\'s factor its own job of the first wave measured', function (float $measured, int $shares): void {
     [$project, $plan, $whole] = LeftAtTheDeadline::run();
     leftoverCuttingApart($project, $whole);
     $file = sprintf('%s/1.json', Workspace::results()->value());
@@ -210,7 +210,12 @@ it('prices what a shard left at the second pass\'s factor its own job of the fir
         $stopped->shard(),
         $stopped->units(),
         $stopped->outcome(),
-        $stopped->measured()->timingTheJob(JobTimes::of('linux', NotGiven::value(), NotGiven::value(), $factor)),
+        $stopped->measured()->timingTheJob(JobTimes::of(
+            'linux',
+            NotGiven::value(),
+            NotGiven::value(),
+            $measured > 0.0 ? $measured : NotGiven::value(),
+        )),
     )) : '');
     leftoverCuttingMap($project, ['MoneyTest::compares' => [50.0, 'src/Money.php', 16], 'OtherTest::subtracts' => [40.0, 'src/Other.php', 21]]);
 
@@ -218,7 +223,7 @@ it('prices what a shard left at the second pass\'s factor its own job of the fir
 
     expect($cut instanceof LeftoverShares ? count($cut->ofShard(ShardId::of(1))) : $cut)->toBe($shares);
 })->with([
-    'it measured none: the wall\'s own' => [NotGiven::value(), 1],
+    'it measured none: the wall\'s own' => [0.0, 1],
     'it measured twice the bound' => [2.0, 2],
 ]);
 
