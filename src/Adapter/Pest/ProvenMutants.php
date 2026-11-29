@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use function array_flip;
 use function array_key_exists;
 use function array_keys;
+use function array_map;
 use function is_string;
 
 use NightWorksIO\MutationGate\Core\Analysis\Checkable;
@@ -57,10 +59,15 @@ final readonly class ProvenMutants
         $prints = [];
         $sites = [];
         $copies = [];
+        $planned = [...$records->planned()];
+        $files = array_flip(array_map(static fn(PlannedMutant $mutant): string => $mutant->file()->value(), $planned));
 
-        foreach ($records->planned() as $mutant) {
+        foreach (array_keys($files) as $file) {
+            $prints[$file] = Printed::at($project, $project->relative($file));
+        }
+
+        foreach ($planned as $mutant) {
             $file = $mutant->file()->value();
-            $prints[$file] ??= Printed::at($project, $project->relative($file));
             $checkable = Printed::served($prints[$file], $mutant);
             $original = $checkable instanceof Checkable ? $checkable->original() : NotGiven::value();
 

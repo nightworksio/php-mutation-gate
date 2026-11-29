@@ -27,7 +27,7 @@ afterEach(function (): void {
 
 /**
  * A project with one file and the mutants Pest planned and made of it: a plus and a minus on line 5, a twin of the
- * plus, and a plus on line 6, with the records of them.
+ * plus, a plus on line 6, and a second minus on line 5, with the records of them.
  *
  * @return array{Project, Records, list<PlannedMutant>}
  */
@@ -46,6 +46,7 @@ function provenProject(): array
         $planned('minus', 5, MinusToPlus::class),
         $planned('twin', 5, MinusToPlus::class)->asTwin(),
         $planned('later', 6, PlusToMinus::class),
+        $planned('again', 5, MinusToPlus::class),
     ];
     $results = sprintf('%s/results.jsonl', $root);
     file_put_contents($results, implode('', [
@@ -53,7 +54,7 @@ function provenProject(): array
             static fn(PlannedMutant $mutant): string => RecordLine::planned($mutant, $mutant->isTwin() ? RecordEvent::Twin : RecordEvent::Planned),
             $mutants,
         ),
-        RecordLine::made(4, Seconds::of(1.0)),
+        RecordLine::made(5, Seconds::of(1.0)),
     ]));
     $records = Records::in($results);
 
@@ -76,6 +77,23 @@ it('decides a mutant proven equivalent before it runs, with what proved it, and 
         ->and([$proven->decides($plus), $proven->decides($minus), $proven->decides($twin)])->toBe([true, false, false])
         ->and($proven->copies())->toBe([$copy($plus)])
         ->and($proven->judgedAs($minus))->toBe($minus);
+});
+
+it('goes on past a twin to the mutants planned after it, and past a mutant proven equivalent or with no program to the duplicates after it', function () use ($copy): void {
+    [$project, $records, [$plus, $minus, , $later, $again]] = provenProject();
+    $proof = Reason::that('Its op arrays are its original\'s.');
+    $programs = [$copy($minus) => 'same', $copy($again) => 'same'];
+    $declaring = ['<?php // minus' => 'add', '<?php // again' => 'add'];
+    $proven = ProvenMutants::among(
+        $records,
+        $project,
+        new ProvesBeforeRunFake([$copy($plus) => $proof, $copy($later) => $proof], $programs, $declaring),
+        Duplicates::JudgeOnce,
+    );
+
+    expect($proven->equivalenceOf($later))->toBe($proof)
+        ->and($proven->copies())->toBe([$copy($plus), $copy($later), $copy($again)])
+        ->and($proven->judgedAs($again))->toEqual($again->asTwin()->servedAs(DiskPath::of($copy($minus))));
 });
 
 it('judges once a mutant whose program and declarations are those of one made before it at its lines, as that one\'s twin', function () use ($copy): void {
