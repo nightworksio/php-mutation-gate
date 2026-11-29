@@ -203,8 +203,10 @@ final readonly class PrePushCommand
     private function run(Revision $base, Deadline|Unlimited $deadline): Judged|Invalid|CannotJudge
     {
         $composed = $this->composed;
+        $alone = $composed->settings->floors()->holdsNewCodeAlone();
+        $since = Mode::since($base->name());
         $made = new Planning($composed->adapters, $composed->settings, $composed->setup)->plan(
-            Mode::since($base->name()),
+            $alone ? $since->sampledByItself(newCodeOnly: true) : $since,
             FlowOptions::coverage($this->input),
             FlowOptions::configuredCut($composed->settings),
             MatrixKind::FirstKiller,
@@ -212,7 +214,13 @@ final readonly class PrePushCommand
         $plan = $made instanceof PlanMade ? $made->plan() : $made;
 
         return $plan instanceof Plan
-            ? VerdictCommand::ranAndJudged($this->running(), $composed, $plan, $deadline, HeldTo::TreesAndNewCode)
+            ? VerdictCommand::ranAndJudged(
+                $this->running(),
+                $composed,
+                $plan,
+                $deadline,
+                HeldTo::named(NotGiven::value(), proposed: true, newCodeAlone: $alone),
+            )
             : $plan;
     }
 

@@ -14,8 +14,8 @@ final readonly class NewCode implements Setting
     }
 
     /**
-     * `newCode.alone` true: a pull request and a merge group are held to their new code alone, each tree shown
-     * against its floor without failing the run.
+     * `newCode.alone` true: a pull request, a merge group and `pre-push` are held to their new code alone and
+     * run the units that hold it and none beside them, each tree shown against its floor without failing the run.
      */
     public static function heldAlone(): self
     {

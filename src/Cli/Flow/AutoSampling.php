@@ -35,6 +35,9 @@ final readonly class AutoSampling
     private const string SAID
         = 'Beyond its new code the change reaches %s, over sampling.auto\'s %s, so the plan samples it (ADR-0086).';
 
+    private const string ALONE
+        = 'Held to its new code alone, the run judges the units that hold it and none beside them (ADR-0337).';
+
     private function __construct(private Mode $mode, private ExpectedWork|NotGiven $work, private string $above)
     {
     }
@@ -53,6 +56,10 @@ final readonly class AutoSampling
     ): self {
         $sampling = $settings->reach()->sampling();
         $auto = $sampling->auto();
+        if (self::isHeldAlone($settings, $mode, $inventory, $newCode)) {
+            return new self($mode->sampledByItself(newCodeOnly: true), NotGiven::value(), $auto->said());
+        }
+
         $kind = SampledRun::of($inventory->standing->runOn());
         $takesNone = $mode->takes($settings->proofs()->taken()) === TakenProofs::None;
         $asked = $mode->isSampled() || $takesNone || ! $newCode instanceof Changes;
@@ -86,9 +93,29 @@ final readonly class AutoSampling
     /** These reasons, and one saying why the plan samples, where it does. */
     public function said(Reasons $reasons): Reasons
     {
+        if ($this->mode->runsNewCodeOnly()) {
+            return $reasons->with(Reason::that(self::ALONE));
+        }
+
         return $this->work instanceof ExpectedWork
             ? $reasons->with(Reason::that(sprintf(self::SAID, $this->work->said(), $this->above)))
             : $reasons;
+    }
+
+    /**
+     * Whether the run is held to its new code alone (ADR-0337): one its mode
+     * says is, or a pull request's or merge group's whose new code can be
+     * told, where `newCode.alone` is on.
+     */
+    private static function isHeldAlone(
+        Settings $settings,
+        Mode $mode,
+        Inventory $inventory,
+        Changes|CannotJudge $newCode,
+    ): bool {
+        $proposed = $inventory->standing->runOn()->isProposed() && $newCode instanceof Changes;
+
+        return $mode->runsNewCodeOnly() || ($proposed && $settings->floors()->holdsNewCodeAlone());
     }
 
     /** How many mutants, and how much runner time, these units are expected to take. */

@@ -60,6 +60,10 @@ final readonly class Sampled
             return Sample::none();
         }
 
+        if ($mode->runsNewCodeOnly()) {
+            return NewCodeOnly::drawn($this->adapters, $this->settings, $inventory, $toRun, $newCode, $newest, $base);
+        }
+
         $baseline = Baselines::of($this->adapters, $this->settings, $this->setup)->committed();
 
         return $baseline instanceof CannotJudge
