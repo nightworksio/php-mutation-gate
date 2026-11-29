@@ -248,3 +248,14 @@ it('scans a later chunk\'s mutated files into the codebase it read, and is the s
         ->and($also->alsoOver(Paths::of($tune)))->toBe($also)
         ->and($selector->alsoOver(Paths::of(Path::of('src/Band.php'))))->toBe($selector);
 });
+
+it('reads a later chunk\'s mutated file as source, so a value it reads is chosen as before and not through a helper', function (): void {
+    $at = Unexecutables::project();
+    $money = Path::of('src/Money.php');
+    Scratch::write($at->root(), 'src/Later.php', "<?php\n\nnamespace App;\n\nfinal class Later\n{\n    public function rate(): int\n    {\n        return Money::RATE;\n    }\n}\n");
+
+    $also = selectorOver($at)->alsoOver(Paths::of(Path::of('src/Later.php')));
+
+    expect($also->choose(Symbol::constant('App\Money', 'RATE'), $money))
+        ->toEqual(Choice::of(selectorTests('MoneySpec'), selectorTests('InternalSpec', 'OtherSpec'), ambiguous: false));
+});
