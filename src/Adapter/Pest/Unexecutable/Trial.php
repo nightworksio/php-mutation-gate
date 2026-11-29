@@ -56,7 +56,8 @@ use function sprintf;
  * run told its place and writing in a directory of its own. The tests must
  * pass on their own first, once for each set of them and file they judge,
  * with that file served unmutated through the same override, so a test that
- * fails only while the override serves a file fails there too: where they
+ * fails only while the override serves a file fails there too, a set that
+ * fails beside another run again with none beside it (see Apart): where they
  * run out of the limit there, the mutant is skipped as too slow to run, and
  * where they fail, it is left unjudged. Where they pass, the time they took
  * there, as the JUnit log of that run says, is what timeout triage weighs a
@@ -184,6 +185,7 @@ final class Trial
     {
         $commands = [];
         $running = [];
+        $logs = [];
 
         foreach ($this->unrun($trials) as $set => $trial) {
             $served = ServedOriginal::of($this->project, $this->directory, $trial->original());
@@ -194,12 +196,13 @@ final class Trial
                 continue;
             }
 
+            $logs[] = $this->logOf(count($running));
             $this->project->without($this->logOf(count($running)));
             $commands[] = $served->onto($this->judging($trial->tests(), $trial->limit(), count($running)));
             $running[] = $trial;
         }
 
-        $ends = $this->sideBySide($commands);
+        $ends = new Apart($this->project, $this->shell, $this->slots, $this->left)->ends($commands, $logs);
 
         foreach ($running as $position => $trial) {
             $ran = array_key_exists($position, $ends) ? $ends[$position] : NotGiven::value();
