@@ -639,7 +639,6 @@ services:
                     - INDENTED # a progress report's indented line, not a found tree's item
                     - LAST_LINES # the gate's lines a progress report repeats, not the presets shipped
                 'NightWorksIO\MutationGate\Adapter\GitHub\ProgressReporter':
-                    - LOOK # seconds between two looks at a reporter, not the least map time a slowdown learns from
                     - GRACE # seconds a reporter has to delete its artifact, not the serve daemon's start wait
                 'NightWorksIO\MutationGate\Adapter\Process\RunCgroup':
                     - JOINS # the shell a run joins its cgroup by, not git's settings or a warm worker's shell

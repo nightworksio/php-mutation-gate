@@ -9,7 +9,6 @@ use Closure;
 use function getenv;
 use function is_file;
 use function is_string;
-use function min;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Ci\Variables;
@@ -63,9 +62,6 @@ final readonly class ProgressReporter
 {
     /** How long the gate waits, once the shard ends, for its reporter to delete its artifact. */
     private const float GRACE = 10.0;
-
-    /** The longest the reporter sleeps between two looks at whether the gate still runs. */
-    private const float NAP = 1.0;
 
     private const string KEPT = 'mutation-gate-said-';
 
@@ -229,18 +225,17 @@ final readonly class ProgressReporter
             $stopped = true;
         });
         $left = $artifacts($reached);
-        $started = (float) $clock->now()->format('U.u');
-        $next = $started;
+        $times = ReportTimes::startedAt((float) $clock->now()->format('U.u'), $every);
 
         while (! $stopped && posix_getppid() === $gate) {
             $now = (float) $clock->now()->format('U.u');
 
-            if ($now >= $next) {
-                $left->leave($report->at(Seconds::of($now - $started), $processes->listed()));
-                $next += $every->seconds();
+            if ($times->isDue($now)) {
+                $left->leave($report->at($times->since($now), $processes->listed()));
+                $times = $times->reported();
             }
 
-            usleep((int) (min(self::NAP, $every->seconds()) * Seconds::MICROSECONDS));
+            usleep($times->nap()->microseconds());
         }
 
         if ($stopped) {
