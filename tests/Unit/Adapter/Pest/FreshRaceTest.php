@@ -323,6 +323,7 @@ it('lets go the other parts of a run and the run itself once a part kills it, th
         ->and($race->controls())->toBe([])
         ->and($race->settled([3 => $first]))->toBe([4, 0])
         ->and($race->settled([3 => $first, 4 => freshRaceKill($parts[1])]))->toBe([0])
+        ->and($race->settled([3 => $first, 4 => Ran::stopped(''), 0 => Ran::stopped('')]))->toBe([])
         ->and($race->controls())->toEqual([Command::of('control', 'part-a')]);
 });
 

@@ -856,3 +856,17 @@ it('decides the site of a mutant a child killed once a test ends after it, so it
     expect($said)->toBe('{"f1":{"2":true}}')
         ->and(streamFields($results, 'k', 't'))->toContain(['child', 'T::kills']);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('lifts the guard of every schema while the stream boots the application, and puts it back once it has booted', function (): void {
+    $while = [];
+    $after = [];
+
+    streamedLines(['sites' => ['money' => ['1' => ['mutant-a', '', []]]]], static function () use (&$while, &$after): void {
+        Stream::booting(booting: true);
+        $while = SchemaSwitch::$live;
+        Stream::booting(booting: false);
+        $after = SchemaSwitch::$live;
+    });
+
+    expect([$while, $after])->toBe([[], ['money' => [1 => true]]]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
