@@ -12,7 +12,6 @@ use Closure;
 
 use function count;
 use function intdiv;
-use function max;
 
 use NightWorksIO\MutationGate\Core\Config\Toggle;
 use NightWorksIO\MutationGate\Core\Runner\ProcessEnds;
@@ -98,7 +97,7 @@ final readonly class FreshRacing
         $racers = [];
 
         foreach ($longest as $turn => $at) {
-            $share = intdiv(max(0, $idle), count($longest) - $turn);
+            $share = intdiv($idle, count($longest) - $turn);
             $parts = RaceParts::dealt($runs[$at]->covering(), $batch->map->durations(), $share);
             $made = [];
 
