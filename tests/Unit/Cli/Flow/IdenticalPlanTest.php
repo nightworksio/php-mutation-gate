@@ -192,3 +192,8 @@ it('reads among a run\'s inputs the value of each variable reuse.environment nam
         ->and($read([], Reuse::environment('APP_ENV')))->toEqual($inputs())
         ->and($read(['ImageOS' => 'ubuntu26']))->not->toEqual($inputs());
 });
+
+it('reads among a run\'s inputs each variable a hosted runner\'s image names itself by', function (string $variable) use ($inputs): void {
+    expect(identicalInputs([$variable => 'another']))->not->toEqual($inputs())
+        ->and(identicalInputs([$variable => 'another']))->not->toEqual(identicalInputs([$variable => 'a third']));
+})->with(['ImageOS', 'ImageVersion', 'RUNNER_OS', 'RUNNER_ARCH']);
