@@ -96,7 +96,7 @@ final readonly class FreshRunPreparing
     ): FreshRun|CannotJudge {
         $selection = $this->patching->selecting($covering, $batch->suite);
         $directory = MutantDirectory::of($mutant->id()->value(), $part);
-        $files = $this->written($mutant, $this->listing($covering, $selection->fits()), $part, $directory);
+        $files = $this->written($mutant, $this->listing($covering), $part, $directory);
 
         return $files instanceof CannotJudge
             ? $files
@@ -197,18 +197,12 @@ final readonly class FreshRunPreparing
         );
     }
 
-    /**
-     * What a mutant's own directory lists of its covering tests, one id a
-     * line: exactly those where its run selects them by a filter, and those
-     * whose files it runs whole otherwise.
-     */
-    private function listing(TestIds $covering, bool $filtered): NativeSelection
+    /** What a mutant's own directory lists of its covering tests, one id a line. */
+    private function listing(TestIds $covering): NativeSelection
     {
         $lines = array_map(static fn(TestId $test): string => $test->value(), [...$covering]);
         $option = sprintf('%s=%%s', PhpUnitOption::TestIdFilterFile->value);
 
-        return $filtered
-            ? NativeSelection::exactly(self::COVERING, $lines, $option)
-            : NativeSelection::byFile(self::COVERING, $lines, $option);
+        return NativeSelection::exactly(self::COVERING, $lines, $option);
     }
 }

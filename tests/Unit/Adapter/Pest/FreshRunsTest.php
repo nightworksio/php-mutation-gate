@@ -146,6 +146,27 @@ it('runs a preloaded mutant again in a fresh Pest process that prepends the over
         ->and([...$judged->steps()])->toEqual([StepTime::of(Step::Mutation, Seconds::of(0.0), Seconds::of(0.0), 1)]);
 });
 
+it('names a fresh run the test files that hold its covering tests, lists those tests, and keeps its files in the mutant\'s own directory', function (): void {
+    $root = (string) realpath(Scratch::directory());
+    Scratch::write($root, 'src/Money.php', "<?php\nfunction add(){return 1+1;}\n");
+    Scratch::write($root, 'tests/MoneySpec.php', "<?php\nit('adds', fn () => true);");
+    $at = Project::at($root, Paths::of(Path::of('tests')), Path::of('.gate'), Path::of('vendor'));
+    $shell = new ShellFake(static function (Command $command): Ran {
+        freshServed($command);
+        JUnitLogs::failing($command->arguments(), 'it adds', 'tests/MoneySpec.php::it adds');
+
+        return Ran::finished(succeeded: false, output: 'FAILED');
+    });
+
+    freshRunsOf($at, $shell, MutationResult::skippingNone(Mutants::of(freshRunsMutant())));
+    $command = $shell->commands()[0];
+    $directory = dirname((string) $command->environment()[Variable::Guard->value]);
+
+    expect(array_slice($command->arguments(), -1))->toBe(['tests/MoneySpec.php'])
+        ->and(dirname($directory))->toBe(sprintf('%s/.gate/pest', $at->root()))
+        ->and(file_get_contents(sprintf('%s/covering.txt', $directory)))->toBe(sprintf("%s\n", freshRunsTest()->value()));
+});
+
 it('counts a fresh run that failed before any test as a kill only once the same run serving the file unmutated passes, and vouches for it', function (bool $passes, MutantStatus $status): void {
     $at = freshProject();
     $shell = new ShellFake(static function (Command $command, int $before) use ($passes): Ran {
