@@ -6,12 +6,12 @@ namespace NightWorksIO\MutationGate\Adapter\Pest;
 
 use function file_get_contents;
 use function is_readable;
-use function is_string;
 
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\NotGiven;
 
 use function preg_match;
+use function sprintf;
 
 /**
  * The version a project's installed Pest names itself by: what its
@@ -33,9 +33,12 @@ final readonly class PestVersion
     public static function of(Project $project): string|NotGiven
     {
         $source = $project->absolute($project->vendor()->child(Path::of(self::SOURCE)));
-        $text = is_readable($source) ? file_get_contents($source) : false;
 
-        return is_string($text) && preg_match(self::RETURNED, $text, $found) === 1
+        if (! is_readable($source)) {
+            return NotGiven::value();
+        }
+
+        return preg_match(self::RETURNED, sprintf('%s', file_get_contents($source)), $found) === 1
             ? $found[1]
             : NotGiven::value();
     }
