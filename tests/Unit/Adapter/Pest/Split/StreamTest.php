@@ -833,3 +833,24 @@ it('falls back for a test whose own PHP process ran, as the mark it left says on
         ['k' => 'parent', 't' => 'T::alone', 'p' => true],
     ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('decides the site of a mutant a child killed once a test ends after it, so its schema calls the switch there no more', function (): void {
+    [$said, $results] = streamedApart(['sites' => ['f1' => [1 => ['m1', '', []], 2 => ['m2', '', []]]], 'floor' => 10, 'longest' => 10], <<<'PHP'
+        Stream::began('T::kills');
+
+        if (SchemaSwitch::is('f1', 1)) {
+            Stream::failed();
+            Stream::ended();
+        }
+
+        Stream::ended();
+        usleep(500_000);
+        Stream::began('T::after');
+        Stream::ended();
+        echo json_encode(SchemaSwitch::$live);
+        Stream::finished();
+        PHP);
+
+    expect($said)->toBe('{"f1":{"2":true}}')
+        ->and(streamFields($results, 'k', 't'))->toContain(['child', 'T::kills']);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
