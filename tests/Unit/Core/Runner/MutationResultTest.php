@@ -88,7 +88,7 @@ it('skips none of a result of these mutants alone', function (): void {
     expect(MutationResult::skippingNone(Mutants::none()))->toEqual(MutationResult::of(Mutants::none(), 0));
 });
 
-it('leaves each mutant a run stopped at its deadline never told of unjudged by that deadline, and every other as it was', function (): void {
+it('leaves each mutant a run stopped at its deadline never told of, or told of as survived, unjudged by that deadline, and every other as it was', function (): void {
     $mutant = static fn(string $id, MutantStatus $status): Mutant => Mutant::of(
         MutantId::hash(Path::of('src/Money.php'), 'Plus', sprintf("-a\n+%s\n", $id), 0),
         $id,
@@ -101,14 +101,18 @@ it('leaves each mutant a run stopped at its deadline never told of unjudged by t
     $said = $mutant('said', MutantStatus::Unjudged)->because(Reason::that('Pest could not select its test.'));
     $killed = $mutant('killed', MutantStatus::Killed);
     $later = $mutant('later', MutantStatus::Unjudged);
+    $survived = $mutant('survived', MutantStatus::Survived);
+    $timedOut = $mutant('slow', MutantStatus::TimedOut);
 
-    $stopped = MutationResult::of(Mutants::of($untold, $said, $killed, $later), 2)->stoppedAtDeadline();
+    $stopped = MutationResult::of(Mutants::of($untold, $said, $killed, $later, $survived, $timedOut), 2)->stoppedAtDeadline();
 
     expect([...$stopped->mutants()])->toEqual([
         $untold->unjudged(OutOfTime::BeforeRunning),
         $said,
         $killed,
         $later->unjudged(OutOfTime::BeforeRunning),
+        $survived->unjudged(OutOfTime::BeforeRunning),
+        $timedOut,
     ])
         ->and($stopped->skipped())->toBe(2);
 });
