@@ -55,6 +55,7 @@ parameters:
             - tests/Contract/Runner/phpspec-fixture
             - tests/Contract/Runner/codeception-fixture
             - tests/Contract/Runner/testo-fixture
+            - tests/Contract/Runner/*.own-*
             - tests/Contract/StaticChecker/fixture
             - tests/Fixtures/Archive
             - tests/Fixtures/CoverageReports
