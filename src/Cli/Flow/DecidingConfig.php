@@ -112,21 +112,21 @@ final readonly class DecidingConfig
             return Floors::none()->baseline();
         }
 
-        return self::baselineOf($this->atBase($effective, $file, $before), $before);
+        return $this->baselineOf($this->atBase($effective, $file, $before), $before);
     }
 
     /** The baseline file of a config as it was read at the base, from its text where only unknown keys refuse it. */
-    private static function baselineOf(Settings|Invalid|CannotJudge $then, Contents $before): Path|Invalid|CannotJudge
+    private function baselineOf(Settings|Invalid|CannotJudge $then, Contents $before): Path|Invalid|CannotJudge
     {
-        if ($then instanceof Invalid && self::namesOnlyUnknownKeys($then)) {
-            return self::namedBy($before);
+        if ($then instanceof Invalid && $this->namesOnlyUnknownKeys($then)) {
+            return $this->namedBy($before);
         }
 
         return $then instanceof Settings ? $then->floors()->baseline() : $then;
     }
 
     /** Whether a config is refused for nothing but keys this gate does not know. */
-    private static function namesOnlyUnknownKeys(Invalid $invalid): bool
+    private function namesOnlyUnknownKeys(Invalid $invalid): bool
     {
         foreach ($invalid as $problem) {
             if (! str_starts_with($problem->message(), Section::UNKNOWN_KEY)) {
@@ -138,7 +138,7 @@ final readonly class DecidingConfig
     }
 
     /** The baseline file a config file's text names in `baseline.path`; the standard one where it names none. */
-    private static function namedBy(Contents $config): Path
+    private function namedBy(Contents $config): Path
     {
         $path = Node::decode($config->text())->field('baseline')->field('path');
 
