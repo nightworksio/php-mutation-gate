@@ -21,3 +21,10 @@ it('says nothing where no tick passed or the machine names no core, and never fe
         ->and(CoreTimes::of(600, 2_400, 0)->busySince($earlier))->toBe('')
         ->and(CoreTimes::of(400, 2_400, 4)->busySince($earlier))->toBe('cores 0.0 of 4 busy');
 });
+
+it('says the cores busy over one tick, on a machine of one core, and none busy as none', function (): void {
+    $earlier = CoreTimes::of(500, 2_000, 4);
+
+    expect(CoreTimes::of(500, 2_001, 4)->busySince($earlier))->toBe('cores 0.0 of 4 busy')
+        ->and(CoreTimes::of(501, 2_001, 1)->busySince($earlier))->toBe('cores 1.0 of 1 busy');
+});

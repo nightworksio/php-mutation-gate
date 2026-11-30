@@ -135,6 +135,7 @@ final readonly class CostReports
             self::timings(),
             JudgedMutants::of(
                 JudgedMutant::of(self::mutant(7, MutantStatus::Killed, Seconds::of(0.5)), MutantJudgement::Killed),
+                JudgedMutant::of(self::mutant(9, MutantStatus::Killed, Seconds::of(2.0)), MutantJudgement::Killed),
                 JudgedMutant::of(self::mutant(15, MutantStatus::Unjudged, Unmeasured::duration()), MutantJudgement::Unjudged),
             ),
             self::coverage(),

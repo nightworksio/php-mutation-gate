@@ -13,6 +13,7 @@ use NightWorksIO\MutationGate\Core\Cost\RunTimings;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
+use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Verdict\JudgedMutants;
 use NightWorksIO\MutationGate\Tests\Support\CostReports;
@@ -106,4 +107,19 @@ it('takes one round where no second wave ran', function (): void {
     );
 
     expect([$report->jobs(), $report->rounds()])->toBe([3, 1]);
+});
+
+it('sets a run\'s core-seconds against a suite that runs in under a second', function (): void {
+    $report = RunSpend::report(
+        [],
+        [],
+        RunTimings::of('local', RunTime::measured(Seconds::of(10.0), Seconds::of(10.0))),
+        JudgedMutants::none(),
+        CoverageMap::of()->timed(TestId::of('MoneyTest::fits'), Seconds::of(0.5)),
+        ProcessCount::of(3),
+        5,
+    );
+
+    expect($report->suite()->seconds())->toBe(0.5)
+        ->and($report->multiple())->toBe(60.0);
 });
