@@ -69,15 +69,15 @@ final readonly class SwitchCall
      * The call that takes a pure expression's original and mutated code, of
      * the site this id names; behind a guard, the original itself where the
      * guard is false, unless the original holds another site, which would
-     * then be written twice more at every level it nests.
+     * then be written twice more at every level it nests. No guard opens
+     * with nothing, which every original holds, so the call stands alone.
      */
     public function valued(int $id, string $original, string $mutated): string
     {
         $valued = sprintf($this->valued, $id, $original, $mutated);
         $opening = (string) mb_strstr($this->guard, '%', before_needle: true);
-        $nests = $this->guard !== '' && str_contains($original, $opening);
 
-        return $this->guard === '' || $nests
+        return str_contains($original, $opening)
             ? $valued
             : sprintf(self::EITHER, sprintf($this->guard, $id), $valued, $original);
     }
