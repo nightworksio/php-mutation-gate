@@ -103,7 +103,8 @@
         "seconds": 90,
         "jobLimit": "45m",
         "confirm": 0.2,
-        "fill": 0.3
+        "fill": 0.3,
+        "cutAt": 0.5
     },
     "timeouts": {
         "seconds": "learned",
