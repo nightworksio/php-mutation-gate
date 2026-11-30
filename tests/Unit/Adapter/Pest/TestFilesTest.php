@@ -119,6 +119,55 @@ it('finds the files that hold a test, by the class Pest declares for each or one
         ->and($files->holdingAny(TestIds::none()))->toEqual(Paths::none());
 });
 
+it('finds the file Pest declares a test\'s class for where the class is not named after the file', function (): void {
+    $root = Scratch::directory();
+    Scratch::write($root, 'tests/Unit/Dotted.more.php', "<?php\nit('dots', fn () => true);");
+    $files = new TestFiles(Project::at($root, Paths::of(Path::of('tests')), Path::of('.mutation-gate'), Path::of('vendor')));
+
+    expect($files->holdingAny(TestIds::of(TestId::of('P\Tests\Unit\Dotted::__pest_evaluable_it_dots'))))
+        ->toEqual(Paths::of(Path::of('tests/Unit/Dotted.more.php')));
+});
+
+it('reads a test file again each time it is asked about, and once where the test files stand still', function (): void {
+    $root = Scratch::directory();
+    $project = Project::at($root, Paths::of(Path::of('tests')), Path::of('.mutation-gate'), Path::of('vendor'));
+    $file = Paths::of(Path::of('tests/Legacy/OldTest.php'));
+    $old = TestId::of('Tests\Legacy\OldTest::testOld');
+    $moved = TestId::of('Tests\Moved\OldTest::testOld');
+    $map = MapOfTests::of(TestIds::of($old, $moved));
+    Scratch::write($root, 'tests/Legacy/OldTest.php', "<?php\nnamespace Tests\\Legacy;\nfinal class OldTest {}");
+    $moving = new TestFiles($project);
+    $still = new TestFiles($project, still: true);
+    $before = [$moving->holding($file, $map), $still->holding($file, $map)];
+    Scratch::write($root, 'tests/Legacy/OldTest.php', "<?php\nnamespace Tests\\Moved;\nfinal class OldTest {}");
+
+    expect($before)->toEqual([TestIds::of($old), TestIds::of($old)])
+        ->and($moving->holding($file, $map))->toEqual(TestIds::of($moved))
+        ->and($still->holding($file, $map))->toEqual(TestIds::of($old));
+});
+
+it('finds the files that hold each of many tests, one test at a time, in time linear in how many files there are', function (): void {
+    $finding = static function (int $size): Closure {
+        $root = Scratch::directory();
+        $project = Project::at($root, Paths::of(Path::of('tests')), Path::of('.mutation-gate'), Path::of('vendor'));
+        $tests = [];
+
+        foreach (range(1, $size) as $at) {
+            Scratch::write($root, sprintf('tests/Money%dSpec.php', $at), "<?php\nit('adds', fn () => true);");
+            $tests[] = TestIds::of(TestId::of(sprintf('P\\Tests\\Money%dSpec::__pest_evaluable_it_adds', $at)));
+        }
+
+        return static function () use ($project, $tests): int {
+            $files = new TestFiles($project);
+
+            return array_sum(array_map(static fn(TestIds $test): int => count($files->holdingAny($test)), $tests));
+        };
+    };
+
+    expect($finding(10)())->toBe(10)
+        ->and(Growth::of(50, $finding))->toBeLessThan(Growth::LINEAR);
+});
+
 it('holds the tests of the class Pest declares for a file past a quote, a directory\'s separator kept before it', function (): void {
     $root = Scratch::directory();
     Scratch::write($root, "tests/'Odd/QuoteSpec.php", "<?php\nit('quotes', fn () => true);");
