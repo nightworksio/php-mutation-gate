@@ -47,7 +47,7 @@ final readonly class HandedWhole
         private MeasuredAt|Unplaced $at,
         private EntryKeys|NotGiven $keys,
         private int $level,
-        private int $child,
+        private int|NotGiven $child,
     ) {
     }
 
@@ -59,7 +59,11 @@ final readonly class HandedWhole
         EntryKeys|NotGiven $keys,
         int $level,
     ): self {
-        $child = Forking::besideTheGate() ? pcntl_fork() : -1;
+        if (! Forking::besideTheGate()) {
+            return self::now($project, $map, $at, $keys, $level);
+        }
+
+        $child = pcntl_fork();
         $whole = new self($project, $map, $at, $keys, $level, $child);
 
         if ($child === 0) {
@@ -95,7 +99,7 @@ final readonly class HandedWhole
         EntryKeys|NotGiven $keys,
         int $level,
     ): self {
-        return new self($project, $map, $at, $keys, $level, -1);
+        return new self($project, $map, $at, $keys, $level, NotGiven::value());
     }
 
     /** What writing the whole map came to: the child's map, or the plan's own where no child wrote one. */
@@ -122,7 +126,7 @@ final readonly class HandedWhole
     /** Whether a child wrote the map, its end waited for. */
     private function childWrote(): bool
     {
-        if ($this->child <= 0) {
+        if ($this->child instanceof NotGiven || $this->child <= 0) {
             return false;
         }
 

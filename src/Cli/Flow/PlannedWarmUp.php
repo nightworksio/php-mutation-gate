@@ -100,7 +100,11 @@ final readonly class PlannedWarmUp
      */
     public function begun(): WarmingUp
     {
-        $child = Forking::besideTheGate() ? pcntl_fork() : -1;
+        if (! Forking::besideTheGate()) {
+            return WarmingUp::ended($this->made(), $this->adapters->project, self::file());
+        }
+
+        $child = pcntl_fork();
 
         if ($child === 0) {
             try {
