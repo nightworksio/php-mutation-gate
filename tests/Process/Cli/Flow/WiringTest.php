@@ -38,6 +38,7 @@ use NightWorksIO\MutationGate\Adapter\Process\Saying;
 use NightWorksIO\MutationGate\Adapter\Runtime\CapDirectory;
 use NightWorksIO\MutationGate\Adapter\Runtime\SystemGauge;
 use NightWorksIO\MutationGate\Adapter\S3\BucketLedger;
+use NightWorksIO\MutationGate\Adapter\Serve\ServedProgress;
 use NightWorksIO\MutationGate\Adapter\Zstd\ZstdHere;
 use NightWorksIO\MutationGate\Cli\ComposerVendor;
 use NightWorksIO\MutationGate\Cli\Flow\Adapters;
@@ -610,7 +611,7 @@ function wiringPhpStanProject(string $include = 'parameters: {}', string $baseli
 /** The local processes the first-party extension hands every runner, saying what runs on the error output. */
 function firstPartyProcesses(): LocalProcesses
 {
-    return new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')));
+    return new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')));
 }
 
 /**
@@ -742,9 +743,9 @@ it('tells Infection the bounds of each mutant\'s limit, and that the gate checks
     $pest = $wired(Runner::pest(), StaticCheck::uses('fake'));
 
     expect($checked instanceof Adapters ? $checked->runner : $checked)
-        ->toEqual(Infection::fromOptions(Configs::options('{"staticAnalysis": "gate", "timeout": 10.0, "most": 45.0}'), new CapDirectory(), new PackageDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.'))), NotGiven::value()))
+        ->toEqual(Infection::fromOptions(Configs::options('{"staticAnalysis": "gate", "timeout": 10.0, "most": 45.0}'), new CapDirectory(), new PackageDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.'))), NotGiven::value()))
         ->and($unchecked instanceof Adapters ? $unchecked->runner : $unchecked)
-        ->toEqual(Infection::fromOptions(Configs::options('{"timeout": 10.0, "most": 45.0}'), new CapDirectory(), new PackageDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.'))), NotGiven::value()))
+        ->toEqual(Infection::fromOptions(Configs::options('{"timeout": 10.0, "most": 45.0}'), new CapDirectory(), new PackageDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.'))), NotGiven::value()))
         ->and($pest instanceof Adapters ? $pest->runner : $pest)->not->toBeInstanceOf(Infection::class);
 })->group(...$holds);
 

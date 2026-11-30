@@ -62,6 +62,7 @@ use NightWorksIO\MutationGate\Adapter\Psalm\Psalm;
 use NightWorksIO\MutationGate\Adapter\Runtime\CapDirectory;
 use NightWorksIO\MutationGate\Adapter\Runtime\SystemGauge;
 use NightWorksIO\MutationGate\Adapter\S3\BucketLedger;
+use NightWorksIO\MutationGate\Adapter\Serve\ServedProgress;
 use NightWorksIO\MutationGate\Adapter\Yaml\YamlConfig;
 use NightWorksIO\MutationGate\Cli\ComposerVendor;
 use NightWorksIO\MutationGate\Cli\Config\Chosen;
@@ -226,7 +227,7 @@ it('registers Pest as a runner, in the vendor directory Composer installed the p
             new PackageDirectory(),
             new LocalProcesses(
                 new SystemClock(),
-                Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')),
+                Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')),
             ),
             NotGiven::value(),
             PestPlugin::class,
@@ -240,7 +241,7 @@ it('registers the PHPUnit runner, in the vendor directory Composer installed the
     $registry,
 ): void {
     expect(Lookup::in($registry())->runner(Name::of('phpunit'), Options::none()))
-        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::PhpUnit, NativePhpUnit::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
+        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::PhpUnit, NativePhpUnit::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
         ->and(Lookup::in($registry())->runner(Name::of('phpunit'), Configs::options('{"timeout": "ten"}')))->toBeInstanceOf(Invalid::class);
 });
 
@@ -248,7 +249,7 @@ it('registers the PhpSpec runner, in the vendor directory Composer installed the
     $registry,
 ): void {
     expect(Lookup::in($registry())->runner(Name::of('phpspec'), Options::none()))
-        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::PhpSpec, NativePhpSpec::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
+        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::PhpSpec, NativePhpSpec::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
         ->and(Lookup::in($registry())->runner(Name::of('phpspec'), Configs::options('{"timeout": "ten"}')))->toBeInstanceOf(Invalid::class);
 });
 
@@ -256,7 +257,7 @@ it('registers the Codeception runner, in the vendor directory Composer installed
     $registry,
 ): void {
     expect(Lookup::in($registry())->runner(Name::of('codeception'), Options::none()))
-        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::Codeception, NativeCodeception::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
+        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::Codeception, NativeCodeception::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
         ->and(Lookup::in($registry())->runner(Name::of('codeception'), Configs::options('{"timeout": "ten"}')))->toBeInstanceOf(Invalid::class);
 });
 
@@ -264,7 +265,7 @@ it('registers the Testo runner, in the vendor directory Composer installed the p
     $registry,
 ): void {
     expect(Lookup::in($registry())->runner(Name::of('testo'), Options::none()))
-        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::Testo, NativeTesto::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
+        ->toEqual(NativeRunner::fromOptions(Options::none(), BuiltinRunner::Testo, NativeTesto::framework(...), ComposerVendor::of('.'), new CapDirectory(), new LocalProcesses(new SystemClock(), Saying::on(KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())), new SystemClock(), new SystemGauge(SystemGauge::MEMINFO, '.')))))
         ->and(Lookup::in($registry())->runner(Name::of('testo'), Configs::options('{"timeout": "ten"}')))->toBeInstanceOf(Invalid::class);
 });
 
