@@ -13,7 +13,6 @@ use NightWorksIO\MutationGate\Cli\StartedGate;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Change;
 use NightWorksIO\MutationGate\Core\Change\ChangeKind;
-use NightWorksIO\MutationGate\Core\Config\Absent;
 use NightWorksIO\MutationGate\Core\Config\Canonical;
 use NightWorksIO\MutationGate\Core\Config\ConfigFile;
 use NightWorksIO\MutationGate\Core\Config\Definition\Section;
@@ -51,24 +50,21 @@ final readonly class DecidingConfig
     /** The directory the base's version of the config file is copied into to be read. */
     private const string BASE = '%s/base/%s';
 
-    private function __construct(
-        private Effective|Absent $effective,
-        private CommandLine $given,
-        private Root $project,
-        private Path|Absent $file,
-    ) {
+    /** @param array{}|array{Effective, Path} $read the config the run read and its file, where it read one */
+    private function __construct(private array $read, private CommandLine $given, private Root $project)
+    {
     }
 
     /** The config file at this path from the project's root, read by a run given this command line. */
     public static function read(Effective $effective, CommandLine $given, string $project, Path $file): self
     {
-        return new self($effective, $given, Root::of($project), $file);
+        return new self([$effective, $file], $given, Root::of($project));
     }
 
     /** A run that reads no config file, whose config no change leaves deciding alike. */
     public static function unread(): self
     {
-        return new self(Absent::setting(), CommandLine::nothing(), Root::here(), Absent::setting());
+        return new self([], CommandLine::nothing(), Root::here());
     }
 
     /**
@@ -79,12 +75,12 @@ final readonly class DecidingConfig
      */
     public function marking(Sources $sources, Change $change, Contents|Missing $before): Sources
     {
-        $file = $this->file;
-        $effective = $this->effective;
+        if ($this->read === []) {
+            return $sources;
+        }
 
-        $inPlace = $file instanceof Path
-            && $effective instanceof Effective
-            && $change->kind() === ChangeKind::Modified
+        [$effective, $file] = $this->read;
+        $inPlace = $change->kind() === ChangeKind::Modified
             && $change->path()->equals($file)
             && $before instanceof Contents;
 
@@ -101,12 +97,11 @@ final readonly class DecidingConfig
      */
     public function baselineAt(Contents|Missing $before, Path $now): Path|Invalid|CannotJudge
     {
-        $file = $this->file;
-        $effective = $this->effective;
-
-        if (! $file instanceof Path || ! $effective instanceof Effective) {
+        if ($this->read === []) {
             return $now;
         }
+
+        [$effective, $file] = $this->read;
 
         if (! $before instanceof Contents) {
             return Floors::none()->baseline();
