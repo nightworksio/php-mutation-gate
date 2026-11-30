@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Native\Placement;
 use NightWorksIO\MutationGate\Adapter\Pest\Command;
+use NightWorksIO\MutationGate\Adapter\Pest\FreshRace;
+use NightWorksIO\MutationGate\Adapter\Pest\FreshRun;
 use NightWorksIO\MutationGate\Adapter\Pest\FreshRuns;
 use NightWorksIO\MutationGate\Adapter\Pest\HandedOver;
 use NightWorksIO\MutationGate\Adapter\Pest\Patching;
@@ -30,17 +32,20 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
 use NightWorksIO\MutationGate\Core\Mutant\Reason;
 use NightWorksIO\MutationGate\Core\Native\Guard;
+use NightWorksIO\MutationGate\Core\Native\PlacedMutant;
 use NightWorksIO\MutationGate\Core\Native\Variable;
 use NightWorksIO\MutationGate\Core\Runner\LimitBounds;
 use NightWorksIO\MutationGate\Core\Runner\MemoryCap;
 use NightWorksIO\MutationGate\Core\Runner\MutationRequest;
 use NightWorksIO\MutationGate\Core\Runner\MutationResult;
+use NightWorksIO\MutationGate\Core\Runner\PhpUnitOption;
 use NightWorksIO\MutationGate\Core\Runner\Pool;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
 use NightWorksIO\MutationGate\Core\Runner\Ran;
 use NightWorksIO\MutationGate\Core\Runner\Workers;
 use NightWorksIO\MutationGate\Core\Test\Group;
 use NightWorksIO\MutationGate\Core\Test\TestId;
+use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Test\WholeSuite;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Time\Unlimited;
@@ -230,3 +235,137 @@ it('judges killed by a part whose unmutated run passes a mutant its fresh run al
     'the run alone ends without serving the mutant' => ['unserved', MutantStatus::Unjudged],
     'the run alone passes, an earlier test hiding the mutant from the killing one' => ['', MutantStatus::Survived],
 ]);
+
+/**
+ * A run of the mutant named so, its command and its unmutated run told apart by the name, whose wrapper served the
+ * mutant, covered by `it adds`; ended as {@see freshRaceKill()} or {@see freshRacePass()} say.
+ */
+function freshRaceRun(string $name): FreshRun
+{
+    $files = new class implements PlacedMutant {
+        public function guard(): string
+        {
+            return 'guard';
+        }
+
+        public function guarded(): Guard
+        {
+            return Guard::of([Guard::SERVED]);
+        }
+
+        public function original(): string
+        {
+            return 'src/Money.php';
+        }
+
+        public function mutated(): string
+        {
+            return 'mutated.php';
+        }
+    };
+    $log = sprintf('%s/%s.xml', Scratch::directory(), $name);
+
+    return FreshRun::of(
+        freshRaceMutant(),
+        TestIds::of(freshRaceTest('adds')),
+        $files,
+        Command::of('run', $name, sprintf('%s=%s', PhpUnitOption::LogJunit->value, $log)),
+        Command::of('control', $name),
+        $log,
+        Seconds::of(10.0),
+        filtered: true,
+    );
+}
+
+/** How a run ended that failed its covering test, so that it kills its mutant by that test's name. */
+function freshRaceKill(FreshRun $run): Ran
+{
+    JUnitLogs::failing($run->command()->arguments(), 'it adds', 'tests/MoneySpec.php::it adds');
+
+    return Ran::finished(succeeded: false, output: 'FAILED');
+}
+
+/** How a run ended that passed its covering test, so that its mutant survives it. */
+function freshRacePass(FreshRun $run): Ran
+{
+    JUnitLogs::passing($run->command()->arguments(), 'it adds', 'tests/MoneySpec.php::it adds');
+
+    return Ran::finished(succeeded: true, output: '');
+}
+
+/**
+ * A race of three runs, the first beside two parts and the second beside one: the runs at 0 to 2, then the parts
+ * at 3 and 4 (of the first run) and 5 (of the second).
+ *
+ * @return array{FreshRace, list<FreshRun>, list<FreshRun>}
+ */
+function freshRaceOfThree(): array
+{
+    $runs = [freshRaceRun('run-0'), freshRaceRun('run-1'), freshRaceRun('run-2')];
+    $parts = [freshRaceRun('part-a'), freshRaceRun('part-b'), freshRaceRun('part-c')];
+
+    return [FreshRace::of($runs, [[$parts[0], $parts[1]], [$parts[2]]], MemoryCap::standard()), $runs, $parts];
+}
+
+it('runs every run in its position and then every part, each run\'s parts together', function (): void {
+    [$race, $runs, $parts] = freshRaceOfThree();
+
+    expect($race->commands())->toEqual(FreshRace::commandsOf([...$runs, ...$parts]))
+        ->and($race->commands()[3])->toEqual(Command::of('run', 'part-a', $parts[0]->command()->arguments()[2]));
+});
+
+it('lets go the other parts of a run and the run itself once a part kills it, the first part to kill winning', function (): void {
+    [$race, , $parts] = freshRaceOfThree();
+    $first = freshRaceKill($parts[0]);
+
+    expect($race->settled([]))->toBe([])
+        ->and($race->controls())->toBe([])
+        ->and($race->settled([3 => $first]))->toBe([4, 0])
+        ->and($race->settled([3 => $first, 4 => freshRaceKill($parts[1])]))->toBe([0])
+        ->and($race->controls())->toEqual([Command::of('control', 'part-a')]);
+});
+
+it('lets go the parts of a run that ended by itself, and gives no part a run that had ended', function (): void {
+    [$race, $runs, $parts] = freshRaceOfThree();
+    $ended = freshRacePass($runs[1]);
+
+    expect($race->settled([1 => $ended]))->toBe([5])
+        ->and($race->settled([1 => $ended, 5 => freshRaceKill($parts[2])]))->toBe([])
+        ->and($race->controls())->toBe([]);
+});
+
+it('gives no run to a part that did not kill its mutant', function (): void {
+    [$race, , $parts] = freshRaceOfThree();
+
+    expect($race->settled([5 => freshRacePass($parts[2])]))->toBe([])
+        ->and($race->controls())->toBe([]);
+});
+
+it('runs again each run whose winning part\'s unmutated run did not pass or never started, and no other', function (): void {
+    [$race, , $parts] = freshRaceOfThree();
+    $passed = Ran::finished(succeeded: true, output: '');
+    $failed = Ran::finished(succeeded: false, output: '');
+
+    expect($race->settled([5 => freshRaceKill($parts[2]), 3 => freshRaceKill($parts[0])]))->toBe([4, 0, 1])
+        ->and($race->controls())->toEqual([Command::of('control', 'part-a'), Command::of('control', 'part-c')])
+        ->and($race->lost([$passed, $passed]))->toBe([])
+        ->and($race->lost([$passed, $failed]))->toBe([1])
+        ->and($race->lost([$failed, $passed]))->toBe([0])
+        ->and($race->lost([$passed]))->toBe([1])
+        ->and($race->lost([]))->toBe([0, 1]);
+});
+
+it('settles each run as its winning part, as it ended again, or as it ended itself, and leaves out one whose second run never started', function (): void {
+    [$race, $runs, $parts] = freshRaceOfThree();
+    $won = [3 => freshRaceKill($parts[0]), 5 => freshRaceKill($parts[2])];
+    $alone = freshRacePass($runs[2]);
+    $stopped = Ran::stopped('');
+    $again = Ran::finished(succeeded: true, output: 'again');
+    $race->settled($won);
+    $ended = [0 => $stopped, 1 => $stopped, 2 => $alone, 3 => $won[3], 5 => $won[5]];
+
+    expect($race->settledRuns($ended, [], []))->toEqual([[$parts[0], $parts[2], $runs[2]], [0 => $won[3], 1 => $won[5], 2 => $alone]])
+        ->and($race->settledRuns($ended, [1], [$again]))->toEqual([[$parts[0], $runs[1], $runs[2]], [0 => $won[3], 1 => $again, 2 => $alone]])
+        ->and($race->settledRuns($ended, [1], []))->toEqual([[$parts[0], $runs[1], $runs[2]], [0 => $won[3], 2 => $alone]])
+        ->and($race->settledRuns($ended, [0, 1], [$again]))->toEqual([[$runs[0], $runs[1], $runs[2]], [0 => $again, 2 => $alone]]);
+});

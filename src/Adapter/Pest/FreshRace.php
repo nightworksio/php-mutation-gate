@@ -111,7 +111,7 @@ final class FreshRace
 
         $stopped = array_filter(array_keys($this->won), static fn(int $at): bool => ! array_key_exists($at, $ended));
 
-        return [...$letGo, ...array_values($stopped)];
+        return [...$letGo, ...$stopped];
     }
 
     /**
