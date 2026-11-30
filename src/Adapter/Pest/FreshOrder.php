@@ -53,13 +53,16 @@ final readonly class FreshOrder
     /** Why fresh runs keep Pest's own order where `pest.freshOrder` asks for the killers first. */
     private const string UNREAD = "Pest's own version is unread, so fresh runs keep its order: same verdicts, slower.";
 
+    /**
+     * @param array{}|array{KillHistory, string} $seeded the history the runs' orders are seeded from and the
+     *                                                    version Pest names itself by; none where they keep its own
+     */
     private function __construct(
         private Project $project,
         private MutantPlacement $placement,
-        private KillHistory|NotGiven $history,
-        private string $version,
+        private array $seeded,
         private TestDurations $times,
-        private bool $unread = false,
+        private bool $unread,
     ) {
     }
 
@@ -78,8 +81,7 @@ final readonly class FreshOrder
         return new self(
             $project,
             $placement,
-            is_string($version) ? $ordering->history() : NotGiven::value(),
-            is_string($version) ? $version : '',
+            is_string($version) ? [$ordering->history(), $version] : [],
             $times,
             unread: $wanted && ! is_string($version),
         );
@@ -122,13 +124,14 @@ final readonly class FreshOrder
      */
     private function options(Mutant $mutant, TestIds $covering, string $name): array
     {
-        if (! $this->history instanceof KillHistory) {
+        if ($this->seeded === []) {
             return [];
         }
 
+        [$kills, $version] = $this->seeded;
         $history = Seed::history(
-            $this->version,
-            $this->history->likelyKillers($mutant->id(), $this->enclosing($mutant)),
+            $version,
+            $kills->likelyKillers($mutant->id(), $this->enclosing($mutant)),
             $covering,
             $this->secondsOf(...),
         );
@@ -142,11 +145,14 @@ final readonly class FreshOrder
     {
         $file = $mutant->location()->file();
         $absolute = $this->project->absolute($file);
-        $text = is_readable($absolute) ? file_get_contents($absolute) : false;
 
-        return is_string($text)
-            ? Enclosing::of($file, Functions::in(Contents::of($text))->around($mutant->location()->start()))
-            : Nameless::code();
+        if (! is_readable($absolute)) {
+            return Nameless::code();
+        }
+
+        $code = Contents::of(sprintf('%s', file_get_contents($absolute)));
+
+        return Enclosing::of($file, Functions::in($code)->around($mutant->location()->start()));
     }
 
     private function secondsOf(TestId $test): float

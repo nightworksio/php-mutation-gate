@@ -19,6 +19,7 @@ use NightWorksIO\MutationGate\Core\Mutant\MutantId;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
+use NightWorksIO\MutationGate\Core\Order\Enclosing;
 use NightWorksIO\MutationGate\Core\Order\KillHistory;
 use NightWorksIO\MutationGate\Core\Order\Kills;
 use NightWorksIO\MutationGate\Core\Order\KillSearch;
@@ -132,3 +133,50 @@ it('notes once that fresh runs keep Pest\'s own order where the order is asked f
     'read' => ['5.3.4', true, 0],
     'unread, pest.freshOrder off' => ['', false, 0],
 ]);
+
+/**
+ * What a fresh run of the mutant wrote for its order, seeded from this history and these times.
+ *
+ * @return array<array-key, mixed>
+ */
+function freshOrderWritten(Project $at, KillHistory $history, TestDurations $times, TestIds $covering): array
+{
+    $request = MutationRequest::of(Paths::of(Path::of('src/Money.php')), WholeSuite::tests())
+        ->searching(KillSearch::of(Ordering::of(TestOrder::KillersFirst, $history), MatrixKind::FirstKiller));
+    $placement = Placement::inPestRunner($at->root(), Paths::none(), Path::of('vendor'), Path::of('.gate'));
+    $options = FreshOrder::of($at, $placement, $request, $times, on: true)
+        ->ofRun(freshOrderMutant(), $covering, freshOrderMutant()->id()->value());
+    $written = json_decode(
+        (string) file_get_contents(sprintf('%s/test-run-history', substr($options[0], strlen('--cache-directory=')))),
+        associative: true,
+    );
+
+    return is_array($written) ? $written : [];
+}
+
+it('ranks a fresh run\'s killers by the function its mutant is in, and by none where the mutant\'s file cannot be read', function (): void {
+    $function = Enclosing::of(Path::of('src/Money.php'), 'add');
+    $history = KillHistory::none();
+    $history = $function instanceof Enclosing
+        ? $history->withFunction($function, Ranking::of(Kills::first(TestId::of('T::slow'))))
+        : $history;
+    $times = TestDurations::none()->with(TimedTest::of('T::slow', 40.0), TimedTest::of('T::fast', 0.1));
+    $covering = TestIds::of(TestId::of('T::fast'), TestId::of('T::slow'));
+    $read = freshOrderProject('5.3.4');
+    $gone = freshOrderProject('5.3.4');
+    unlink(sprintf('%s/src/Money.php', $gone->root()));
+
+    expect(freshOrderWritten($read, $history, $times, $covering)['defects'])->toBe([HistoryId::of('T::slow') => 8])
+        ->and(freshOrderWritten($gone, $history, $times, $covering)['defects'])->toBe([]);
+});
+
+it('times a test the map did not time at no seconds, after a timed test of no seconds it was named after', function (): void {
+    $times = TestDurations::none()->with(TimedTest::of('T::half', 0.5), TimedTest::of('T::instant', 0.0));
+    $covering = TestIds::of(TestId::of('T::half'), TestId::of('T::instant'), TestId::of('T::untimed'));
+
+    expect(freshOrderWritten(freshOrderProject('5.3.4'), KillHistory::none(), $times, $covering)['times'])->toBe([
+        HistoryId::of('T::half') => 0.5,
+        HistoryId::of('T::instant') => 0.0,
+        HistoryId::of('T::untimed') => 0.0,
+    ]);
+});
