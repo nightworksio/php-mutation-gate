@@ -6,6 +6,7 @@ namespace NightWorksIO\MutationGate\Cli\Flow;
 
 use function count;
 
+use NightWorksIO\MutationGate\Adapter\Process\Forked;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\Config\Settings;
@@ -197,7 +198,7 @@ final readonly class Planning
         QuickRound|NotGiven $quick,
     ): PlanMade|CannotJudge {
         $warming = new PlannedWarmUp($this->adapters, $this->settings, $this->setup->clock)
-            ->beforeCutting($coverage, $quick);
+            ->beforeCutting($coverage, $quick, Forked::besideTheGate(...));
 
         return WarmingUp::settled(
             $warming,

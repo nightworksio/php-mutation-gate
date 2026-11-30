@@ -640,6 +640,8 @@ services:
                     - LAST_LINES # the gate's lines a progress report repeats, not the presets shipped
                 'NightWorksIO\MutationGate\Adapter\GitHub\ProgressReporter':
                     - GRACE # seconds a reporter has to delete its artifact, not the serve daemon's start wait
+                'NightWorksIO\MutationGate\Adapter\Process\Forked':
+                    - FAILED # what PHP answers a fork that failed, not the place of no token
                 'NightWorksIO\MutationGate\Adapter\Process\RunCgroup':
                     - JOINS # the shell a run joins its cgroup by, not git's settings or a warm worker's shell
                 'NightWorksIO\MutationGate\Adapter\Process\CgroupDelegation':

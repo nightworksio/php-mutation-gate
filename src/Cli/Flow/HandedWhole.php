@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use Closure;
+
 use function is_int;
 
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
@@ -18,10 +20,8 @@ use NightWorksIO\MutationGate\Core\Coverage\Unplaced;
 use NightWorksIO\MutationGate\Core\File\Contents;
 use NightWorksIO\MutationGate\Core\File\Missing;
 use NightWorksIO\MutationGate\Core\NotGiven;
-use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Written;
 
-use function pcntl_fork;
 use function pcntl_waitpid;
 use function pcntl_wifsignaled;
 use function pcntl_wtermsig;
@@ -51,19 +51,20 @@ final readonly class HandedWhole
     ) {
     }
 
-    /** The whole map's writing, begun in a child where this PHP can fork. */
+    /**
+     * The whole map's writing, begun in the child this forks, where it forks one.
+     *
+     * @param Closure(): (int|NotGiven) $forked
+     */
     public static function begun(
         Directory $project,
         CoverageMap $map,
         MeasuredAt|Unplaced $at,
         EntryKeys|NotGiven $keys,
         int $level,
+        Closure $forked,
     ): self {
-        if (! Forking::besideTheGate()) {
-            return self::now($project, $map, $at, $keys, $level);
-        }
-
-        $child = pcntl_fork();
+        $child = $forked();
         $whole = new self($project, $map, $at, $keys, $level, $child);
 
         if ($child === 0) {
@@ -126,7 +127,7 @@ final readonly class HandedWhole
     /** Whether a child wrote the map, its end waited for. */
     private function childWrote(): bool
     {
-        if ($this->child instanceof NotGiven || $this->child <= 0) {
+        if ($this->child instanceof NotGiven) {
             return false;
         }
 

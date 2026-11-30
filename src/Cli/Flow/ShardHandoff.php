@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use NightWorksIO\MutationGate\Adapter\Process\Forked;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\Settings;
 use NightWorksIO\MutationGate\Core\Cost\PlanStep;
@@ -55,7 +56,7 @@ final readonly class ShardHandoff
     ): Written|Missing|CannotJudge {
         $warming = $warming instanceof WarmingUp ? $warming : $this->warmingBegun();
         $level = $this->settings->proofs()->coverageCompressionLevel();
-        $whole = HandedWhole::begun($this->adapters->project, $map, $at, $keys, $level);
+        $whole = HandedWhole::begun($this->adapters->project, $map, $at, $keys, $level, Forked::besideTheGate(...));
         $this->stopwatch->lap(PlanStep::WholeMapBegun);
         $opened = $this->adapters->runner->behaviour()->opening()
             ->readied($map, $plan->shards()->paths(), $this->adapters->suite->testCases());
@@ -78,7 +79,8 @@ final readonly class ShardHandoff
     /** The analyser's warm-up, begun beside the maps where the plan did not begin it earlier (ADR-0180). */
     private function warmingBegun(): WarmingUp
     {
-        $warming = new PlannedWarmUp($this->adapters, $this->settings, $this->setup->clock)->begun();
+        $warming = new PlannedWarmUp($this->adapters, $this->settings, $this->setup->clock)
+            ->begun(Forked::besideTheGate(...));
         $this->stopwatch->lap(PlanStep::WarmUpBegun);
 
         return $warming;
