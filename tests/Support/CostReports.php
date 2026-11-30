@@ -126,8 +126,8 @@ final readonly class CostReports
             ->withPlan(Phase::of(Moment::at('2026-11-19T10:00:00Z'), Seconds::of(30.0)));
     }
 
-    /** The report of this run, its verdict's job on two cores, naming its costliest two of each. */
-    public static function sample(): CostReport
+    /** The report of this run, its verdict's job on two cores, naming its costliest two of each, or this many. */
+    public static function sample(int $costliest = 2): CostReport
     {
         return RunSpend::report(
             self::shards(),
@@ -140,7 +140,7 @@ final readonly class CostReports
             ),
             self::coverage(),
             ProcessCount::of(2),
-            2,
+            $costliest,
         );
     }
 }

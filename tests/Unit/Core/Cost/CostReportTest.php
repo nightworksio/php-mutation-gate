@@ -123,3 +123,10 @@ it('sets a run\'s core-seconds against a suite that runs in under a second', fun
     expect($report->suite()->seconds())->toBe(0.5)
         ->and($report->multiple())->toBe(60.0);
 });
+
+it('names no more of the costliest mutants and tests than it is asked for', function (): void {
+    $report = CostReports::sample(costliest: 1);
+
+    expect(array_map(static fn(CostlyMutant $one): int => $one->mutant()->location()->start()->number(), [...$report->mutants()]))->toBe([9])
+        ->and(array_map(static fn(CostlyTest $one): string => $one->test()->value(), [...$report->tests()]))->toBe(['PriceTest::adds']);
+});
