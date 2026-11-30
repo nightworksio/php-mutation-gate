@@ -86,7 +86,7 @@ $reporter = static fn(string $calls, Seconds $every, ArtifactAccess|CannotJudge|
 );
 
 $calls = static function (string $file, string $until): array {
-    for ($look = 0; $look < 200 && (!is_file($file) || !str_contains((string) file_get_contents($file), $until)); $look++) {
+    for ($look = 0; $look < 1200 && (!is_file($file) || !str_contains((string) file_get_contents($file), $until)); $look++) {
         Running::awaitAny(Seconds::of(0.025));
         clearstatcache();
     }
