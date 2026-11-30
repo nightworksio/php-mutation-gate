@@ -18,7 +18,7 @@ afterEach(function (): void {
     Scratch::sweep();
 });
 
-it('lets go of the commands its ends so far name as settled: stopping those that run, and never starting those that wait', function (): void {
+it('lets go of the commands its ends so far name as settled, in whatever order: stopping those that run, never starting those that wait, and passing by one it does not hold', function (): void {
     $directory = (string) realpath(Scratch::directory());
     $long = ProcessCommand::of($directory, PHP_BINARY, '-r', 'sleep(30); echo "long";')->within(Seconds::of(60.0));
     $quick = ProcessCommand::of($directory, PHP_BINARY, '-r', 'echo "quick";');
@@ -31,7 +31,7 @@ it('lets go of the commands its ends so far name as settled: stopping those that
     $ends = $started->endsSettling(static function (array $ended) use (&$asked): array {
         $asked[] = array_keys($ended);
 
-        return array_key_exists(1, $ended) ? [0, 2] : [];
+        return array_key_exists(1, $ended) ? [7, 2, 0] : [];
     });
 
     expect(microtime(as_float: true) - $from)->toBeLessThan(20.0)
