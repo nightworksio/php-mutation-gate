@@ -878,3 +878,25 @@ it('leaves a default branch\'s ledger that cannot be read unread, asking the pul
 
     expect(MergedLedgers::over(ProofStoreFake::unreadable($unread), $carrying)->read($default))->toBe($unread);
 });
+
+it('asks GitHub for no pull request\'s head where the commit names no tree to hold it to', function () use ($source): void {
+    $github = answering(spoilt('the commit names no tree', provedCommits(['one'])));
+    $merged = trusting($source(), $github, passedLedgers(['one']));
+
+    $merged->changesSince(Revision::ref('base'));
+
+    expect($github->getRequestsCount())->toBe(4);
+});
+
+it('asks GitHub about a merge group once, whoever asks what it proves again', function () use ($source): void {
+    $github = answering(provedGroup());
+    $group = trusting($source(), $github, passedLedgers(['one']), PULL_REQUESTS_GROUP);
+
+    $group->changesSince(Revision::ref('base'));
+    $asked = $github->getRequestsCount();
+    $group->changesSince(Revision::ref('base'));
+    carriedUnits($group);
+
+    expect($asked)->toBeGreaterThan(0)
+        ->and($github->getRequestsCount())->toBe($asked);
+});

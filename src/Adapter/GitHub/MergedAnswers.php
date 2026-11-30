@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Adapter\GitHub;
 
 use Closure;
+use NightWorksIO\MutationGate\Core\Ci\PullRequestNumber;
 use NightWorksIO\MutationGate\Core\Proof\ReusablePass;
 
 /**
@@ -18,6 +19,9 @@ final class MergedAnswers
     /** @var array<string, MergedRange> by the base the range starts after */
     private array $ranges = [];
 
+    /** @var array<int, MergedRange> by the number of the pull request a merge group lands */
+    private array $groups = [];
+
     /** @var array<'', list<ReusablePass>> the pass a run may reuse, once asked */
     private array $reusable = [];
 
@@ -30,6 +34,12 @@ final class MergedAnswers
     public function of(string $base, Closure $asked): MergedRange
     {
         return $this->ranges[$base] ??= $asked();
+    }
+
+    /** @param Closure(): MergedRange $asked */
+    public function ofGroup(PullRequestNumber $group, Closure $asked): MergedRange
+    {
+        return $this->groups[$group->value()] ??= $asked();
     }
 
     /**

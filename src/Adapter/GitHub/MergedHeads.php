@@ -136,8 +136,8 @@ final readonly class MergedHeads
 
         return match (true) {
             ! $ledgers instanceof ProofStore || ! $this->reuses() => MergedRange::unproved(),
-            $group instanceof PullRequestNumber => $this->answers->of(
-                '',
+            $group instanceof PullRequestNumber => $this->answers->ofGroup(
+                $group,
                 fn(): MergedRange => $this->groupProved($group, $ledgers),
             ),
             default => $this->answers->of($base->name(), fn(): MergedRange => $this->rangeProved($base, $ledgers)),
@@ -248,7 +248,7 @@ final readonly class MergedHeads
         $pulls = $this->api->get(sprintf('/repos/%s/commits/%s/pulls', $this->repository, $commit->text('sha')));
         $tree = $commit->text('commit', 'tree', 'sha');
 
-        if (! $pulls instanceof Answer || $tree === '') {
+        if (! $pulls instanceof Answer) {
             return NotGiven::value();
         }
 
