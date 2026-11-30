@@ -55,14 +55,17 @@ final readonly class MapJudges
     /** Each covered file with the test files that judge it, leaving out a file the runner cannot tell of. */
     public function judges(): Judges
     {
-        $judges = Judges::none();
+        $judged = [];
 
         foreach ($this->map->files() as $file) {
             $tests = $this->judged[$file->value()];
-            $judges = $tests instanceof Paths ? $judges->judging($file, $tests) : $judges;
+
+            if ($tests instanceof Paths) {
+                $judged[] = [$file, $tests];
+            }
         }
 
-        return $judges;
+        return Judges::none()->judgingEach($judged);
     }
 
     /** Every test file that judges a covered file, in the order the map first names it. */

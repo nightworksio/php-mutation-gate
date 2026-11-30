@@ -59,4 +59,10 @@ final readonly class PlacedLine implements IteratorAggregate
     {
         return new ArrayIterator($this->places);
     }
+
+    /** @return list<int> the places of the tests that ran it, each once, in the order they were named */
+    public function places(): array
+    {
+        return $this->places;
+    }
 }

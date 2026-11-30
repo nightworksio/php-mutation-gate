@@ -41,21 +41,35 @@ final readonly class Judges
     /** These, with the test files that judge a covered file, in place of any it had. */
     public function judging(Path $file, Paths $tests): self
     {
+        return $this->judgingEach([[$file, $tests]]);
+    }
+
+    /**
+     * These, with the test files that judge each of these covered files, in
+     * place of any it had, each file placed in the order given.
+     *
+     * @param iterable<array{Path, Paths}> $judged
+     */
+    public function judgingEach(iterable $judged): self
+    {
         $judges = $this->judges;
         $runBy = $this->runBy;
-        [, $before, $place] = array_key_exists($file->value(), $judges)
-            ? $judges[$file->value()]
-            : [$file, Paths::none(), count($judges)];
 
-        foreach ($before as $test) {
-            unset($runBy[$test->value()][$file->value()]);
+        foreach ($judged as [$file, $tests]) {
+            [, $before, $place] = array_key_exists($file->value(), $judges)
+                ? $judges[$file->value()]
+                : [$file, Paths::none(), count($judges)];
+
+            foreach ($before as $test) {
+                unset($runBy[$test->value()][$file->value()]);
+            }
+
+            foreach ($tests as $test) {
+                $runBy[$test->value()][$file->value()] = $place;
+            }
+
+            $judges[$file->value()] = [$file, $tests, $place];
         }
-
-        foreach ($tests as $test) {
-            $runBy[$test->value()][$file->value()] = $place;
-        }
-
-        $judges[$file->value()] = [$file, $tests, $place];
 
         return new self($judges, $runBy);
     }
