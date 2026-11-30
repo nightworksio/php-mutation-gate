@@ -6,12 +6,15 @@ use NightWorksIO\MutationGate\Adapter\Infection\MutantTime;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\ChildVariable;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
+use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\InfectionMutant;
 
+beforeEach(function (): void {
+    GateEnvironment::clear();
+});
+
 afterEach(function (): void {
-    putenv(ChildVariable::MutantFloor->value);
-    putenv(ChildVariable::MutantStartUp->value);
-    putenv(ChildVariable::MutantMultiple->value);
+    GateEnvironment::restore();
 });
 
 it('allows a mutant the multiple of its tests\' time the gate tells it, and keeps Infection\'s own five outside the gate', function (): void {
