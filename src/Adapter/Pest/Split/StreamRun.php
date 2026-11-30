@@ -163,7 +163,6 @@ final class StreamRun
         }
 
         $this->kills->failedIn($this->children->reapedAll());
-        $this->guard->killed(...$this->kills->taken());
         $this->lines->finished();
         $this->processes->unwatched();
         SchemaSwitch::unsplit();

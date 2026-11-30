@@ -109,3 +109,31 @@ it('forks a pure expression\'s site whose mutated code gives another value, the 
         ->and($lines)->toContain(['k' => 'child', 'm' => 'mutant-a', 't' => 'stdClass::adds', 'f' => true, 'n' => false])
         ->and($lines)->toContain(['k' => 'parent', 't' => 'stdClass::adds', 'p' => true]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('lifts the schemas\' guard while the stream boots the application, and puts it back once it has', function (): void {
+    $root = Scratch::directory();
+    Scratch::write($root, 'plan.json', (string) json_encode([
+        'results' => sprintf('%s/results.jsonl', $root),
+        'sites' => ['money' => ['1' => ['mutant-a', '', []]]],
+        'multiple' => 1.0,
+        'floor' => 5.0,
+        'longest' => 10.0,
+    ]));
+
+    $answer = json_decode(FreshProcess::answer(sprintf(<<<'CODE'
+        use NightWorksIO\MutationGate\Adapter\Pest\SchemaSwitch;
+        use NightWorksIO\MutationGate\Adapter\Pest\Split\Stream;
+
+        Stream::from(%s, new \NightWorksIO\MutationGate\Adapter\Process\LiveProcesses());
+        SchemaSwitch::guarding(['money' => [1]]);
+        Stream::booting(booting: true);
+        $while = SchemaSwitch::$live;
+        Stream::booting(booting: false);
+        $after = SchemaSwitch::$live;
+        Stream::finished();
+
+        echo json_encode([$while, $after]);
+        CODE, var_export(sprintf('%s/plan.json', $root), return: true))), associative: true);
+
+    expect($answer)->toBe([[], ['money' => [1 => true]]]);
+});
