@@ -12,7 +12,6 @@ use function intval;
 use function is_dir;
 use function is_float;
 use function is_readable;
-use function is_string;
 
 use NightWorksIO\MutationGate\Core\Format\Bytes;
 use NightWorksIO\MutationGate\Core\Runner\CoreTimes;
@@ -23,6 +22,8 @@ use function preg_match;
 use function preg_match_all;
 
 use const PREG_SET_ORDER;
+
+use function sprintf;
 
 /**
  * What this machine has left: memory and swap as Linux's `/proc/meminfo`
@@ -68,9 +69,17 @@ final readonly class SystemGauge implements Gauge
 
     public function remaining(): Remaining
     {
-        $free = is_dir($this->directory) ? disk_free_space($this->directory) : false;
-        $said = is_readable($this->meminfo) ? file_get_contents($this->meminfo) : false;
-        $remaining = $this->cored($this->said(is_string($said) ? $said : ''));
+        $remaining = $this->cored(
+            is_readable($this->meminfo)
+                ? $this->said(sprintf('%s', file_get_contents($this->meminfo)))
+                : Remaining::unknown(),
+        );
+
+        if (! is_dir($this->directory)) {
+            return $remaining;
+        }
+
+        $free = disk_free_space($this->directory);
 
         return is_float($free) ? $remaining->withDisk((int) $free) : $remaining;
     }
@@ -78,9 +87,13 @@ final readonly class SystemGauge implements Gauge
     /** This, with the time the cores have spent, where `/proc/stat` says it. */
     private function cored(Remaining $remaining): Remaining
     {
-        $stat = is_readable($this->stat) ? file_get_contents($this->stat) : false;
+        if (! is_readable($this->stat)) {
+            return $remaining;
+        }
 
-        if (! is_string($stat) || preg_match(self::ALL_CORES, $stat, $ticks) !== 1) {
+        $stat = sprintf('%s', file_get_contents($this->stat));
+
+        if (preg_match(self::ALL_CORES, $stat, $ticks) !== 1) {
             return $remaining;
         }
 
