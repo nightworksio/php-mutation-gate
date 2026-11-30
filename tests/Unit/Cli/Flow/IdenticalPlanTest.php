@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\GitHub\PassedPullRequests;
 use NightWorksIO\MutationGate\Cli\Flow\Mode;
 use NightWorksIO\MutationGate\Cli\Flow\Planning;
 use NightWorksIO\MutationGate\Cli\Flow\Workspace;
@@ -10,6 +11,9 @@ use NightWorksIO\MutationGate\Config\Setting;
 use NightWorksIO\MutationGate\Core\Change\Changes;
 use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\Ci\RunOn;
+use NightWorksIO\MutationGate\Core\Config\IdenticalReuse;
+use NightWorksIO\MutationGate\Core\Config\OwnScopeTrust;
+use NightWorksIO\MutationGate\Core\Config\Reuse as TrustedReuse;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\Matrix\MatrixKind;
 use NightWorksIO\MutationGate\Core\Plan\Cut;
@@ -23,13 +27,21 @@ use NightWorksIO\MutationGate\Core\Proof\Scope;
 use NightWorksIO\MutationGate\Core\Proof\ScopeRuns;
 use NightWorksIO\MutationGate\Core\Runner\CoverageRun;
 use NightWorksIO\MutationGate\Core\Test\WholeSuite;
+use NightWorksIO\MutationGate\Port\ChangeSource;
+use NightWorksIO\MutationGate\Port\Repository;
 use NightWorksIO\MutationGate\Tests\Fakes\ChangeSourceFake;
 use NightWorksIO\MutationGate\Tests\Fakes\CiPlanFake;
 use NightWorksIO\MutationGate\Tests\Fakes\ProofStoreFake;
+use NightWorksIO\MutationGate\Tests\Fakes\RepositoryFake;
+use NightWorksIO\MutationGate\Tests\Support\Checkout;
 use NightWorksIO\MutationGate\Tests\Support\Flows;
 use NightWorksIO\MutationGate\Tests\Support\Moment;
 use NightWorksIO\MutationGate\Tests\Support\Planned;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 afterEach(function (): void {
     Scratch::sweep();
@@ -172,6 +184,49 @@ it('reuses on the default branch its own earlier pass under on alone', function 
     'pulls' => [fn(): Setting => Reuse::identicalOnPullRequests(), 'judged'],
     'off' => [fn(): Setting => Reuse::neverIdentical(), 'judged'],
 ]);
+
+/**
+ * The fixture's checkout as GitHub's source: the head lands pull request 1, whose verdict passed on its head `pr-one`,
+ * and whose ledger this store holds.
+ */
+function identicalLanding(ProofStoreFake $ledgers): ChangeSource&Repository
+{
+    $api = 'https://api.github.com/repos/octo/gate';
+    $answers = [
+        sprintf('%s/commits/head/pulls', $api) => [[
+            'number' => 1,
+            'merged_at' => '2026-09-30T10:00:00Z',
+            'head' => ['sha' => 'pr-one', 'repo' => ['full_name' => 'octo/gate']],
+            'base' => ['ref' => 'main', 'repo' => ['full_name' => 'octo/gate', 'default_branch' => 'main']],
+        ]],
+        sprintf('%s/commits/pr-one/check-runs?check_name=mutation%%20%%2F%%20verdict&status=completed', $api) => [
+            'check_runs' => [['id' => 1, 'name' => 'mutation / verdict', 'conclusion' => 'success', 'app' => ['slug' => 'github-actions']]],
+        ],
+    ];
+    $github = new MockHttpClient(static fn(string $method, string $url): ResponseInterface => array_key_exists($url, $answers)
+        ? new JsonMockResponse($answers[$url])
+        : new MockResponse('{"message": "Not Found"}', ['http_code' => 404]));
+    $over = PassedPullRequests::over(
+        Checkout::of(identicalCheckout(), RepositoryFake::onMain(Revision::ref('head'))),
+        $github,
+        ['GITHUB_REPOSITORY' => 'octo/gate', 'GITHUB_SHA' => 'head', 'GITHUB_TOKEN' => 'x'],
+        'mutation / verdict',
+    );
+
+    return $over instanceof PassedPullRequests
+        ? $over->trusting($ledgers, TrustedReuse::of(IdenticalReuse::On, forks: false, ownScopeProofs: OwnScopeTrust::Reach, delta: false))
+        : $over;
+}
+
+it('reuses on the default branch the pass of the pull request its head lands, whose run read identical inputs', function (): void {
+    $main = new CiPlanFake(RunOn::at(Scope::branch('main'), Scope::branch('main')));
+    $plan = static fn(ProofStoreFake $ledgers): Plan => identicalPlanned(Flows::project(), Mode::since(Mode::LAST_PASSED), [], $main, identicalLanding($ledgers));
+    $inputs = $plan(new ProofStoreFake())->briefing()->inputs()->digest();
+    $landed = identicalStore(Scope::pullRequest(1), identicalPass('pr-one', $inputs instanceof Digest ? $inputs : Digest::ofNothing()));
+
+    expect(identicalFrom($plan(new ProofStoreFake())))->toBe('judged')
+        ->and(identicalFrom($plan($landed)))->toBe('pull request #1');
+});
 
 it('reuses for a run of every unit only a pass whose run carried none, and none for a run sampled or taking no proof', function (Mode $mode, bool $whole, string $from) use ($inputs): void {
     expect(identicalFrom(identicalPlanned(Flows::project(), $mode, [], identicalOnPull(), identicalStore(Scope::pullRequest(7), identicalPass(str_repeat('a', 40), $inputs(), $whole)))))
