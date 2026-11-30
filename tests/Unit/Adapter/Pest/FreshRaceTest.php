@@ -369,3 +369,99 @@ it('settles each run as its winning part, as it ended again, or as it ended itse
         ->and($race->settledRuns($ended, [1], []))->toEqual([[$parts[0], $runs[1], $runs[2]], [0 => $won[3], 2 => $alone]])
         ->and($race->settledRuns($ended, [0, 1], [$again]))->toEqual([[$runs[0], $runs[1], $runs[2]], [0 => $again, 2 => $alone]]);
 });
+
+/** The mutant of the third line of `src/Money.php` that adds, left unjudged as preloaded. */
+function freshRaceOther(): Mutant
+{
+    $diff = "--- Original\n+++ New\n@@ @@\n {\n-    return 2 - 1;\n+    return 2 + 1;\n }";
+
+    return Mutant::of(
+        MutantId::hash(Path::of('src/Money.php'), 'MinusToPlus', $diff, 0),
+        'MinusToPlus',
+        Location::of(Path::of('src/Money.php'), Line::of(3), Line::of(3)),
+        Mutation::of('MinusToPlus', MutatorFamily::Arithmetic, $diff),
+        MutantStatus::Unjudged,
+        Unmeasured::duration(),
+    )->because(Reason::preloaded(Path::of('src/Money.php')));
+}
+
+/** A map of `src/Money.php`: its second line covered by a quick and a slow test, its third by three quick ones. */
+function freshRaceMapOfTwo(): CoverageMap
+{
+    $map = CoverageMap::of()
+        ->covered(Path::of('src/Money.php'), Line::of(2), freshRaceTest('adds'), freshRaceTest('subtracts'))
+        ->timed(freshRaceTest('adds'), Seconds::of(0.1))
+        ->timed(freshRaceTest('subtracts'), Seconds::of(50.0));
+
+    foreach ([1, 2, 3] as $number) {
+        $test = freshRaceTest(sprintf('quick_%d', $number));
+        $map = $map->covered(Path::of('src/Money.php'), Line::of(3), $test)->timed($test, Seconds::of(0.1 * $number));
+    }
+
+    return $map;
+}
+
+/** How many of these commands are a part raced beside this mutant's fresh run, its unmutated runs left out. */
+function freshRaceParts(ShellFake $shell, Mutant $mutant): int
+{
+    return count(array_filter($shell->commands(), static function (Command $command) use ($mutant): bool {
+        $guard = (string) ($command->environment()[Variable::Guard->value] ?? '');
+        $mutated = (string) ($command->environment()[Variable::Mutated->value] ?? '');
+
+        return str_contains($guard, '/race-')
+            && str_contains($guard, $mutant->id()->value())
+            && ! str_ends_with($mutated, 'unmutated.php');
+    }));
+}
+
+/**
+ * How many parts raced beside each of these mutants' fresh runs in a pool of this many places, with how many sets
+ * of commands the shell started to race. The mutant of the second line has the longer limit.
+ *
+ * @param  int<1, max>  $places
+ * @param  list<Mutant> $judging
+ * @return array{list<int>, int}
+ */
+function freshRaceShares(int $places, array $judging): array
+{
+    $root = (string) realpath(Scratch::directory());
+    Scratch::write($root, 'src/Money.php', "<?php\nfunction add(){return 1+1;}\nfunction sub(){return 2-1;}\n");
+    $at = Project::at($root, Paths::none(), Path::of('.gate'), Path::of('vendor'));
+    $shell = freshRaceShell([], controlPasses: true);
+    $placement = Placement::inPestRunner($at->root(), Paths::none(), Path::of('vendor'), Path::of('.gate'));
+    $patching = Patching::on(Group::named('canary'))->stepping(PestSteps::of(
+        Toggles::of(Toggle::PestFreshRace, on: true),
+        NarrowedKillTrust::Vouch,
+        LongFilter::Files,
+        Duplicates::JudgeOnce,
+        preloaded: Preloaded::Fresh,
+    ));
+    new FreshRuns($at, $placement, $shell, new CapDirectory(), $patching, LimitBounds::between(Seconds::of(10.0), Seconds::of(300.0)))
+        ->judged(
+            MutationResult::skippingNone(Mutants::of(...$judging)),
+            MutationRequest::of(Paths::of(Path::of('src/Money.php')), WholeSuite::tests())
+                ->across(Pool::of(ProcessCount::of($places), Workers::Fresh))
+                ->cappedAt(MemoryCap::standard()),
+            new HandedOver(freshRaceMapOfTwo(), $at),
+            static fn(): Unlimited => Unlimited::time(),
+            Laps::since(static fn(): Seconds => Seconds::of(0.0), Seconds::of(0.0)),
+        );
+
+    return [
+        array_map(static fn(Mutant $mutant): int => freshRaceParts($shell, $mutant), $judging),
+        count($shell->handled()),
+    ];
+}
+
+it('shares the places the fresh runs leave idle among them, the longest-limited first, and races none on a share under two', function (): void {
+    $long = freshRaceMutant();
+    $short = freshRaceOther();
+
+    expect(freshRaceShares(1, [$long]))->toBe([[0], 0])
+        ->and(freshRaceShares(2, [$long]))->toBe([[0], 0])
+        ->and(freshRaceShares(3, [$long]))->toBe([[2], 1])
+        ->and(freshRaceShares(3, [$long, $short]))->toBe([[0, 0], 0])
+        ->and(freshRaceShares(4, [$long, $short]))->toBe([[0, 2], 1])
+        ->and(freshRaceShares(4, [$short, $long]))->toBe([[2, 0], 1])
+        ->and(freshRaceShares(6, [$long, $short]))->toBe([[2, 2], 1]);
+});
