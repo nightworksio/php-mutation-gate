@@ -5,7 +5,6 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
 use NightWorksIO\MutationGate\Adapter\Pest\SchemaSwitch;
-use NightWorksIO\MutationGate\Adapter\Pest\ServedChildren;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Stream;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\TestHanding;
 use NightWorksIO\MutationGate\Adapter\Process\LiveProcesses;
@@ -821,13 +820,16 @@ it('falls back on the whole test that began holding a writable file where the st
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('falls back for a test whose own PHP process ran, as the mark it left says once the test ends, and for no test that left none', function (): void {
-    expect(streamedLines(['sites' => []], static function (): void {
+    [, $results] = streamedApart(['sites' => []], <<<'PHP'
         Stream::began('T::spawns');
         touch((string) getenv(ServedChildren::SPAWNED));
         Stream::ended();
         Stream::began('T::alone');
         Stream::ended();
-    }))->toBe([
+        Stream::finished();
+        PHP);
+
+    expect($results)->toBe([
         ['k' => 'fallback', 't' => 'T::spawns'],
         ['k' => 'parent', 't' => 'T::spawns', 'p' => true],
         ['k' => 'parent', 't' => 'T::alone', 'p' => true],
