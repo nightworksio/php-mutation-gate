@@ -148,6 +148,8 @@ it('names the baseline file of a base whose config file is refused only for keys
         ->toEqual(Path::of('floors.json'))
         ->and($config->baselineAt(Contents::of('{"runner": "pest", "gone": true, "sampling": {"alsoGone": 1}}'), Path::of('moved.json')))
         ->toEqual(Path::of('mutation-gate.baseline.json'))
+        ->and($config->baselineAt(Contents::of('{"runner": "pest", "samplin": {}, "baseline": {"path": "floors.json"}}'), Path::of('moved.json')))
+        ->toEqual(Path::of('floors.json'))
         ->and($config->baselineAt(Contents::of('{"runner": "pest", "gone": true, "baseline": {"path": ""}}'), Path::of('moved.json')))
         ->toBeInstanceOf(Invalid::class)
         ->and($config->baselineAt(Contents::of('{"runner": 5, "gone": true, "baseline": {"path": "floors.json"}}'), Path::of('moved.json')))

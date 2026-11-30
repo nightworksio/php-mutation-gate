@@ -155,12 +155,10 @@ final readonly class ServeCommand
     private static function ran(ServeRequest $request, Connection $connection, string $root, string $vendor): int
     {
         $input = ServedChild::prepared($request, $root);
-        ServedProgress::serving($connection);
+        $output = new FramedOutput($connection, ServeStream::Output, $request->isDecorated());
+        $errors = new FramedOutput($connection, ServeStream::Error, $request->isDecorated());
+        $gate = Gate::in($root, $vendor, OwnArchive::running());
 
-        return Gate::in($root, $vendor, OwnArchive::running())->run(
-            $input,
-            new FramedOutput($connection, ServeStream::Output, $request->isDecorated()),
-            new FramedOutput($connection, ServeStream::Error, $request->isDecorated()),
-        );
+        return ServedProgress::whileServing($connection, static fn(): int => $gate->run($input, $output, $errors));
     }
 }

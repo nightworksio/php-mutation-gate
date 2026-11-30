@@ -277,11 +277,11 @@ final readonly class LineTests
 
         foreach ($lines as $line) {
             foreach ($line as $place) {
-                $places[$place] = true;
+                $places[$place] = $this->tests[$place];
             }
         }
 
-        return TestIds::of(...array_map(fn(int $place): TestId => $this->tests[$place], array_keys($places)));
+        return TestIds::of(...$places);
     }
 
     /** @return array<int, PlacedLine> */

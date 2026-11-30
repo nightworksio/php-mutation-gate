@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Serve;
 
+use Closure;
 use NightWorksIO\MutationGate\Core\Runner\ProcessLog;
 use NightWorksIO\MutationGate\Core\Serve\ServeFrame;
 use NightWorksIO\MutationGate\Core\Serve\ServeStream;
@@ -33,16 +34,21 @@ final class ServedProgress implements ProcessLog
         return new self($log);
     }
 
-    /** From here on this process serves this client, as a daemon's child does once it is forked. */
-    public static function serving(Connection $client): void
+    /**
+     * What a run answers, this process serving this client while it runs, as
+     * a daemon's child does for its request, and none once it has ended.
+     *
+     * @param Closure(): int $run
+     */
+    public static function whileServing(Connection $client, Closure $run): int
     {
         self::$clients = [$client];
-    }
 
-    /** From here on this process serves no client. */
-    public static function servingNone(): void
-    {
-        self::$clients = [];
+        try {
+            return $run();
+        } finally {
+            self::$clients = [];
+        }
     }
 
     public function say(string $line): void
