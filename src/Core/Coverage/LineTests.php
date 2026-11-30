@@ -276,7 +276,7 @@ final readonly class LineTests
         $places = [];
 
         foreach ($lines as $line) {
-            foreach ($line->places() as $place) {
+            foreach ($line as $place) {
                 $places[$place] = true;
             }
         }
