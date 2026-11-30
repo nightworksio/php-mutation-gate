@@ -9,7 +9,6 @@ use function array_flip;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
-use function array_values;
 
 use Closure;
 
@@ -50,7 +49,7 @@ final readonly class Section implements Shape
 
     /**
      * @param Closure(Node): (T|Invalid)      $build        the value its settings make, or their problems
-     * @param list<Field<object|scalar>>      $fields
+     * @param array<Field<object|scalar>>     $fields
      * @param list<list<string>>              $alternatives sets of keys of which exactly one is written
      * @param list<string>                    $exclusive    keys of which at most one is written
      * @param Json|Absent                     $defaults     the value each setting takes when it is left out
@@ -75,7 +74,7 @@ final readonly class Section implements Shape
      */
     public static function of(Closure $build, Field ...$fields): self
     {
-        return new self($build, array_values($fields), [], [], Absent::setting());
+        return new self($build, $fields, [], [], Absent::setting());
     }
 
     /**
@@ -113,21 +112,19 @@ final readonly class Section implements Shape
      */
     public static function options(Json $defaults, Field ...$fields): self
     {
-        $checked = array_values($fields);
-
         return new self(
-            static function (Node $with) use ($checked, $defaults): Options|Invalid {
-                $readings = array_map(static fn(Field $field): Reading => $field->read($with), $checked);
+            static function (Node $with) use ($fields, $defaults): Options|Invalid {
+                $readings = array_map(static fn(Field $field): Reading => $field->read($with), $fields);
                 $problems = Reading::problemsIn(...$readings);
                 $read = $defaults;
 
                 foreach ($readings as $index => $reading) {
-                    $read = $read->with(Member::of($checked[$index]->key(), OptionJson::of($reading->value())));
+                    $read = $read->with(Member::of($fields[$index]->key(), OptionJson::of($reading->value())));
                 }
 
                 return $problems instanceof Invalid ? $problems : Options::of($read);
             },
-            $checked,
+            $fields,
             [],
             [],
             $defaults,
