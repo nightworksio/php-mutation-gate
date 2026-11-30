@@ -167,3 +167,13 @@ it('writes a verdict reused under identicalTo, with where its pass was read, and
     expect($written['identicalTo'] ?? [])->toMatchArray(['from' => 'pull request #7', 'run' => 'https://github.com/octo/gate/actions/runs/9', 'whole' => true])
         ->and($read)->toEqual($unchanged);
 });
+
+it('writes no place a reused verdict\'s pass was read where none is told', function (): void {
+    $at = Moment::at('2026-11-19T12:00:00Z');
+    $passed = Passed::of(Revision::ref(str_repeat('a', 40)), 'mutation / verdict', 0)->passedAt($at);
+    $written = BriefingRecord::of(Briefing::standard()->unchangedSince(Unchanged::standing(StandsBecause::IdenticalInputs, $passed, $at)));
+    $standing = (string) json_encode($written['identicalTo'] ?? []);
+
+    expect($standing)->toContain('"commit"')
+        ->and($standing)->not->toContain('"from"');
+});

@@ -6,7 +6,6 @@ namespace NightWorksIO\MutationGate\Core\Proof;
 
 use function array_any;
 use function array_filter;
-use function array_values;
 
 use NightWorksIO\MutationGate\Core\Change\CannotTell;
 use NightWorksIO\MutationGate\Core\File\Digest;
@@ -121,10 +120,10 @@ final readonly class ScopeRuns
         $inputs = $passed->judging()->inputs();
 
         return $inputs instanceof Digest
-            ? [$passed, ...array_values(array_filter(
+            ? [$passed, ...array_filter(
                 $this->reusable,
                 static fn(Passed $held): bool => ! $held->judging()->readSame($inputs),
-            ))]
+            )]
             : $this->reusable;
     }
 }
