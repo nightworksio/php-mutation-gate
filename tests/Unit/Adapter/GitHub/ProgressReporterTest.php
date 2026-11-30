@@ -99,8 +99,13 @@ it('leaves the shard\'s progress at once and then every so long, with the lines 
     $progress = $reporter($file, Seconds::of(0.3));
     KeptLog::over(ErrorOutputLog::to(sprintf('%s/log', Scratch::directory())))->say('judging src/A.php:3');
     $seen = $calls($file, 'progress-abc-1-3-2"');
+    $kept = (string) getenv(ProcessLog::KEPT);
+    $started = hrtime(as_number: true);
     $progress->stop();
+    $stopped = (hrtime(as_number: true) - $started) / 1e9;
     $done = $calls($file, 'DeleteArtifact');
+    Running::awaitAny(Seconds::of(0.3));
+    $all = (string) file_get_contents($file);
 
     expect(array_values(array_filter($seen, static fn(string $call): bool => str_starts_with($call, 'CreateArtifact'))))->toContain(
         'CreateArtifact {"workflow_run_backend_id":"run-1","workflow_job_run_backend_id":"job-7","name":"mutation-gate-progress-abc-1-3-1","version":4}',
@@ -109,6 +114,9 @@ it('leaves the shard\'s progress at once and then every so long, with the lines 
         ->and(implode("\n", $seen))->toContain('mutation-gate: shard 3, ')
         ->and(implode("\n", $seen))->toContain('0 MiB  00:01  pid 1 of 0  init')
         ->and(end($done))->toStartWith('DeleteArtifact')
+        ->and(substr_count($all, 'DeleteArtifact'))->toBe(substr_count($all, 'CreateArtifact'))
+        ->and($stopped)->toBeLessThan(5.0)
+        ->and([$kept === '', is_file($kept)])->toBe([false, false])
         ->and(getenv(ProcessLog::KEPT))->toBeFalse();
 })->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter forks');
 
@@ -167,6 +175,8 @@ it('kills a reporter that outlives its grace, which leaves its artifact where it
     Running::awaitAny(Seconds::of(0.7));
 
     expect($stopped)->toBeLessThan(5.0)
+        ->and($stopped)->toBeGreaterThan(0.15)
+        ->and(pcntl_wait($status, WNOHANG))->toBe(-1)
         ->and((string) file_get_contents($file))->toBe($left)
         ->and($left)->not->toContain('DeleteArtifact')
         ->and(getenv(ProcessLog::KEPT))->toBeFalse()

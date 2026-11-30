@@ -19,6 +19,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Plan\ShardId;
 use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\Gauge;
+use NightWorksIO\MutationGate\Core\Runner\Polling;
 use NightWorksIO\MutationGate\Core\Runner\ProcessLog;
 use NightWorksIO\MutationGate\Core\Runner\RunningProcesses;
 use NightWorksIO\MutationGate\Core\Runner\Signal;
@@ -65,9 +66,6 @@ final readonly class ProgressReporter
 
     /** The longest the reporter sleeps between two looks at whether the gate still runs. */
     private const float NAP = 1.0;
-
-    /** How long the gate sleeps between two looks at whether its reporter ended. */
-    private const float LOOK = 0.05;
 
     private const string KEPT = 'mutation-gate-said-';
 
@@ -188,14 +186,10 @@ final readonly class ProgressReporter
         [$reporter, $processes] = $this->reporter;
         $spared = SparedProcesses::toldOr($this->told(), $processes);
         $signals = $spared->signal($reporter, Signal::Terminate);
-        $waited = 0.0;
+        $ended = static fn(): bool => pcntl_waitpid($reporter, $status, WNOHANG) !== 0;
+        Polling::wait($this->grace, $ended, usleep(...));
 
-        while (pcntl_waitpid($reporter, $status, WNOHANG) === 0 && $waited < $this->grace->seconds()) {
-            usleep((int) (self::LOOK * Seconds::MICROSECONDS));
-            $waited += self::LOOK;
-        }
-
-        if ($signals && $waited >= $this->grace->seconds()) {
+        if ($signals && ! $ended()) {
             $spared->signal($reporter, Signal::Kill);
             pcntl_waitpid($reporter, $status);
         }
@@ -207,7 +201,7 @@ final readonly class ProgressReporter
     {
         putenv(ProcessLog::KEPT);
 
-        if ($this->said !== '' && is_file($this->said)) {
+        if (is_file($this->said)) {
             unlink($this->said);
         }
 
@@ -257,8 +251,6 @@ final readonly class ProgressReporter
     /** What the gate's own process was told it spares; nothing where it was told none. */
     private function told(): string
     {
-        $told = getenv(SparedProcesses::VARIABLE);
-
-        return is_string($told) ? $told : '';
+        return sprintf('%s', getenv(SparedProcesses::VARIABLE));
     }
 }
