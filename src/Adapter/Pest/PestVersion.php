@@ -34,12 +34,12 @@ final readonly class PestVersion
     {
         $source = $project->absolute($project->vendor()->child(Path::of(self::SOURCE)));
 
-        if (! is_readable($source)) {
-            return NotGiven::value();
-        }
+        return is_readable($source) ? self::named(sprintf('%s', file_get_contents($source))) : NotGiven::value();
+    }
 
-        return preg_match(self::RETURNED, sprintf('%s', file_get_contents($source)), $found) === 1
-            ? $found[1]
-            : NotGiven::value();
+    /** The version this source of Pest's returns as its own; none where it returns none. */
+    private static function named(string $source): string|NotGiven
+    {
+        return preg_match(self::RETURNED, $source, $found) === 1 ? $found[1] : NotGiven::value();
     }
 }

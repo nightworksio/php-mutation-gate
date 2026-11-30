@@ -87,12 +87,14 @@ final readonly class SystemGauge implements Gauge
     /** This, with the time the cores have spent, where `/proc/stat` says it. */
     private function cored(Remaining $remaining): Remaining
     {
-        if (! is_readable($this->stat)) {
-            return $remaining;
-        }
+        return is_readable($this->stat)
+            ? $this->counted($remaining, sprintf('%s', file_get_contents($this->stat)))
+            : $remaining;
+    }
 
-        $stat = sprintf('%s', file_get_contents($this->stat));
-
+    /** This, with the time the cores have spent, where a text of `/proc/stat` says it. */
+    private function counted(Remaining $remaining, string $stat): Remaining
+    {
         if (preg_match(self::ALL_CORES, $stat, $ticks) !== 1) {
             return $remaining;
         }

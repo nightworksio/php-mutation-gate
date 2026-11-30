@@ -135,9 +135,9 @@ it('names no more of the costliest mutants and tests than it is asked for', func
         ->and(array_map(static fn(CostlyTest $one): string => $one->test()->value(), [...$report->tests()]))->toBe(['PriceTest::adds']);
 });
 
-it('spends nothing outside its routes where its shards\' steps took longer than the shards did', function (): void {
+it('spends nothing outside its routes where its shards\' steps took longer than the shards did, nor beside its shards where they took longer than the run', function (): void {
     $long = ShardSpend::of(
-        Seconds::of(10.0),
+        Seconds::of(10.5),
         StepTimes::of(StepTime::of(Step::StaticCheck, Seconds::of(0.0), Seconds::of(30.0))),
         ProcessCount::of(2),
         0,
@@ -152,5 +152,6 @@ it('spends nothing outside its routes where its shards\' steps took longer than 
         5,
     );
 
-    expect($report->outside()->seconds())->toBe(0.0);
+    expect($report->outside()->seconds())->toBe(0.0)
+        ->and($report->coreSeconds()->seconds())->toBe(21.0);
 });

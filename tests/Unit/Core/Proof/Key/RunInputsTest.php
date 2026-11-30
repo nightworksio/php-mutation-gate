@@ -50,6 +50,7 @@ it('changes with any one input', function (Closure $changed): void {
     'a file moved' => [fn(): string => runInputs(files: ['src/Cash.php' => '<?php class Money {}', 'tests/MoneyTest.php' => '<?php test();', 'composer.lock' => '{}'])],
     'the gate\'s release' => [fn(): string => runInputs(release: '1.4.1')],
     'the runner\'s image' => [fn(): string => runInputs(image: ['ImageOS' => 'ubuntu24', 'ImageVersion' => '20261118.1'])],
+    'the runner\'s image, by the first of its names' => [fn(): string => runInputs(image: ['ImageOS' => 'ubuntu26', 'ImageVersion' => '20261117.1'])],
     'a variable read' => [fn(): string => runInputs(environment: ['TEST_SERVER_MYSQL' => '127.0.0.1:33062'])],
     'a variable read named' => [fn(): string => runInputs(environment: ['TEST_SERVER_MYSQL' => '127.0.0.1:33061', 'TZ' => 'UTC'])],
     'a value moved between two names' => [fn(): string => runInputs(image: ['ImageOS' => '20261117.1', 'ImageVersion' => 'ubuntu24'])],
