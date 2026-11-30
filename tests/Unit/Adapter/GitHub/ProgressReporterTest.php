@@ -120,6 +120,25 @@ it('leaves the shard\'s progress at once and then every so long, with the lines 
         ->and(getenv(ProcessLog::KEPT))->toBeFalse();
 })->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter forks');
 
+it('leaves its progress once until the next is due, and sleeps between its looks at the clock', function () use ($reporter, $calls): void {
+    $file = sprintf('%s/calls', Scratch::directory());
+    $spent = static function (): float {
+        $usage = getrusage(mode: 1);
+        $of = static fn(string $key): float => is_array($usage) && is_numeric($usage[$key] ?? null) ? (float) $usage[$key] : 0.0;
+
+        return $of('ru_utime.tv_sec') + $of('ru_stime.tv_sec') + ($of('ru_utime.tv_usec') + $of('ru_stime.tv_usec')) / 1e6;
+    };
+    $before = $spent();
+    $progress = $reporter($file, Seconds::of(30.0));
+    $calls($file, 'FinalizeArtifact');
+    Running::awaitAny(Seconds::of(1.4));
+    $progress->stop();
+    $all = implode("\n", $calls($file, 'DeleteArtifact'));
+
+    expect(substr_count($all, 'CreateArtifact'))->toBe(1)
+        ->and($spent() - $before)->toBeLessThan(0.4);
+})->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter forks');
+
 it('leaves no progress without a service, with a progress of nothing, or where the token names no run', function (ArtifactAccess|CannotJudge|NotGiven $service, Seconds $every) use ($reporter): void {
     $file = sprintf('%s/calls', Scratch::directory());
     $progress = $reporter($file, $every, $service);
