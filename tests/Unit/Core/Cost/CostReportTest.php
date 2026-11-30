@@ -10,6 +10,10 @@ use NightWorksIO\MutationGate\Core\Cost\RouteCost;
 use NightWorksIO\MutationGate\Core\Cost\RunSpend;
 use NightWorksIO\MutationGate\Core\Cost\RunTime;
 use NightWorksIO\MutationGate\Core\Cost\RunTimings;
+use NightWorksIO\MutationGate\Core\Cost\ShardSpend;
+use NightWorksIO\MutationGate\Core\Cost\Step;
+use NightWorksIO\MutationGate\Core\Cost\StepTime;
+use NightWorksIO\MutationGate\Core\Cost\StepTimes;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
@@ -129,4 +133,24 @@ it('names no more of the costliest mutants and tests than it is asked for', func
 
     expect(array_map(static fn(CostlyMutant $one): int => $one->mutant()->location()->start()->number(), [...$report->mutants()]))->toBe([9])
         ->and(array_map(static fn(CostlyTest $one): string => $one->test()->value(), [...$report->tests()]))->toBe(['PriceTest::adds']);
+});
+
+it('spends nothing outside its routes where its shards\' steps took longer than the shards did', function (): void {
+    $long = ShardSpend::of(
+        Seconds::of(10.0),
+        StepTimes::of(StepTime::of(Step::StaticCheck, Seconds::of(0.0), Seconds::of(30.0))),
+        ProcessCount::of(2),
+        0,
+    );
+    $report = RunSpend::report(
+        [$long],
+        [],
+        RunTimings::of('local', RunTime::measured(Seconds::of(10.0), Seconds::of(10.0))),
+        JudgedMutants::none(),
+        CoverageMap::of(),
+        ProcessCount::of(2),
+        5,
+    );
+
+    expect($report->outside()->seconds())->toBe(0.0);
 });
