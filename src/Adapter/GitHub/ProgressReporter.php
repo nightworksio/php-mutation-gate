@@ -181,12 +181,11 @@ final readonly class ProgressReporter
 
         [$reporter, $processes] = $this->reporter;
         $spared = SparedProcesses::toldOr($this->told(), $processes);
-        $signals = $spared->signal($reporter, Signal::Terminate);
+        $spared->signal($reporter, Signal::Terminate);
         $ended = static fn(): bool => pcntl_waitpid($reporter, $status, WNOHANG) !== 0;
         Polling::wait($this->grace, $ended, usleep(...));
 
-        if ($signals && ! $ended()) {
-            $spared->signal($reporter, Signal::Kill);
+        if (! $ended() && $spared->signal($reporter, Signal::Kill)) {
             pcntl_waitpid($reporter, $status);
         }
 
