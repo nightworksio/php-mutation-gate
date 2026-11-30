@@ -25,6 +25,7 @@ use RuntimeException;
 use const SIGKILL;
 
 use function sprintf;
+use function touch;
 use function unlink;
 
 /**
@@ -35,8 +36,14 @@ use function unlink;
  */
 final readonly class AnsweringDaemon
 {
-    /** How many microseconds it waits for each connection before it ends. */
-    private const int WAITS = 2_000_000;
+    /** How many microseconds it waits for each connection before it ends, where nothing stops it sooner. */
+    private const int WAITS = 30_000_000;
+
+    /** How many microseconds pass between its looks for the file that stops it. */
+    private const int LOOKS = 50_000;
+
+    /** The file beside the socket that stops its wait once it is there. */
+    private const string STOPPED = '%s.stopped';
 
     /** The file beside the socket each request line it read is written to. */
     private const string ASKED = '%s.asked';
@@ -67,7 +74,7 @@ final readonly class AnsweringDaemon
         $process = pcntl_fork();
 
         if ($process === 0) {
-            self::answered($listener, $microseconds, sprintf(self::ASKED, $socket), ...$answers);
+            self::answered($listener, $microseconds, $socket, ...$answers);
             OwnEnd::by(SIGKILL);
         }
 
@@ -79,9 +86,9 @@ final readonly class AnsweringDaemon
     /** The daemon ended and its socket removed. */
     public function stopped(): void
     {
-        pcntl_waitpid($this->process, $status);
+        $this->ended();
 
-        foreach ([$this->socket, sprintf(self::ASKED, $this->socket)] as $left) {
+        foreach ([$this->socket, sprintf(self::ASKED, $this->socket), sprintf(self::STOPPED, $this->socket)] as $left) {
             if (file_exists($left)) {
                 unlink($left);
             }
@@ -95,25 +102,45 @@ final readonly class AnsweringDaemon
      */
     public function asked(): array
     {
-        pcntl_waitpid($this->process, $status);
+        $this->ended();
         $asked = file(sprintf(self::ASKED, $this->socket), FILE_IGNORE_NEW_LINES);
 
         return is_array($asked) ? $asked : [];
     }
 
     /** Each connection the listener takes answered with the next of these lines. */
-    private static function answered(Listener $listener, int $microseconds, string $asked, string ...$answers): void
+    private static function answered(Listener $listener, int $microseconds, string $socket, string ...$answers): void
     {
         foreach ($answers as $answer) {
-            [$waiting] = Listener::ready($listener, [], self::WAITS);
-            $connection = $waiting ? $listener->accepted() : [];
+            $connection = self::awaited($listener, sprintf(self::STOPPED, $socket)) ? $listener->accepted() : [];
 
             if ($connection === []) {
                 return;
             }
 
-            self::answeredOn($connection[0], $listener, $microseconds, $asked, $answer);
+            self::answeredOn($connection[0], $listener, $microseconds, sprintf(self::ASKED, $socket), $answer);
         }
+    }
+
+    /** Whether a connection waits on the listener, before the file that stops the wait is there or the wait is over. */
+    private static function awaited(Listener $listener, string $stopped): bool
+    {
+        for ($waited = 0; $waited < self::WAITS && ! file_exists($stopped); $waited += self::LOOKS) {
+            [$waiting] = Listener::ready($listener, [], self::LOOKS);
+
+            if ($waiting) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The daemon's wait stopped, and the daemon ended. */
+    private function ended(): void
+    {
+        touch(sprintf(self::STOPPED, $this->socket));
+        pcntl_waitpid($this->process, $status);
     }
 
     /**
