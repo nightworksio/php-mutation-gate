@@ -17,13 +17,13 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\Withheld;
 use NightWorksIO\MutationGate\Mutator\Engine\Enabled;
 use NightWorksIO\MutationGate\Mutator\MutatorSet;
+use NightWorksIO\MutationGate\Tests\Support\Mutators\KeepLeft;
+use NightWorksIO\MutationGate\Tests\Support\Mutators\KeepLeftPinned;
 use NightWorksIO\MutationGate\Tests\Support\Mutators\PlusToMinus;
 use NightWorksIO\MutationGate\Tests\Support\Mutators\PlusToMinusToo;
 use NightWorksIO\MutationGate\Tests\Support\Mutators\RemoveEcho;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
-use NightWorksIO\MutationGateSecurity\Mutators\HashEqualsToIdentical;
-use NightWorksIO\MutationGateSecurity\Mutators\HashEqualsToTrue;
 use NightWorksIO\MutationGateSecurity\Mutators\UnwrapHtmlentities;
 use NightWorksIO\MutationGateSecurity\Mutators\UnwrapHtmlspecialchars;
 use NightWorksIO\MutationGateSecurity\Mutators\UnwrapShellEscape;
@@ -133,14 +133,14 @@ it('writes bridges that Pest applies by its own contract, and registers each in 
 
 it('registers a bridge whose mutator is pinned by source as one, and any other as not', function (): void {
     $file = sprintf('%s/bridges.php', Scratch::untilExit());
-    $bridges = Bridges::to(Enabled::of(MutatorSet::of(HashEqualsToIdentical::class, HashEqualsToTrue::class)));
+    $bridges = Bridges::to(Enabled::of(MutatorSet::of(KeepLeftPinned::class, KeepLeft::class)));
     file_put_contents($file, $bridges->written(ParserNodes::in(Tree::at('vendor'))));
 
     try {
         Bridged::load($file);
 
-        expect(Bridged::isPinnedBySource(sprintf('NightWorksIO\\MutationGateBridge\\Pest\\%s', HashEqualsToIdentical::class)))->toBeTrue()
-            ->and(Bridged::isPinnedBySource(sprintf('NightWorksIO\\MutationGateBridge\\Pest\\%s', HashEqualsToTrue::class)))->toBeFalse();
+        expect(Bridged::isPinnedBySource(sprintf('NightWorksIO\\MutationGateBridge\\Pest\\%s', KeepLeftPinned::class)))->toBeTrue()
+            ->and(Bridged::isPinnedBySource(sprintf('NightWorksIO\\MutationGateBridge\\Pest\\%s', KeepLeft::class)))->toBeFalse();
     } finally {
         MutatorMap::$map = null;
     }
