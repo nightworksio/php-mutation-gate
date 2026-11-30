@@ -56,7 +56,7 @@ final readonly class Placement implements MutantPlacement
         Mutant $mutant,
         Contents $code,
         Selection $selection,
-        string $part = '',
+        string $part,
     ): PlacedMutant|CannotJudge {
         $made = MadeMutant::of($mutant->id(), $mutant->location(), $mutant->mutation(), $code);
 

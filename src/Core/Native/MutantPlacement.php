@@ -45,7 +45,7 @@ interface MutantPlacement
         Mutant $mutant,
         Contents $code,
         Selection $selection,
-        string $part = '',
+        string $part,
     ): PlacedMutant|CannotJudge;
 
     /** A file of this name in the placement's own directory, removed if it was there; or why it cannot be. */

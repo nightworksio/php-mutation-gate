@@ -10,6 +10,8 @@ use NightWorksIO\MutationGate\Core\Change\JudgedCommit;
 use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\File\ByPath;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Proof\Scope;
+use NightWorksIO\MutationGate\Tests\Support\Repository;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 afterEach(function (): void {
@@ -54,4 +56,14 @@ it('reads a commit\'s tree and parents from its headers alone, never from its me
 
 it('needs no repository to say when no file last changed', function (): void {
     expect(Git::at(Scratch::directory())->lastChanged(Paths::none()))->toEqual(ByPath::none());
+});
+
+it('names the default branch as the origin\'s head names it, and cannot tell where the origin names none', function (): void {
+    $repository = Repository::empty()->write('README.md', 'x')->commit('first');
+    $untold = Git::at($repository->root)->defaultBranch();
+    $repository->git('update-ref', 'refs/remotes/origin/release/2.x', 'HEAD');
+    $repository->git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/release/2.x');
+
+    expect($untold)->toBeInstanceOf(CannotTell::class)
+        ->and(Git::at($repository->root)->defaultBranch())->toEqual(Scope::branchNamed('release/2.x'));
 });

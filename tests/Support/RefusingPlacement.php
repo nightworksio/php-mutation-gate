@@ -45,7 +45,7 @@ final readonly class RefusingPlacement implements MutantPlacement
         Mutant $mutant,
         Contents $code,
         Selection $selection,
-        string $part = '',
+        string $part,
     ): PlacedMutant|CannotJudge {
         $file = $mutant->location()->file()->value();
 
