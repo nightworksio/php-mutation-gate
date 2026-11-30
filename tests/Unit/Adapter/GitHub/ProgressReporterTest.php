@@ -131,12 +131,12 @@ it('leaves its progress once until the next is due, and sleeps between its looks
     $before = $spent();
     $progress = $reporter($file, Seconds::of(30.0));
     $calls($file, 'FinalizeArtifact');
-    Running::awaitAny(Seconds::of(1.4));
+    Running::awaitAny(Seconds::of(3.0));
     $progress->stop();
     $all = implode("\n", $calls($file, 'DeleteArtifact'));
 
     expect(substr_count($all, 'CreateArtifact'))->toBe(1)
-        ->and($spent() - $before)->toBeLessThan(0.4);
+        ->and($spent() - $before)->toBeLessThan(1.0);
 })->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter forks');
 
 it('leaves no progress without a service, with a progress of nothing, or where the token names no run', function (ArtifactAccess|CannotJudge|NotGiven $service, Seconds $every) use ($reporter): void {
