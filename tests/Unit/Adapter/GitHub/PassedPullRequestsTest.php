@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\GitHub\MergedLedgers;
 use NightWorksIO\MutationGate\Adapter\GitHub\PassedPullRequests;
+use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\CannotTell;
 use NightWorksIO\MutationGate\Core\Change\Change;
 use NightWorksIO\MutationGate\Core\Change\Changes;
@@ -834,4 +836,45 @@ it('offers no pass for reuse of a pull request from a fork, nor one whose verdic
 it('offers a merge group the pass of the pull request it was built for', function () use ($source): void {
     expect(reusedPasses(trusting($source(), answering(provedGroup()), passedLedgers(['one']), PULL_REQUESTS_GROUP, delta: false)))
         ->toBe([['pr-one', 'pull request #1']]);
+});
+
+/**
+ * The units of the results a ledger holds, and of those it is lent.
+ *
+ * @return array{list<string>, list<string>}
+ */
+function heldAndLent(Ledger|Unreadable $ledger): array
+{
+    $units = static function (Proofs $proofs): array {
+        $units = array_map(static fn(Proof $proof): string => $proof->unit()->value(), [...$proofs]);
+        sort($units);
+
+        return $units;
+    };
+
+    return $ledger instanceof Ledger ? [$units($ledger->proofs()), $units($ledger->lent())] : [[], []];
+}
+
+it('reads the default branch\'s ledger with what the merged pull requests carry or lend it, and every other ledger as it is kept', function () use ($source): void {
+    $base = Ledger::empty()->withRuns(ScopeRuns::none()->passing(Passed::of(Revision::ref('base'), PULL_REQUESTS_CHECK, 0)));
+    $carrying = trusting($source(), answering(provedCommits(['one'])), ownScopeLedgers(['one']));
+    $lending = trusting($source(), answering(provedCommits(['one'])), ownScopeLedgers(['one']), delta: false);
+    $default = $carrying->defaultBranch();
+    assert($carrying instanceof PassedPullRequests && $lending instanceof PassedPullRequests && $default instanceof Scope);
+    $other = Scope::pullRequest(7);
+    $kept = new ProofStoreFake()->keeping($default, $base)->keeping($other, $base);
+
+    expect(heldAndLent(MergedLedgers::over($kept, $carrying)->read($default)))->toBe([['src/Money.php'], []])
+        ->and(heldAndLent(MergedLedgers::over($kept, $lending)->read($default)))->toBe([[], ['src/Money.php']])
+        ->and(MergedLedgers::over($kept, $carrying)->read($other))->toEqual($base)
+        ->and(MergedLedgers::over($kept, $lending)->read($other))->toEqual($base);
+});
+
+it('leaves a default branch\'s ledger that cannot be read unread, asking the pull requests nothing', function () use ($source): void {
+    $carrying = trusting($source(), answering(provedCommits(['one'])), ownScopeLedgers(['one']));
+    $default = $carrying->defaultBranch();
+    assert($carrying instanceof PassedPullRequests && $default instanceof Scope);
+    $unread = Unreadable::notRead('refs/heads/main', CannotJudge::because('The ledger cannot be read.'));
+
+    expect(MergedLedgers::over(ProofStoreFake::unreadable($unread), $carrying)->read($default))->toBe($unread);
 });
