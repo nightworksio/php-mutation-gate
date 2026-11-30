@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
+use NightWorksIO\MutationGate\Adapter\Process\Running;
 use NightWorksIO\MutationGate\Cli\Flow\HandedEach;
 use NightWorksIO\MutationGate\Cli\Flow\HandedWhole;
 use NightWorksIO\MutationGate\Cli\Flow\Handoff;
@@ -200,6 +201,20 @@ it('hands the whole map a child wrote beside the readying, byte for byte as the 
     expect($handed)->toBeInstanceOf(Written::class)
         ->and(file_get_contents(sprintf('%s/.mutation-gate/coverage/map.json.gz', $forked)))
         ->toBe(file_get_contents(sprintf('%s/.mutation-gate/coverage/map.json.gz', $itself)));
+})->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
+
+it('has a child write the whole map while the plan goes on, before it is asked what the writing came to', function () use ($makeMap): void {
+    $project = Scratch::directory();
+    $file = sprintf('%s/.mutation-gate/coverage/map.json.gz', $project);
+    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL);
+
+    for ($look = 0; $look < 400 && ! is_file($file); $look++) {
+        Running::awaitAny(Seconds::of(0.025));
+        clearstatcache();
+    }
+
+    expect(is_file($file))->toBeTrue()
+        ->and($whole->left())->toEqual(Written::to('.mutation-gate/coverage/map.json.gz'));
 })->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
 
 it('removes the whole map a child wrote where the runner could not ready the map every shard opens on', function () use ($makePlan, $makeMap): void {
