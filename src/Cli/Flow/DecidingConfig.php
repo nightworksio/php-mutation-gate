@@ -16,6 +16,7 @@ use NightWorksIO\MutationGate\Core\Change\ChangeKind;
 use NightWorksIO\MutationGate\Core\Config\Absent;
 use NightWorksIO\MutationGate\Core\Config\Canonical;
 use NightWorksIO\MutationGate\Core\Config\ConfigFile;
+use NightWorksIO\MutationGate\Core\Config\Definition\Section;
 use NightWorksIO\MutationGate\Core\Config\Floors;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
 use NightWorksIO\MutationGate\Core\Config\Settings;
@@ -24,10 +25,13 @@ use NightWorksIO\MutationGate\Core\File\Missing;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Root;
 use NightWorksIO\MutationGate\Core\File\Workspace as GateDirectory;
+use NightWorksIO\MutationGate\Core\Format\Kind;
+use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Reach\Sources;
 use NightWorksIO\MutationGate\Core\Written;
 
 use function sprintf;
+use function str_starts_with;
 
 /**
  * The config file a run reads, as it decides how the gate runs
@@ -91,6 +95,9 @@ final readonly class DecidingConfig
      * The file the baseline is committed in, as the config file decided it
      * holding what it held at the base: the file named now where the run reads
      * no config file, and the standard one where the base held no config file.
+     * A base whose config file is refused only for keys this gate does not
+     * know, as one written for another version of it is, still names its
+     * baseline: the path its `baseline.path` holds, or the standard one.
      */
     public function baselineAt(Contents|Missing $before, Path $now): Path|Invalid|CannotJudge
     {
@@ -105,9 +112,37 @@ final readonly class DecidingConfig
             return Floors::none()->baseline();
         }
 
-        $then = $this->atBase($effective, $file, $before);
+        return self::baselineOf($this->atBase($effective, $file, $before), $before);
+    }
+
+    /** The baseline file of a config as it was read at the base, from its text where only unknown keys refuse it. */
+    private static function baselineOf(Settings|Invalid|CannotJudge $then, Contents $before): Path|Invalid|CannotJudge
+    {
+        if ($then instanceof Invalid && self::namesOnlyUnknownKeys($then)) {
+            return self::namedBy($before);
+        }
 
         return $then instanceof Settings ? $then->floors()->baseline() : $then;
+    }
+
+    /** Whether a config is refused for nothing but keys this gate does not know. */
+    private static function namesOnlyUnknownKeys(Invalid $invalid): bool
+    {
+        foreach ($invalid as $problem) {
+            if (! str_starts_with($problem->message(), Section::UNKNOWN_KEY)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The baseline file a config file's text names in `baseline.path`; the standard one where it names none. */
+    private static function namedBy(Contents $config): Path
+    {
+        $path = Node::decode($config->text())->field('baseline')->field('path');
+
+        return $path->kind() === Kind::Text ? Path::of($path->text()) : Floors::none()->baseline();
     }
 
     /**

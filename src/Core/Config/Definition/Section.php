@@ -42,6 +42,9 @@ use function sprintf;
  */
 final readonly class Section implements Shape
 {
+    /** What is said of a key the section does not declare. */
+    public const string UNKNOWN_KEY = 'unknown key';
+
     /** What a problem says an object is. */
     private const string EXPECTED = 'an object';
 
@@ -302,8 +305,8 @@ final readonly class Section implements Shape
                 $problems[] = Problem::at(
                     $at->field($key)->at(),
                     $nearest instanceof NothingNear
-                        ? 'unknown key'
-                        : sprintf('unknown key, did you mean %s?', $nearest),
+                        ? self::UNKNOWN_KEY
+                        : sprintf('%s, did you mean %s?', self::UNKNOWN_KEY, $nearest),
                 );
             }
         }
