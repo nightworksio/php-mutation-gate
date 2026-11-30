@@ -30,6 +30,7 @@ use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
 use NightWorksIO\MutationGate\Core\Mutant\Reason;
 use NightWorksIO\MutationGate\Core\Native\Guard;
 use NightWorksIO\MutationGate\Core\Native\Variable;
+use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Order\KillHistory;
 use NightWorksIO\MutationGate\Core\Order\KillSearch;
 use NightWorksIO\MutationGate\Core\Order\Ordering;
@@ -134,6 +135,7 @@ it('runs a preloaded mutant again in a fresh Pest process that prepends the over
 
     expect([$mutant->status(), $mutant->killers()->has(freshRunsTest())])->toBe([MutantStatus::Killed, true])
         ->and($judged->evidence()->of($mutant->id())->order())->toEqual(TestIds::of(freshRunsTest()))
+        ->and($judged->evidence()->of($mutant->id())->unfiltered())->toBeInstanceOf(NotGiven::class)
         ->and(array_slice($command->arguments(), 1, 4))->toBe(['-d', 'opcache.enable_cli=0', '-d', sprintf('auto_prepend_file=%s/.gate/pest/override.php', $at->root())])
         ->and(is_file(sprintf('%s/.gate/pest/override.php', $at->root())))->toBeTrue()
         ->and($environment[Variable::Mutant->value])->toBe(sprintf('%s/src/Money.php', $at->root()))
@@ -231,6 +233,35 @@ it('leaves a preloaded mutant unjudged, saying why, where its file cannot be pri
     expect($mutant->status())->toBe(MutantStatus::Unjudged)
         ->and($mutant->reason() instanceof Reason ? $mutant->reason()->text() : '')->toContain('src/Money.php')
         ->and($mutant->reason())->not->toEqual(freshRunsMutant()->reason())
+        ->and($shell->commands())->toBe([]);
+});
+
+it('leaves each of two preloaded mutants unjudged, saying why, where their file cannot be printed', function (): void {
+    $at = freshProject();
+    unlink(sprintf('%s/src/Money.php', $at->root()));
+    $shell = ShellFake::answering(Ran::finished(succeeded: true, output: ''));
+    $diff = "--- Original\n+++ New\n@@ @@\n {\n-    return 1 + 1;\n+    return 1 * 1;\n }";
+    $other = Mutant::of(
+        MutantId::hash(Path::of('src/Money.php'), 'PlusToMultiply', $diff, 0),
+        'PlusToMultiply',
+        Location::of(Path::of('src/Money.php'), Line::of(2), Line::of(2)),
+        Mutation::of('PlusToMultiply', MutatorFamily::Arithmetic, $diff),
+        MutantStatus::Unjudged,
+        Unmeasured::duration(),
+    )->because(Reason::preloaded(Path::of('src/Money.php')));
+
+    set_error_handler(static fn(): bool => true);
+
+    try {
+        $judged = [...freshRunsOf($at, $shell, MutationResult::skippingNone(Mutants::of(freshRunsMutant(), $other)))->mutants()];
+    } finally {
+        restore_error_handler();
+    }
+
+    expect(array_map(static fn(Mutant $mutant): MutantStatus => $mutant->status(), $judged))
+        ->toBe([MutantStatus::Unjudged, MutantStatus::Unjudged])
+        ->and($judged[0]->reason())->not->toEqual(freshRunsMutant()->reason())
+        ->and($judged[1]->reason())->not->toEqual($other->reason())
         ->and($shell->commands())->toBe([]);
 });
 

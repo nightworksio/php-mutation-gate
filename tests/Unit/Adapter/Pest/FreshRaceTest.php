@@ -194,6 +194,7 @@ it('settles a mutant by the part raced beside its fresh run that kills it first,
     [$mutant, $commands] = freshRaceJudged(freshRaceShell(['run' => 'subtracts', 'adds' => 'adds'], controlPasses: true), racing: true);
 
     expect([$mutant->status(), [...$mutant->killers()]])->toEqual([MutantStatus::Killed, [freshRaceTest('adds')]])
+        ->and((string) ($commands[0]->environment()[MemoryCap::SCAN_DIR] ?? ''))->toContain('/.gate/pest/fresh/')
         ->and($commands)->toHaveCount(4);
 });
 
