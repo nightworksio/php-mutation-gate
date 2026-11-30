@@ -75,12 +75,12 @@ final readonly class SystemGauge implements Gauge
                 : Remaining::unknown(),
         );
 
-        if (! is_dir($this->directory)) {
-            return $remaining;
-        }
+        return is_dir($this->directory) ? $this->spaced($remaining, disk_free_space($this->directory)) : $remaining;
+    }
 
-        $free = disk_free_space($this->directory);
-
+    /** This, with the disk free, where the system says how much. */
+    private function spaced(Remaining $remaining, float|false $free): Remaining
+    {
         return is_float($free) ? $remaining->withDisk((int) $free) : $remaining;
     }
 
