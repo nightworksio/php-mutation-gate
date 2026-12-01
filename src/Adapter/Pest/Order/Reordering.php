@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Adapter\Pest\Order;
 
 use function getmypid;
-use function is_file;
 use function is_string;
-
-use NightWorksIO\MutationGate\Core\NotGiven;
-
 use function sprintf;
 
 /**
@@ -35,14 +31,11 @@ final readonly class Reordering
      */
     public static function of(array $arguments, string|false $directory, string|false $mutated): array
     {
-        if (! is_string($directory) || $directory === '' || ! is_string($mutated) || $mutated === '') {
+        if (! is_string($directory) || ! is_string($mutated)) {
             return $arguments;
         }
 
-        $seed = Seed::directoryOf($directory, $mutated);
-        $copy = is_file(sprintf('%s/%s', $seed, Seed::HISTORY))
-            ? Seed::copiedFor($seed, (int) getmypid())
-            : NotGiven::value();
+        $copy = Seed::copiedFor(Seed::directoryOf($directory, $mutated), (int) getmypid());
 
         return is_string($copy) ? [...self::without($arguments), ...self::reading($copy)] : $arguments;
     }

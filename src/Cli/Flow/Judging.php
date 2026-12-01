@@ -582,7 +582,7 @@ final readonly class Judging
         $at = Instant::at($this->setup->clock->now());
         $run = RunName::of($this->adapters->environment, $at, $plan->base())->profiled($plan->briefing()->profile());
         $unjudged = $verdict->trees()->mutants()->counts()->number(MutantJudgement::Unjudged);
-        $passing = Passed::of($plan->commit(), $this->settings->ci()->check(), 0)
+        $passing = Passed::of($plan->commit(), $this->settings->ci()->check(), $assessed->ownScopeUnits->count())
             ->takingOwnScope($assessed->ownScopeUnits)
             ->passedAt($at)
             ->judgedBy(GateRelease::of($this->setup->gate))
