@@ -107,8 +107,7 @@
     },
     "timeouts": {
         "seconds": "learned",
-        "multiple": "learned",
-        "most": 900
+        "multiple": "learned"
     },
     "staticCheck": {
         "config": "phpstan/mutants.neon"
