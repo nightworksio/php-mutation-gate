@@ -23,12 +23,14 @@ it('writes every key it holds as the PHP config calls it, in the order the build
         azureDefinition: Path::of('azure-pipelines.yml'),
         bitbucketDefinition: Path::of('bitbucket-pipelines.yml'),
         jenkinsDefinition: Path::of('Jenkinsfile'),
+        schedule: '0 3 * * 1',
     );
 
     expect($ci->php(ProjectRoot::origin()))->toEqual(PhpCalls::inWith(
         'Ci::gitlab()',
         "Ci::defaultBranch('trunk')",
         "Ci::check('mutation')",
+        "Ci::schedule('0 3 * * 1')",
         "Pipeline::gitlabTemplate('.gitlab/gate.yml')",
         "Pipeline::buildkiteStep(Option::of('soft_fail', true))",
         "Pipeline::buildkiteDefinition('.buildkite/pipeline.yml')",
