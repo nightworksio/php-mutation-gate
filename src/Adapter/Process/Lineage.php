@@ -21,10 +21,10 @@ use function sprintf;
  */
 final readonly class Lineage
 {
-    /** What this process spares, listed now and told to it. */
+    /** What this process spares, told to it: as it was told already, where it was; else as it lists them now. */
     public static function told(): SparedProcesses
     {
-        $spared = SparedProcesses::listed(new LiveProcesses());
+        $spared = self::spared();
         putenv(sprintf('%s=%s', SparedProcesses::VARIABLE, $spared->told()));
 
         return $spared;
