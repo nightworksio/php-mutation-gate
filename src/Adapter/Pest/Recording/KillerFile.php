@@ -22,6 +22,7 @@ use function json_validate;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Noted;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\Mutant\OrderDigest;
+use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\WholeNumber;
 
 use function preg_match;
@@ -204,6 +205,7 @@ final readonly class KillerFile
         return match ($event) {
             RecordEvent::Killed => $where instanceof Placed ? [RecordLine::killed($mutated, $named, $where)] : [],
             RecordEvent::Errored => $where instanceof Placed ? [RecordLine::errored($mutated, $named, $where)] : [],
+            RecordEvent::Overran => [RecordLine::marked($mutated, $event, TestId::of($named))],
             RecordEvent::Preloaded,
             RecordEvent::Streamed,
             RecordEvent::SecondPass,

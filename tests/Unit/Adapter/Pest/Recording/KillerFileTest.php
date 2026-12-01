@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Recording\Placed;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordLine;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Noted;
+use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Tests\Support\Mutations;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use Pest\Mutate\MutationTest;
@@ -65,6 +66,18 @@ it('takes each mark a run notes of a mutant alone, of a split stream and of its 
     expect(KillerFile::marked($event))->toBe(sprintf("%s\n", $event->value))
         ->and(KillerFile::taken($file, '/m/a.php'))->toBe([RecordLine::marked('/m/a.php', $event)]);
 })->with([RecordEvent::Streamed, RecordEvent::SecondPass, RecordEvent::Preloaded, RecordEvent::Unreached, RecordEvent::OwnedPart, RecordEvent::OtherPart]);
+
+it('takes the test a stream stopped a child of the mutant in as its record', function (): void {
+    $file = sprintf('%s/results.jsonl.abc.killers', Scratch::directory());
+    $test = "Tests\\MoneyTest::adds with data set \"a b\"";
+    file_put_contents($file, sprintf('%s%s', KillerFile::streamed(), KillerFile::line(RecordEvent::Overran, $test, Placed::unplaced(0))));
+
+    expect(KillerFile::taken($file, '/m/a.php'))->toBe([
+        RecordLine::marked('/m/a.php', RecordEvent::Streamed),
+        RecordLine::marked('/m/a.php', RecordEvent::Overran, TestId::of($test)),
+    ])->and(RecordLine::marked('/m/a.php', RecordEvent::Overran, TestId::of('T::one')))
+        ->toBe(sprintf("%s\n", json_encode(['event' => 'child-overran', 'mutated' => '/m/a.php', 'test' => 'T::one'], JSON_UNESCAPED_SLASHES)));
+});
 
 it('writes the line that says a split stream judged the mutant in its second pass', function (): void {
     expect(KillerFile::secondPass())->toBe(KillerFile::marked(RecordEvent::SecondPass))

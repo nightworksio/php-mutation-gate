@@ -261,13 +261,15 @@ final readonly class Interpretation
     }
 
     /**
-     * A timed-out mutant, saying its run was stopped at its silence limit, or
-     * where a test of it ran past its own limit, where it was.
+     * A timed-out mutant, saying its run was stopped at its silence limit,
+     * where a test of it ran past its own limit, or where a stream stopped a
+     * child of it in a test, where it was.
      */
-    private function silenced(Mutant $mutant, Seconds|Overrun|NotGiven $silence): Mutant
+    private function silenced(Mutant $mutant, Seconds|Overrun|TestId|NotGiven $silence): Mutant
     {
         return match (true) {
             $silence instanceof Seconds => $mutant->because(Reason::silent($silence)),
+            $silence instanceof TestId => $mutant->because(Reason::overranStreamed($silence)),
             $silence instanceof Overrun => $mutant->because(Reason::overran($silence->test(), $silence->limit())),
             default => $mutant,
         };

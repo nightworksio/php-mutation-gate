@@ -20,6 +20,7 @@ use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Hold\HeldCovered;
+use NightWorksIO\MutationGate\Core\Mutant\Evidence;
 use NightWorksIO\MutationGate\Core\Mutant\Evidences;
 use NightWorksIO\MutationGate\Core\Mutant\Location;
 use NightWorksIO\MutationGate\Core\Mutant\Mutant;
@@ -28,8 +29,10 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
+use NightWorksIO\MutationGate\Core\Mutant\Reason;
 use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\MutationRequest;
+use NightWorksIO\MutationGate\Core\Runner\MutationResult;
 use NightWorksIO\MutationGate\Core\Runner\PendingControls;
 use NightWorksIO\MutationGate\Core\Runner\Pool;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
@@ -149,8 +152,17 @@ function besideControlsMap(): CoverageMap
  */
 function besideControlsInvoked(ControlRun $ending, Setting $beside, Mutant ...$mutants): array
 {
+    return besideControlsRan(ScriptedRunner::fixture()->answering(Mutants::of(...$mutants), 0)->controlling($ending), $beside);
+}
+
+/**
+ * What this runner was asked to control and how each of its mutants came out, invoked as besideControlsInvoked() does.
+ *
+ * @return array{list<int>, array<string, MutantStatus>}
+ */
+function besideControlsRan(ScriptedRunner $runner, Setting $beside): array
+{
     $settings = Flows::settings($beside);
-    $runner = ScriptedRunner::fixture()->answering(Mutants::of(...$mutants), 0)->controlling($ending);
     $clock = new StoppedClock('2026-11-19T12:00:00+00:00');
     $adapters = Flows::adapters(Flows::project(), [], $runner);
     $deadline = Deadline::after($clock->now(), Seconds::of(3600.0));
@@ -189,6 +201,19 @@ it('runs the first round after the controls under timeouts.heavyBeside off', fun
     [$sets] = besideControlsInvoked(ControlRun::passed(Seconds::of(1.0)), HeavyMutants::firstRoundAfterControls(), besideControlsLight(), besideControlsHeavy());
 
     expect($sets)->toBe([1, 3, 1]);
+});
+
+it('controls a timeout a stream judged only where the stream names the test it stopped the child in', function (): void {
+    $named = besideControlsLight()->because(Reason::overranStreamed(TestId::of('light')));
+    $nameless = besideControlsLight();
+    $streamed = static fn(Mutant $mutant): ScriptedRunner => ScriptedRunner::fixture()
+        ->answeringInTurn(MutationResult::skippingNone(Mutants::of($mutant))
+            ->withEvidence(Evidences::none()->with($mutant->id(), Evidence::none()->streamed())))
+        ->controlling(ControlRun::passed(Seconds::of(1.0)));
+    $beside = HeavyMutants::firstRoundBesideControls();
+
+    expect(besideControlsRan($streamed($named), $beside))->toBe([[1], ['light' => MutantStatus::TimedOut]])
+        ->and(besideControlsRan($streamed($nameless), $beside))->toBe([[], ['light' => MutantStatus::TimedOut]]);
 });
 
 it('judges every mutant as it judges each alone, and as it does with the first round after the controls', function (ControlRun $ending, array $judged): void {

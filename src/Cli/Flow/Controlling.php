@@ -21,6 +21,7 @@ use NightWorksIO\MutationGate\Core\Control\AbnormalEnds;
 use NightWorksIO\MutationGate\Core\Control\Control;
 use NightWorksIO\MutationGate\Core\Control\ControlKind;
 use NightWorksIO\MutationGate\Core\Control\ControlKinds;
+use NightWorksIO\MutationGate\Core\Control\Controllable;
 use NightWorksIO\MutationGate\Core\Control\ControlRuns;
 use NightWorksIO\MutationGate\Core\Control\Controls;
 use NightWorksIO\MutationGate\Core\Control\CrashControls;
@@ -185,7 +186,7 @@ final readonly class Controlling
         $run = $this->adapters->runner->behaviour()->selection();
         $unfiltered = $this->unfilteredIn($mutants, $evidence);
         $bounds = $request->pool()->bounding($this->settings->triage()->limits()->bounds());
-        $controllable = $this->unstreamed($mutants, $evidence);
+        $controllable = Controllable::among($mutants, $evidence);
         $toggles = $this->settings->toggles();
         $timed = $this->settings->triage()->timeouts() === TimeoutMode::Unjudged ? Mutants::none() : $controllable;
         $heavy = $this->parted->among($toggles->on(Toggle::TimeoutsParts) ? $timed : Mutants::none(), $run, $bounds);
@@ -262,20 +263,6 @@ final readonly class Controlling
         [$runs, $left] = $this->ranOf($rest, $request, $kinds, Step::Controls, $beside);
 
         return [$runs instanceof CannotJudge ? $runs : $started->and($runs), $left];
-    }
-
-    /** The mutants no split stream judged: a stream's verdicts need no control (ADR-0117). */
-    private function unstreamed(Mutants $mutants, Evidences $evidence): Mutants
-    {
-        $controllable = [];
-
-        foreach ($mutants as $mutant) {
-            if (! $evidence->of($mutant->id())->isStreamed()) {
-                $controllable[] = $mutant;
-            }
-        }
-
-        return Mutants::of(...$controllable);
     }
 
     /**

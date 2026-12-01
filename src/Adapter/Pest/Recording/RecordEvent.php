@@ -52,6 +52,9 @@ enum RecordEvent: string
      */
     case Silent = 'silent';
 
+    /** A stream stopped a child of a mutant past its limit in this test, which decided the mutant as timed out. */
+    case Overran = 'child-overran';
+
     /** A mutant's own process had loaded the original file before Pest put the mutant in its place. */
     case Preloaded = 'preloaded';
 

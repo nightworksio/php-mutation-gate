@@ -149,7 +149,7 @@ final class StreamVerdicts
         $timedOut = $this->firstEnding($mutant, $covering, $overran);
 
         if ($timedOut !== '') {
-            $this->note($test, '');
+            $this->note($test, KillerFile::line(RecordEvent::Overran, $timedOut, Placed::unplaced(0)));
             $test->updateResult(MutationTestResult::Timeout);
             $events->emitter()->mutationTimedOut($test);
 

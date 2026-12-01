@@ -258,6 +258,24 @@ it('says which test of a timed-out mutant\'s run ran past its own limit where th
     ]);
 });
 
+it('says which test a stream stopped a child of a timed-out mutant in where the stream recorded it', function () use ($mutant, $six, $read): void {
+    [$project, $results, $root] = interpretedRun([11 => [0], 21 => [], 40 => [0]], [11 => [1]]);
+    $lines = $six($root);
+    array_splice($lines, -1, 0, [PestRun::overran('n4', TestId::of('MoneyTest::adds'))]);
+    PestRun::write($results, $lines);
+    $result = $read($project, Ran::finished(succeeded: true, output: INTERPRETED_SUMMARY), $results);
+    $timedOut = array_values(array_filter(
+        $result instanceof MutationResult ? [...$result->mutants()] : [],
+        static fn(Mutant $each): bool => $each->status() === MutantStatus::TimedOut,
+    ));
+
+    expect($timedOut)->toEqual([
+        $mutant('n4', 'src/Money.php:50', 'cd', MutantStatus::TimedOut, 5.0)
+            ->withLimit(Seconds::of(6.0))
+            ->because(Reason::overranStreamed(TestId::of('MoneyTest::adds'))),
+    ]);
+});
+
 it('keeps what a stopped run judged, with limits, and leaves the rest unjudged by the deadline that stopped it', function () use ($mutant, $plan, $read): void {
     [$project, $results, $root] = interpretedRun([11 => [0]], []);
     PestRun::write($results, [
