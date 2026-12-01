@@ -20,6 +20,7 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\NotWritten;
 use NightWorksIO\MutationGate\Core\Plan\Considered;
 use NightWorksIO\MutationGate\Core\Proof\CacheClass;
+use NightWorksIO\MutationGate\Core\Proof\CachedProofs;
 use NightWorksIO\MutationGate\Core\Proof\CachePack;
 use NightWorksIO\MutationGate\Core\Proof\CacheRequest;
 use NightWorksIO\MutationGate\Core\Proof\Ledger;
@@ -131,6 +132,21 @@ it('says how many units the plan proved by a pack\'s proof alone, and nothing wh
 
     expect($lines)->toBe($ledgered ? [] : ['The proof cache proved 1 units no ledger the run reads holds a proof of.']);
 })->with(['by a pack alone' => [false], 'by a ledger too' => [true]]);
+
+it('reads the proofs the packs hold where a store is set, and none of a pack left there where none is', function (): void {
+    $project = Flows::project();
+    $plan = Planned::of();
+
+    foreach (CacheClass::cases() as $class) {
+        Scratch::write($project, sprintf('.mutation-gate/cache/%s.pack', $class->value), CachePack::bytes($class, $plan->base(), Proofs::of(cachedProof(cachedRun('packed')))));
+    }
+
+    $stored = new CachedPacks(Flows::adapters($project), Flows::settings(OutbreakSettings::on(), OutbreakCache::storedInActions()));
+    $unstored = new CachedPacks(Flows::adapters($project), Flows::settings(OutbreakSettings::on()));
+
+    expect($unstored->read(Standing::planned($plan), $plan->base()))->toEqual(CachedProofs::none())
+        ->and($stored->read(Standing::planned($plan), $plan->base()))->not->toEqual(CachedProofs::none());
+});
 
 it('reads the trusted pack alone on the default branch and in a merge group, and the branch pack after it anywhere else', function (): void {
     $packs = new CachedPacks(Flows::adapters(Flows::project()), Flows::settings(OutbreakSettings::on(), OutbreakCache::storedInActions(), OutbreakCache::trustingTheDefaultBranch()));

@@ -73,6 +73,20 @@ it('warms the analyser up once as the plan is made, and leaves how long it took 
         ->and(PlannedWarmUp::secondsFor(Directory::at($project), AnalyserIdentity::of('other', '1.0.0', Digest::sha256Of('{}'))))->toEqual(NotGiven::value());
 });
 
+it('warms the analyser up where a shard checks at either time alone: its mutants before their tests, or its survivors after', function (CheckTiming $only): void {
+    $project = Flows::project();
+    $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
+
+    new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings($only), new TickingClock('2026-01-01T00:00:00Z', 3))
+        ->left(warmedPlan(1));
+
+    expect($checker->warmUps())->toEqual([Paths::none()])
+        ->and(PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity()))->toEqual(Seconds::of(3.0));
+})->with([
+    'before the tests, the survivors unchecked' => [CheckTiming::survivorsUnchecked()],
+    'the survivors alone, after the tests' => [CheckTiming::afterTests()],
+]);
+
 it('warms nothing up and leaves no earlier plan\'s time where no shard checks, the plan holds none, the warm-up fails, or staticCheck.warmAtPlan is off', function (Closure $made): void {
     $project = Flows::project();
     $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
