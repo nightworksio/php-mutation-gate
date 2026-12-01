@@ -19,6 +19,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 
 use function pcntl_fork;
 use function pcntl_waitpid;
+use function posix_getppid;
 
 use RuntimeException;
 
@@ -111,8 +112,10 @@ final readonly class AnsweringDaemon
     /** Each connection the listener takes answered with the next of these lines. */
     private static function answered(Listener $listener, int $microseconds, string $socket, string ...$answers): void
     {
+        $test = posix_getppid();
+
         foreach ($answers as $answer) {
-            $connection = self::awaited($listener, sprintf(self::STOPPED, $socket)) ? $listener->accepted() : [];
+            $connection = self::awaited($listener, sprintf(self::STOPPED, $socket), $test) ? $listener->accepted() : [];
 
             if ($connection === []) {
                 return;
@@ -122,10 +125,13 @@ final readonly class AnsweringDaemon
         }
     }
 
-    /** Whether a connection waits on the listener, before the file that stops the wait is there or the wait is over. */
-    private static function awaited(Listener $listener, string $stopped): bool
+    /**
+     * Whether a connection waits on the listener, before the file that stops the wait is there, the wait is over,
+     * or the test's process, by this id, is gone: a daemon whose test was ended outlives it by one look.
+     */
+    private static function awaited(Listener $listener, string $stopped, int $test): bool
     {
-        for ($waited = 0; $waited < self::WAITS && ! file_exists($stopped); $waited += self::LOOKS) {
+        for ($waited = 0; $waited < self::WAITS && ! file_exists($stopped) && posix_getppid() === $test; $waited += self::LOOKS) {
             [$waiting] = Listener::ready($listener, [], self::LOOKS);
 
             if ($waiting) {
