@@ -21,3 +21,12 @@ it('forks a child beside the gate wherever it can fork, the gate not running fro
     expect(Phar::running(returnPhar: false))->toBe('')
         ->and(Forking::besideTheGate())->toBe(Forking::isAvailable());
 });
+
+it('forks a child beside the gate only where it forks and runs from no PHAR', function (bool $forks, string $phar, bool $beside): void {
+    expect(Forking::beside(forks: $forks, phar: $phar))->toBe($beside);
+})->with([
+    'forking, from no PHAR' => [true, '', true],
+    'forking, from a PHAR' => [true, '/opt/mutation-gate.phar', false],
+    'not forking, from no PHAR' => [false, '', false],
+    'not forking, from a PHAR' => [false, '/opt/mutation-gate.phar', false],
+]);

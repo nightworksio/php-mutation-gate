@@ -41,6 +41,12 @@ final readonly class Forking
      */
     public static function besideTheGate(): bool
     {
-        return self::isAvailable() && Phar::running(returnPhar: false) === '';
+        return self::beside(forks: self::isAvailable(), phar: Phar::running(returnPhar: false));
+    }
+
+    /** Whether a process that forks so, running from the PHAR of this name or from none, forks a child beside it. */
+    public static function beside(bool $forks, string $phar): bool
+    {
+        return $forks && $phar === '';
     }
 }
