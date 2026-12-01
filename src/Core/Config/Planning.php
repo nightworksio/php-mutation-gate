@@ -113,7 +113,7 @@ final readonly class Planning
      */
     public function confirm(): Share
     {
-        return Share::of($this->confirm instanceof Absent ? self::CONFIRM : (float) $this->confirm);
+        return Share::of($this->confirm instanceof Absent ? self::CONFIRM : $this->confirm);
     }
 
     /** `timing.newest`: the weight a unit's newest measurement takes in its smoothed timing. */

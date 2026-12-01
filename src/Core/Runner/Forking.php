@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Runner;
 
+use Closure;
+
 use function function_exists;
 
 use Phar;
@@ -18,7 +20,17 @@ final readonly class Forking
 {
     public static function isAvailable(): bool
     {
-        return function_exists('pcntl_fork') && function_exists('posix_kill');
+        return self::where(function_exists(...));
+    }
+
+    /**
+     * Whether a PHP whose functions this tells of can fork a process and signal it.
+     *
+     * @param Closure(string): bool $exists whether a function is there, by its name
+     */
+    public static function where(Closure $exists): bool
+    {
+        return $exists('pcntl_fork') && $exists('posix_kill');
     }
 
     /**
