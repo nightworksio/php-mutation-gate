@@ -103,12 +103,12 @@
         "seconds": 90,
         "jobLimit": "45m",
         "confirm": 0.2,
-        "fill": 0.3,
-        "cutAt": 0.5
+        "fill": 0.3
     },
     "timeouts": {
         "seconds": "learned",
-        "multiple": "learned"
+        "multiple": "learned",
+        "most": 900
     },
     "staticCheck": {
         "config": "phpstan/mutants.neon"
