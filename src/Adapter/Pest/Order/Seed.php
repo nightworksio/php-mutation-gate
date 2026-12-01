@@ -11,6 +11,7 @@ use Closure;
 use function copy;
 use function file_put_contents;
 use function is_dir;
+use function is_file;
 use function json_encode;
 use function mkdir;
 
@@ -56,11 +57,15 @@ final readonly class Seed
     public static function copiedFor(string $seed, int $run): string|NotGiven
     {
         $copy = sprintf(self::RUN, $seed, $run);
-        $made = is_dir($copy) || mkdir($copy, recursive: true);
+        $history = sprintf('%s/%s', $seed, self::HISTORY);
 
-        return $made && copy(sprintf('%s/%s', $seed, self::HISTORY), sprintf('%s/%s', $copy, self::HISTORY))
-            ? $copy
-            : NotGiven::value();
+        if (! is_file($history)) {
+            return NotGiven::value();
+        }
+
+        $made = is_dir($copy) || mkdir($copy);
+
+        return $made && copy($history, sprintf('%s/%s', $copy, self::HISTORY)) ? $copy : NotGiven::value();
     }
 
     /** Where a mutant's order is kept in an order directory, by the mutated copy Pest serves it from. */
