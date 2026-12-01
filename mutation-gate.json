@@ -100,7 +100,7 @@
     },
     "shards": {
         "max": "learned",
-        "seconds": 90,
+        "target": "4m",
         "jobLimit": "45m",
         "confirm": 0.2,
         "fill": 0.3
