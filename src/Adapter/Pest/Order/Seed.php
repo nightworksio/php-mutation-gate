@@ -59,13 +59,11 @@ final readonly class Seed
         $copy = sprintf(self::RUN, $seed, $run);
         $history = sprintf('%s/%s', $seed, self::HISTORY);
 
-        if (! is_file($history)) {
-            return NotGiven::value();
-        }
+        $copied = is_file($history)
+            && (is_dir($copy) || mkdir($copy))
+            && copy($history, sprintf('%s/%s', $copy, self::HISTORY));
 
-        $made = is_dir($copy) || mkdir($copy);
-
-        return $made && copy($history, sprintf('%s/%s', $copy, self::HISTORY)) ? $copy : NotGiven::value();
+        return $copied ? $copy : NotGiven::value();
     }
 
     /** Where a mutant's order is kept in an order directory, by the mutated copy Pest serves it from. */
