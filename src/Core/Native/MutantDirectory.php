@@ -18,6 +18,6 @@ final readonly class MutantDirectory
     /** The directory of the mutant this id names, or of the part of it this names where one is named. */
     public static function of(string $id, string $part): string
     {
-        return $part === '' ? $id : Path::of($id)->child(Path::of($part))->value();
+        return Path::of($id)->child(Path::of($part))->value();
     }
 }
