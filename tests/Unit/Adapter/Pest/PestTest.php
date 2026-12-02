@@ -98,6 +98,7 @@ use NightWorksIO\MutationGate\Core\Time\Unlimited;
 use NightWorksIO\MutationGate\Tests\Fakes\MapEngineFake;
 use NightWorksIO\MutationGate\Tests\Support\CoverageMaps;
 use NightWorksIO\MutationGate\Tests\Support\Described;
+use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\Gunzipped;
 use NightWorksIO\MutationGate\Tests\Support\JUnitLogs;
 use NightWorksIO\MutationGate\Tests\Support\MutatePlugin;
@@ -109,7 +110,12 @@ use NightWorksIO\MutationGate\Tests\Support\ShellFake;
 use NightWorksIO\MutationGate\Tests\Support\Unexecutables;
 use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 
+beforeEach(function (): void {
+    GateEnvironment::clear();
+});
+
 afterEach(function (): void {
+    GateEnvironment::restore();
     Scratch::sweep();
 });
 
