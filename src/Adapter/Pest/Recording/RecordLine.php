@@ -158,13 +158,15 @@ final readonly class RecordLine
      * event alone: a patched run left its filter out, so it ran every test it
      * loaded (Unfiltered); its own process had loaded the original file before
      * the mutant was in its place (Preloaded); or a split stream judged it
-     * (Streamed, ADR-0117).
+     * (Streamed, ADR-0117). With this test where the event names one: the
+     * test a stream stopped a child of the mutant in (Overran, ADR-0339).
      */
-    public static function marked(string $mutated, RecordEvent $event): string
+    public static function marked(string $mutated, RecordEvent $event, TestId|NotGiven $in = new NotGiven()): string
     {
         return self::line([
             RecordField::Event->value => $event->value,
             RecordField::Mutated->value => $mutated,
+            ...$in instanceof TestId ? [RecordField::Test->value => $in->value()] : [],
         ]);
     }
 

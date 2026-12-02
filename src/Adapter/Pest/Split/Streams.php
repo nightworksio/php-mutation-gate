@@ -170,10 +170,12 @@ final readonly class Streams
      */
     private static function partsOf(TestPart $part, StreamSettings $settings): TestParts
     {
-        if ($part->isWhole()) {
-            return TestParts::whole();
-        }
+        return $part->isWhole() ? TestParts::whole() : self::cutFor($part, $settings);
+    }
 
+    /** The coverage map's test files cut into the run's parts, making what the run is told to where it is told. */
+    private static function cutFor(TestPart $part, StreamSettings $settings): TestParts
+    {
         $parts = TestParts::cut(
             $part,
             CoveringFiles::streamed(LoadedMap::tests()),

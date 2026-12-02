@@ -34,6 +34,7 @@ use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Reach\Packages;
 use NightWorksIO\MutationGate\Core\Reach\Reach;
 use NightWorksIO\MutationGate\Core\Report\ClusterText;
+use NightWorksIO\MutationGate\Core\Report\CostReportText;
 use NightWorksIO\MutationGate\Core\Report\CostText;
 use NightWorksIO\MutationGate\Core\Report\Escape;
 use NightWorksIO\MutationGate\Core\Report\ItemShown;
@@ -69,6 +70,7 @@ use NightWorksIO\MutationGate\Core\Verdict\TreeVerdict;
 use NightWorksIO\MutationGate\Core\Verdict\TreeVerdicts;
 use NightWorksIO\MutationGate\Core\Verdict\Verdict;
 use NightWorksIO\MutationGate\Tests\Support\Clustered;
+use NightWorksIO\MutationGate\Tests\Support\CostReports;
 use NightWorksIO\MutationGate\Tests\Support\Growth;
 use NightWorksIO\MutationGate\Tests\Support\Judged;
 use NightWorksIO\MutationGate\Tests\Support\Killings;
@@ -799,4 +801,14 @@ it('says what to try under a survivor wherever every part of an entry shows', fu
 
     expect(implode("\n", MarkdownItems::details($survivors, 1, GateCommand::installed(), ItemShown::standard())))
         ->toContain('Try: use <code>$a</code> at 3.');
+});
+
+it('writes where the run\'s minutes went in the step summary of a run that reported them, and nothing of one that did not', function () use ($run): void {
+    $verdict = Verdicts::failing();
+    $reported = $verdict->withAccount($verdict->account()->withTimings(CostReports::timings()->withReport(CostReports::sample())));
+    $cost = CostReportText::markdown(CostReports::sample());
+
+    expect($cost)->not->toBe('')
+        ->and(Markdown::summary($reported, $run, SavingsWindow::standard(), Verdicts::clockNow()))->toContain($cost)
+        ->and(Markdown::summary($verdict, $run, SavingsWindow::standard(), Verdicts::clockNow()))->not->toContain($cost);
 });

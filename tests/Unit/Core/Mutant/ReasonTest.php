@@ -67,6 +67,15 @@ it('says which test of a mutant\'s run ran past its own limit, so its run was st
         ->toBe('Its test MoneyTest::adds ran past 3s, its own limit, so its run was stopped.');
 });
 
+it('says which test a stream stopped a child of a mutant in, and names that test as where it stopped', function (): void {
+    $reason = Reason::overranStreamed(TestId::of('MoneyTest::adds'));
+
+    expect($reason->text())->toBe('A child of it a stream forked in its test MoneyTest::adds ran past its limit and was stopped.')
+        ->and($reason->stoppedAt())->toEqual(TestId::of('MoneyTest::adds'))
+        ->and($reason->stoppedEarly())->toBeTrue()
+        ->and($reason->outOfTime())->toEqual(Unreported::reason());
+});
+
 it('says first that a mutant\'s kill is inferred from the subsumer that was killed, keeping what its time ran out before', function (): void {
     $subsumer = MutantId::firstOf(Path::of('src/Money.php'), 'Pest/IncrementInteger', '-1 +2');
     $inferred = Reason::ranOutOf(OutOfTime::BeforeRunning, 'The time budget ran out.')->inferredFrom($subsumer);

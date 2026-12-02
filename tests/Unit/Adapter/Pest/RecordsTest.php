@@ -282,6 +282,18 @@ it('knows the test of a mutant\'s own run a patched run stopped for running past
         ->toEqual(Overrun::of(TestId::of('MoneyTest::adds'), Seconds::of(3.0)));
 });
 
+it('knows the test a stream stopped a child of a mutant in, with no limit of its own', function () use ($results, $planned, $mutant): void {
+    $records = Records::in($results([
+        $planned('a', '/p/src/Money.php', 10),
+        RecordLine::marked('/tmp/a', RecordEvent::Overran, TestId::of('MoneyTest::adds')),
+    ]));
+    $nameless = Records::in($results([$planned('a', '/p/src/Money.php', 10), RecordLine::marked('/tmp/a', RecordEvent::Overran)]));
+
+    expect($records instanceof Records ? $records->silenceOf($mutant('a', '/p/src/Money.php', 10)) : $records)
+        ->toEqual(TestId::of('MoneyTest::adds'))
+        ->and($nameless)->toBeInstanceOf(CannotJudge::class);
+});
+
 it('knows it wrote every mutant Pest made once it says how many', function () use ($results, $planned): void {
     /** @param list<string> $lines */
     $made = static function (array $lines) use ($results): bool {

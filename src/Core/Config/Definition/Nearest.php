@@ -33,7 +33,7 @@ final readonly class Nearest
     /**
      * The nearest known key, the first of those equally near, or nothing near when none is close.
      *
-     * @param list<string> $known
+     * @param array<string> $known
      */
     public static function to(string $key, array $known): string|NothingNear
     {

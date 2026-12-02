@@ -237,3 +237,16 @@ it('takes no proof once a run is planned without a fresh map, keeping what it re
         ->and($none->isFull())->toBeFalse()
         ->and(Mode::since(Mode::LAST_PASSED)->takingNone()->isSinceLastPassed())->toBeTrue();
 });
+
+it('leaves out every unit that holds no new code only when it samples so, and keeps that once it takes no proof', function (): void {
+    $only = Mode::since('main')->sampledByItself(newCodeOnly: true);
+
+    expect($only->runsNewCodeOnly())->toBeTrue()
+        ->and($only->isSampled())->toBeTrue()
+        ->and($only->samplesReached())->toBeTrue()
+        ->and($only->takingNone()->runsNewCodeOnly())->toBeTrue()
+        ->and(Mode::since('main')->sampledByItself()->runsNewCodeOnly())->toBeFalse()
+        ->and(Mode::since('main')->sampledByItself()->takingNone()->runsNewCodeOnly())->toBeFalse()
+        ->and(Mode::since('main')->sampled()->runsNewCodeOnly())->toBeFalse()
+        ->and(Mode::full()->runsNewCodeOnly())->toBeFalse();
+});

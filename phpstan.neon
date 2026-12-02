@@ -49,11 +49,13 @@ parameters:
             - tests/Contract/Runner/interceptor
             - tests/Contract/Runner/twins
             - tests/Contract/Runner/streamed
+            - tests/Contract/Runner/fresh-order
             - tests/Contract/Runner/spawned
             - tests/Contract/Runner/phpunit-fixture
             - tests/Contract/Runner/phpspec-fixture
             - tests/Contract/Runner/codeception-fixture
             - tests/Contract/Runner/testo-fixture
+            - tests/Contract/Runner/*.own-*
             - tests/Contract/StaticChecker/fixture
             - tests/Fixtures/Archive
             - tests/Fixtures/CoverageReports

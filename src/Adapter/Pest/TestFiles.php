@@ -79,6 +79,9 @@ final class TestFiles
     /** @var list<ClassNameEndings> each test file's class name, read from its end, once listed */
     private array $endings = [];
 
+    /** @var list<Paths> every test file, listed with the class names */
+    private array $every = [];
+
     /** @var array<string, Paths> the files each set of classes names, by the set */
     private array $named = [];
 
@@ -108,7 +111,9 @@ final class TestFiles
     /** Every PHP file under the project's test directories, each directory's entries in name order. */
     public function all(): Paths
     {
-        return Paths::of(...array_map(Path::of(...), array_keys($this->classes())));
+        $this->classes();
+
+        return $this->every[0];
     }
 
     /**
@@ -295,6 +300,7 @@ final class TestFiles
             }
 
             $this->listed = [$classes];
+            $this->every = [Paths::of(...array_map(Path::of(...), array_keys($classes)))];
         }
 
         return $this->listed[0];

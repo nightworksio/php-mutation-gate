@@ -139,6 +139,12 @@ final readonly class PestRun
         return self::line(RecordLine::silent(self::mutated($id), $seconds, $overran));
     }
 
+    /** That a stream stopped a child of the mutant with this native id past its limit in this test. */
+    public static function overran(string $id, TestId $in): string
+    {
+        return self::line(RecordLine::marked(self::mutated($id), RecordEvent::Overran, $in));
+    }
+
     /** How many tests the own process of the mutant with this native id ran. */
     public static function ran(string $id, int $tests): string
     {

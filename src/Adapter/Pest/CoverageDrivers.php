@@ -72,11 +72,15 @@ final readonly class CoverageDrivers
      * Pest's own mutation process keeps pcov on, as it refuses to mutate
      * without a coverage driver, and is told the directory each process it
      * starts adds to what it scans, and the globs whose tests keep pcov on
-     * (see PcovTests).
+     * (see PcovTests). Started inside a process another run turned pcov off
+     * for, it scans what PHP scanned before that run added its directory.
      */
     public function mutating(Command $command): Command
     {
+        $inherited = [...getenv(), ...array_filter($command->environment(), is_string(...))];
+
         return $command->with([
+            ...IniScan::restored($inherited),
             ...$this->pcovOff === '' ? [] : [GateVariable::PcovOff->value => $this->pcovOff],
             ...$this->pcovOff === '' || $this->kept === []
                 ? []

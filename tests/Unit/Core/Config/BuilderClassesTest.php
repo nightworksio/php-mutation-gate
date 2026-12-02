@@ -6,6 +6,12 @@ use NightWorksIO\MutationGate\Config\Gate;
 use NightWorksIO\MutationGate\Config\Runner;
 use NightWorksIO\MutationGate\Core\Config\BuilderClasses;
 use NightWorksIO\MutationGate\Core\File\Glob;
+use NightWorksIO\MutationGate\Core\Local\CpuProfile;
+use NightWorksIO\MutationGate\Core\Local\MacosClass;
+use NightWorksIO\MutationGate\Core\Local\OnBattery;
+use NightWorksIO\MutationGate\Core\Local\Priority;
+use NightWorksIO\MutationGate\Core\Local\WindowsClass;
+use NightWorksIO\MutationGate\Core\Local\WorkerShare;
 use NightWorksIO\MutationGate\Core\Runner\MemoryCap;
 use NightWorksIO\MutationGate\Core\Runner\MemoryUnit;
 use NightWorksIO\MutationGate\Core\Runner\Version;
@@ -22,6 +28,17 @@ it('holds every class of the builder and each value of the core a config names, 
         expect(BuilderClasses::holds($class))->toBeFalse();
     }
 });
+
+it('holds each class a local run\'s settings are written with', function (string $class): void {
+    expect(BuilderClasses::holds($class))->toBeTrue();
+})->with([
+    CpuProfile::class,
+    MacosClass::class,
+    OnBattery::class,
+    Priority::class,
+    WindowsClass::class,
+    WorkerShare::class,
+]);
 
 it('names only classes that exist, each by its namespace', function (): void {
     $missing = [];

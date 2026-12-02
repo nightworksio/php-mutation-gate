@@ -4,8 +4,9 @@ description: >-
   as the one artifact `evidence` the bot reads (ADR-0019), so a job run again
   speaks for itself and a job not run again keeps what it said. Each job's
   `evidence-*` is read where it lies, the newest of each name; GitHub lists an
-  artifact a moment before it serves it, so a read that fails is tried again
-  after 5, 10 and 20 seconds before the job fails (ADR-0321).
+  artifact a moment after a job finalized it, and a moment before it serves
+  it, so a read that fails or finds nothing is tried again after 5, 10 and 20
+  seconds before the job fails (ADR-0321, ADR-0338).
 runs:
   using: composite
   steps:
@@ -16,36 +17,57 @@ runs:
         pattern: evidence-*
         merge-multiple: true
         path: ${{ runner.temp }}/evidence/attempt
-    - name: Wait for the evidence GitHub listed but did not serve
-      if: steps.jobs.outcome == 'failure'
+    - name: Wait for the evidence GitHub did not list or serve
+      id: unread
+      if: always()
       shell: bash
-      run: sleep 5
+      env:
+        READ: ${{ steps.jobs.outcome }}
+      run: |
+        if [ "${READ}" = failure ] || [ -z "$(ls -A "${RUNNER_TEMP}/evidence/attempt" 2>/dev/null)" ]; then
+          echo "again=true" >> "${GITHUB_OUTPUT}"
+          sleep 5
+        fi
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       id: jobs-second
-      if: steps.jobs.outcome == 'failure'
+      if: steps.unread.outputs.again == 'true'
       continue-on-error: true
       with:
         pattern: evidence-*
         merge-multiple: true
         path: ${{ runner.temp }}/evidence/attempt
-    - name: Wait longer for the evidence GitHub listed but did not serve
-      if: steps.jobs-second.outcome == 'failure'
+    - name: Wait longer for the evidence GitHub did not list or serve
+      id: unread-second
+      if: steps.unread.outputs.again == 'true'
       shell: bash
-      run: sleep 10
+      env:
+        READ: ${{ steps.jobs-second.outcome }}
+      run: |
+        if [ "${READ}" = failure ] || [ -z "$(ls -A "${RUNNER_TEMP}/evidence/attempt" 2>/dev/null)" ]; then
+          echo "again=true" >> "${GITHUB_OUTPUT}"
+          sleep 10
+        fi
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       id: jobs-third
-      if: steps.jobs-second.outcome == 'failure'
+      if: steps.unread-second.outputs.again == 'true'
       continue-on-error: true
       with:
         pattern: evidence-*
         merge-multiple: true
         path: ${{ runner.temp }}/evidence/attempt
-    - name: Wait longest for the evidence GitHub listed but did not serve
-      if: steps.jobs-third.outcome == 'failure'
+    - name: Wait longest for the evidence GitHub did not list or serve
+      id: unread-third
+      if: steps.unread-second.outputs.again == 'true'
       shell: bash
-      run: sleep 20
+      env:
+        READ: ${{ steps.jobs-third.outcome }}
+      run: |
+        if [ "${READ}" = failure ] || [ -z "$(ls -A "${RUNNER_TEMP}/evidence/attempt" 2>/dev/null)" ]; then
+          echo "again=true" >> "${GITHUB_OUTPUT}"
+          sleep 20
+        fi
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      if: steps.jobs-third.outcome == 'failure'
+      if: steps.unread-third.outputs.again == 'true'
       with:
         pattern: evidence-*
         merge-multiple: true

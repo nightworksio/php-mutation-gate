@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\KillerFile;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\Placed;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Noted;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\OwnRuns;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamLine;
@@ -97,7 +99,9 @@ it('times a mutant out at a test the parent passed and its child overran', funct
         StreamLine::timedOut('m', 'T::one'),
     );
 
-    expect(streamGiven($verdicts, ['T::one', 'T::two']))->toBe([MutationTestResult::Timeout, KillerFile::streamed()])
+    $noted = sprintf('%s%s', KillerFile::streamed(), KillerFile::line(RecordEvent::Overran, 'T::one', Placed::unplaced(0)));
+
+    expect(streamGiven($verdicts, ['T::one', 'T::two']))->toBe([MutationTestResult::Timeout, $noted])
         ->and($verdicts->decides('m', ['T::one']))->toBeTrue();
 });
 

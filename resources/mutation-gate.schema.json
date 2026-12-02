@@ -1057,6 +1057,10 @@
                     "type": "integer",
                     "minimum": 1,
                     "default": 3
+                },
+                "planSteps": {
+                    "type": "boolean",
+                    "default": true
                 }
             },
             "additionalProperties": false
@@ -1377,22 +1381,6 @@
                     "minLength": 1,
                     "default": "mutation / verdict"
                 },
-                "trustMergedPullRequests": {
-                    "enum": [
-                        false,
-                        true,
-                        "delta"
-                    ],
-                    "default": false
-                },
-                "mergedOwnScopeProofs": {
-                    "enum": [
-                        "reach",
-                        "refuse",
-                        "trust"
-                    ],
-                    "default": "reach"
-                },
                 "schedule": {
                     "type": "string",
                     "minLength": 1,
@@ -1474,6 +1462,50 @@
                         }
                     },
                     "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "reuse": {
+            "type": "object",
+            "properties": {
+                "identical": {
+                    "enum": [
+                        "on",
+                        "pulls",
+                        "off"
+                    ],
+                    "default": "on"
+                },
+                "forks": {
+                    "type": "boolean",
+                    "default": false
+                },
+                "ownScopeProofs": {
+                    "enum": [
+                        "reach",
+                        "refuse",
+                        "trust"
+                    ],
+                    "default": "reach"
+                },
+                "delta": {
+                    "type": "boolean",
+                    "default": false
+                },
+                "environment": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "default": []
+                },
+                "passes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 10
                 }
             },
             "additionalProperties": false
@@ -1969,6 +2001,10 @@
                     "default": true
                 },
                 "startUpAtPlan": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "heavyBeside": {
                     "type": "boolean",
                     "default": true
                 }
@@ -3814,6 +3850,15 @@
                 "costs": {
                     "type": "boolean",
                     "default": true
+                },
+                "costReport": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "costliest": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 10
                 }
             },
             "additionalProperties": false
@@ -4125,6 +4170,14 @@
                     "type": "boolean",
                     "default": true
                 },
+                "freshOrder": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "freshRace": {
+                    "type": "boolean",
+                    "default": true
+                },
                 "shardScan": {
                     "type": "boolean",
                     "default": true
@@ -4146,6 +4199,10 @@
                     "default": true
                 },
                 "overlapSteps": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "switchGuard": {
                     "type": "boolean",
                     "default": true
                 },
@@ -6091,6 +6148,9 @@
                         "startUpSamples": {
                             "type": "integer",
                             "minimum": 1
+                        },
+                        "planSteps": {
+                            "type": "boolean"
                         }
                     },
                     "additionalProperties": false
@@ -6238,20 +6298,6 @@
                             "type": "string",
                             "minLength": 1
                         },
-                        "trustMergedPullRequests": {
-                            "enum": [
-                                false,
-                                true,
-                                "delta"
-                            ]
-                        },
-                        "mergedOwnScopeProofs": {
-                            "enum": [
-                                "reach",
-                                "refuse",
-                                "trust"
-                            ]
-                        },
                         "schedule": {
                             "type": "string",
                             "minLength": 1,
@@ -6326,6 +6372,44 @@
                                 }
                             },
                             "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "reuse": {
+                    "type": "object",
+                    "properties": {
+                        "identical": {
+                            "enum": [
+                                "on",
+                                "pulls",
+                                "off"
+                            ]
+                        },
+                        "forks": {
+                            "type": "boolean"
+                        },
+                        "ownScopeProofs": {
+                            "enum": [
+                                "reach",
+                                "refuse",
+                                "trust"
+                            ]
+                        },
+                        "delta": {
+                            "type": "boolean"
+                        },
+                        "environment": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                            }
+                        },
+                        "passes": {
+                            "type": "integer",
+                            "minimum": 1
                         }
                     },
                     "additionalProperties": false
@@ -6769,6 +6853,9 @@
                             "type": "boolean"
                         },
                         "startUpAtPlan": {
+                            "type": "boolean"
+                        },
+                        "heavyBeside": {
                             "type": "boolean"
                         }
                     },
@@ -8577,6 +8664,13 @@
                         },
                         "costs": {
                             "type": "boolean"
+                        },
+                        "costReport": {
+                            "type": "boolean"
+                        },
+                        "costliest": {
+                            "type": "integer",
+                            "minimum": 1
                         }
                     },
                     "additionalProperties": false
@@ -8865,6 +8959,12 @@
                         "narrow": {
                             "type": "boolean"
                         },
+                        "freshOrder": {
+                            "type": "boolean"
+                        },
+                        "freshRace": {
+                            "type": "boolean"
+                        },
                         "shardScan": {
                             "type": "boolean"
                         },
@@ -8881,6 +8981,9 @@
                             "type": "boolean"
                         },
                         "overlapSteps": {
+                            "type": "boolean"
+                        },
+                        "switchGuard": {
                             "type": "boolean"
                         },
                         "pcovOff": {

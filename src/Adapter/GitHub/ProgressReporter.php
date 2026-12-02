@@ -9,7 +9,6 @@ use Closure;
 use function getenv;
 use function is_file;
 use function is_string;
-use function min;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Ci\Variables;
@@ -19,6 +18,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Plan\ShardId;
 use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\Gauge;
+use NightWorksIO\MutationGate\Core\Runner\Polling;
 use NightWorksIO\MutationGate\Core\Runner\ProcessLog;
 use NightWorksIO\MutationGate\Core\Runner\RunningProcesses;
 use NightWorksIO\MutationGate\Core\Runner\Signal;
@@ -62,12 +62,6 @@ final readonly class ProgressReporter
 {
     /** How long the gate waits, once the shard ends, for its reporter to delete its artifact. */
     private const float GRACE = 10.0;
-
-    /** The longest the reporter sleeps between two looks at whether the gate still runs. */
-    private const float NAP = 1.0;
-
-    /** How long the gate sleeps between two looks at whether its reporter ended. */
-    private const float LOOK = 0.05;
 
     private const string KEPT = 'mutation-gate-said-';
 
@@ -135,7 +129,7 @@ final readonly class ProgressReporter
         Seconds $grace,
     ): self {
         $reached = $service instanceof ArtifactAccess ? RunArtifacts::of($service, $exchange) : $service;
-        $said = $reached instanceof RunArtifacts && $every->seconds() > 0 && Forking::isAvailable()
+        $said = $reached instanceof RunArtifacts && $every->seconds() > 0 && Forking::besideTheGate()
             ? tempnam(sys_get_temp_dir(), self::KEPT)
             : false;
 
@@ -179,48 +173,15 @@ final readonly class ProgressReporter
         $this->stopped();
     }
 
-    private function stopped(): self
-    {
-        if ($this->reporter instanceof NotGiven) {
-            return $this->letGo();
-        }
-
-        [$reporter, $processes] = $this->reporter;
-        $spared = SparedProcesses::toldOr($this->told(), $processes);
-        $signals = $spared->signal($reporter, Signal::Terminate);
-        $waited = 0.0;
-
-        while (pcntl_waitpid($reporter, $status, WNOHANG) === 0 && $waited < $this->grace->seconds()) {
-            usleep((int) (self::LOOK * Seconds::MICROSECONDS));
-            $waited += self::LOOK;
-        }
-
-        if ($signals && $waited >= $this->grace->seconds()) {
-            $spared->signal($reporter, Signal::Kill);
-            pcntl_waitpid($reporter, $status);
-        }
-
-        return $this->letGo();
-    }
-
-    private function letGo(): self
-    {
-        putenv(ProcessLog::KEPT);
-
-        if ($this->said !== '' && is_file($this->said)) {
-            unlink($this->said);
-        }
-
-        return $this;
-    }
-
     /**
      * The reporter's loop: a report left at once and then every so long,
      * until the gate is gone or stops it; stopped, it deletes what it left.
+     * The process it runs in is the reporter the gate forked, whose parent
+     * is the gate.
      *
      * @param Closure(RunArtifacts): ProgressArtifacts $artifacts
      */
-    private static function report(
+    public static function report(
         Seconds $every,
         RunArtifacts $reached,
         ClockInterface $clock,
@@ -235,18 +196,17 @@ final readonly class ProgressReporter
             $stopped = true;
         });
         $left = $artifacts($reached);
-        $started = (float) $clock->now()->format('U.u');
-        $next = $started;
+        $times = ReportTimes::startedAt((float) $clock->now()->format('U.u'), $every);
 
         while (! $stopped && posix_getppid() === $gate) {
             $now = (float) $clock->now()->format('U.u');
 
-            if ($now >= $next) {
-                $left->leave($report->at(Seconds::of($now - $started), $processes->listed()));
-                $next += $every->seconds();
+            if ($times->isDue($now)) {
+                $left->leave($report->at($times->since($now), $processes->listed()));
+                $times = $times->reported();
             }
 
-            usleep((int) (min(self::NAP, $every->seconds()) * Seconds::MICROSECONDS));
+            usleep($times->nap()->microseconds());
         }
 
         if ($stopped) {
@@ -254,11 +214,39 @@ final readonly class ProgressReporter
         }
     }
 
+    private function stopped(): self
+    {
+        if ($this->reporter instanceof NotGiven) {
+            return $this->letGo();
+        }
+
+        [$reporter, $processes] = $this->reporter;
+        $spared = SparedProcesses::toldOr($this->told(), $processes);
+        $spared->signal($reporter, Signal::Terminate);
+        $ended = static fn(): bool => pcntl_waitpid($reporter, $status, WNOHANG) !== 0;
+        Polling::wait($this->grace, $ended, usleep(...));
+
+        if (! $ended() && $spared->signal($reporter, Signal::Kill)) {
+            pcntl_waitpid($reporter, $status);
+        }
+
+        return $this->letGo();
+    }
+
+    private function letGo(): self
+    {
+        putenv(ProcessLog::KEPT);
+
+        if (is_file($this->said)) {
+            unlink($this->said);
+        }
+
+        return $this;
+    }
+
     /** What the gate's own process was told it spares; nothing where it was told none. */
     private function told(): string
     {
-        $told = getenv(SparedProcesses::VARIABLE);
-
-        return is_string($told) ? $told : '';
+        return sprintf('%s', getenv(SparedProcesses::VARIABLE));
     }
 }

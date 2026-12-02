@@ -85,3 +85,20 @@ it('names every test file that still runs a covered file, never one a later judg
 
     expect($judges->testFiles())->toEqual(Paths::of(Path::of('tests/LedgerTest.php'), Path::of('tests/ClockTest.php')));
 });
+
+it('takes many covered files at once as it takes them one by one, a file given twice keeping its first place and its last test files', function (): void {
+    $money = Path::of('src/Money.php');
+    $clock = Path::of('src/Clock.php');
+    $moneyTest = Paths::of(Path::of('tests/MoneyTest.php'));
+    $clockTest = Paths::of(Path::of('tests/ClockTest.php'));
+    $ledgerTest = Paths::of(Path::of('tests/LedgerTest.php'));
+
+    $atOnce = Judges::none()->judgingEach([[$money, $moneyTest], [$clock, $clockTest], [$money, $ledgerTest]]);
+    $oneByOne = Judges::none()->judging($money, $moneyTest)->judging($clock, $clockTest)->judging($money, $ledgerTest);
+
+    expect($atOnce)->toEqual($oneByOne)
+        ->and($atOnce->of($money))->toEqual($ledgerTest)
+        ->and($atOnce->filesRunBy(Path::of('tests/MoneyTest.php')))->toEqual(Paths::none())
+        ->and($atOnce->filesRunBy(Path::of('tests/LedgerTest.php')))->toEqual(Paths::of($money))
+        ->and(Judges::none()->judgingEach([]))->toEqual(Judges::none());
+});

@@ -488,7 +488,7 @@ it('leaves a batch unjudged whose runner stopped at the deadline, and cannot jud
     'failed before it' => [1, [], false],
 ]);
 
-it('records what its job measured of its own time: the platform, the setup since the job began, and how long past its stop it came to its result', function (): void {
+it('records what its job measured of its own time: the platform, none where no runner names itself, the setup since the job began, and how long past its stop it came to its result', function (): void {
     $project = Flows::project();
     $began = new DateTimeImmutable(Configs::NOW)->getTimestamp() - 40;
     $environment = [ShardDeadline::JOB_STARTED => (string) $began];
@@ -500,8 +500,13 @@ it('records what its job measured of its own time: the platform, the setup since
     new Running(Flows::adapters($late, [], ScriptedRunner::fixture()), Flows::settings(ConfiguredShards::jobLimit('1s')), Flows::setupAt(new TickingClock(Configs::NOW, 5)))
         ->run(Planned::handedIn($late, Planned::oneShard()), ShardId::of(1), Workspace::results());
     $past = RunningCases::resultIn($late, 1);
+    $nameless = Flows::project();
+    new Running(Flows::adapters($nameless, $environment, ScriptedRunner::fixture()->unnamed('No runner says what it is.')), Flows::settings(), Flows::setup())
+        ->run(Planned::handedIn($nameless, Planned::oneShard()), ShardId::of(1), Workspace::results());
+    $unnamed = RunningCases::resultIn($nameless, 1);
 
-    expect($onTime instanceof ShardResult ? $onTime->measured()->job() : $onTime)
+    expect($unnamed instanceof ShardResult ? $unnamed->measured()->job()->platform() : $unnamed)->toBe('')
+        ->and($onTime instanceof ShardResult ? $onTime->measured()->job() : $onTime)
         ->toEqual(JobTimes::of(Digest::of('php')->value(), Seconds::of(40.0), NotGiven::value(), NotGiven::value()))
         ->and($past instanceof ShardResult ? $past->measured()->job()->setup() : $past)->toBeInstanceOf(NotGiven::class)
         ->and($past instanceof ShardResult ? $past->measured()->job()->windDown() : $past)->toBeInstanceOf(Seconds::class);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use Closure;
+
 use function count;
 
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
@@ -25,13 +27,9 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Plan\Plan;
 use NightWorksIO\MutationGate\Core\Runner\CoverageRead;
 use NightWorksIO\MutationGate\Core\Runner\CoverageRun;
-use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Written;
 use NightWorksIO\MutationGate\Port\StaticChecker;
-
-use function pcntl_fork;
-
 use Psr\Clock\ClockInterface;
 
 use const SIGKILL;
@@ -97,10 +95,16 @@ final readonly class PlannedWarmUp
      * so nothing the plan set to happen at its end happens twice. What it
      * left is taken for a plan that holds a shard, and dropped for one that
      * holds none.
+     *
+     * @param Closure(): (int|NotGiven) $forked
      */
-    public function begun(): WarmingUp
+    public function begun(Closure $forked): WarmingUp
     {
-        $child = Forking::isAvailable() ? pcntl_fork() : -1;
+        $child = $forked();
+
+        if ($child instanceof NotGiven) {
+            return WarmingUp::ended($this->made(), $this->adapters->project, self::file());
+        }
 
         if ($child === 0) {
             try {
@@ -110,9 +114,7 @@ final readonly class PlannedWarmUp
             }
         }
 
-        return $child > 0
-            ? WarmingUp::in($child, $this->adapters->project, self::file())
-            : WarmingUp::ended($this->made(), $this->adapters->project, self::file());
+        return WarmingUp::in($child, $this->adapters->project, self::file());
     }
 
     /**
@@ -120,10 +122,17 @@ final readonly class PlannedWarmUp
      * and runs no test before it cuts its shards, so no test's time is
      * measured beside it (ADR-0180); none otherwise, where the plan begins
      * it beside its shards' maps.
+     *
+     * @param Closure(): (int|NotGiven) $forked
      */
-    public function beforeCutting(CoverageRun|CoverageRead $coverage, QuickRound|NotGiven $quick): WarmingUp|NotGiven
-    {
-        return $coverage instanceof CoverageRead && ! $quick instanceof QuickRound ? $this->begun() : NotGiven::value();
+    public function beforeCutting(
+        CoverageRun|CoverageRead $coverage,
+        QuickRound|NotGiven $quick,
+        Closure $forked,
+    ): WarmingUp|NotGiven {
+        return $coverage instanceof CoverageRead && ! $quick instanceof QuickRound
+            ? $this->begun($forked)
+            : NotGiven::value();
     }
 
     /**

@@ -13,9 +13,9 @@ use NightWorksIO\MutationGate\Cli\StartedGate;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Change;
 use NightWorksIO\MutationGate\Core\Change\ChangeKind;
-use NightWorksIO\MutationGate\Core\Config\Absent;
 use NightWorksIO\MutationGate\Core\Config\Canonical;
 use NightWorksIO\MutationGate\Core\Config\ConfigFile;
+use NightWorksIO\MutationGate\Core\Config\Definition\Section;
 use NightWorksIO\MutationGate\Core\Config\Floors;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
 use NightWorksIO\MutationGate\Core\Config\Settings;
@@ -24,10 +24,13 @@ use NightWorksIO\MutationGate\Core\File\Missing;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Root;
 use NightWorksIO\MutationGate\Core\File\Workspace as GateDirectory;
+use NightWorksIO\MutationGate\Core\Format\Kind;
+use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Reach\Sources;
 use NightWorksIO\MutationGate\Core\Written;
 
 use function sprintf;
+use function str_starts_with;
 
 /**
  * The config file a run reads, as it decides how the gate runs
@@ -47,24 +50,21 @@ final readonly class DecidingConfig
     /** The directory the base's version of the config file is copied into to be read. */
     private const string BASE = '%s/base/%s';
 
-    private function __construct(
-        private Effective|Absent $effective,
-        private CommandLine $given,
-        private Root $project,
-        private Path|Absent $file,
-    ) {
+    /** @param array{}|array{Effective, Path} $read the config the run read and its file, where it read one */
+    private function __construct(private array $read, private CommandLine $given, private Root $project)
+    {
     }
 
     /** The config file at this path from the project's root, read by a run given this command line. */
     public static function read(Effective $effective, CommandLine $given, string $project, Path $file): self
     {
-        return new self($effective, $given, Root::of($project), $file);
+        return new self([$effective, $file], $given, Root::of($project));
     }
 
     /** A run that reads no config file, whose config no change leaves deciding alike. */
     public static function unread(): self
     {
-        return new self(Absent::setting(), CommandLine::nothing(), Root::here(), Absent::setting());
+        return new self([], CommandLine::nothing(), Root::here());
     }
 
     /**
@@ -75,12 +75,12 @@ final readonly class DecidingConfig
      */
     public function marking(Sources $sources, Change $change, Contents|Missing $before): Sources
     {
-        $file = $this->file;
-        $effective = $this->effective;
+        if ($this->read === []) {
+            return $sources;
+        }
 
-        $inPlace = $file instanceof Path
-            && $effective instanceof Effective
-            && $change->kind() === ChangeKind::Modified
+        [$effective, $file] = $this->read;
+        $inPlace = $change->kind() === ChangeKind::Modified
             && $change->path()->equals($file)
             && $before instanceof Contents;
 
@@ -91,23 +91,53 @@ final readonly class DecidingConfig
      * The file the baseline is committed in, as the config file decided it
      * holding what it held at the base: the file named now where the run reads
      * no config file, and the standard one where the base held no config file.
+     * A base whose config file is refused only for keys this gate does not
+     * know, as one written for another version of it is, still names its
+     * baseline: the path its `baseline.path` holds, or the standard one.
      */
     public function baselineAt(Contents|Missing $before, Path $now): Path|Invalid|CannotJudge
     {
-        $file = $this->file;
-        $effective = $this->effective;
-
-        if (! $file instanceof Path || ! $effective instanceof Effective) {
+        if ($this->read === []) {
             return $now;
         }
+
+        [$effective, $file] = $this->read;
 
         if (! $before instanceof Contents) {
             return Floors::none()->baseline();
         }
 
-        $then = $this->atBase($effective, $file, $before);
+        return $this->baselineOf($this->atBase($effective, $file, $before), $before);
+    }
+
+    /** The baseline file of a config as it was read at the base, from its text where only unknown keys refuse it. */
+    private function baselineOf(Settings|Invalid|CannotJudge $then, Contents $before): Path|Invalid|CannotJudge
+    {
+        if ($then instanceof Invalid && $this->namesOnlyUnknownKeys($then)) {
+            return $this->namedBy($before);
+        }
 
         return $then instanceof Settings ? $then->floors()->baseline() : $then;
+    }
+
+    /** Whether a config is refused for nothing but keys this gate does not know. */
+    private function namesOnlyUnknownKeys(Invalid $invalid): bool
+    {
+        foreach ($invalid as $problem) {
+            if (! str_starts_with($problem->message(), Section::UNKNOWN_KEY)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The baseline file a config file's text names in `baseline.path`; the standard one where it names none. */
+    private function namedBy(Contents $config): Path
+    {
+        $path = Node::decode($config->text())->field('baseline')->field('path');
+
+        return $path->kind() === Kind::Text ? Path::of($path->text()) : Floors::none()->baseline();
     }
 
     /**

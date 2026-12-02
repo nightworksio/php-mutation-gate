@@ -42,6 +42,7 @@ final readonly class Mode
         private bool $sampled,
         private bool $unproven = false,
         private bool $byItself = false,
+        private bool $newCodeOnly = false,
     ) {
     }
 
@@ -70,11 +71,24 @@ final readonly class Mode
 
     /**
      * This mode, sampling of its own accord as `sampling.auto` decides
-     * (ADR-0086): the reached units that hold no new code are sampled too.
+     * (ADR-0086): the reached units that hold no new code are sampled too;
+     * or, held to its new code alone (ADR-0337), none of them runs.
      */
-    public function sampledByItself(): self
+    public function sampledByItself(bool $newCodeOnly = false): self
     {
-        return new self($this->since, sampled: true, unproven: $this->unproven, byItself: true);
+        return new self(
+            $this->since,
+            sampled: true,
+            unproven: $this->unproven,
+            byItself: true,
+            newCodeOnly: $newCodeOnly,
+        );
+    }
+
+    /** Whether the run leaves out every unit that holds no new code. */
+    public function runsNewCodeOnly(): bool
+    {
+        return $this->newCodeOnly;
     }
 
     /** Whether the reached units that hold no new code are sampled too, as a run sampled of itself does. */
@@ -104,7 +118,13 @@ final readonly class Mode
     /** This mode, taking no proof, as a run planned without a fresh map takes none (ADR-0135). */
     public function takingNone(): self
     {
-        return new self($this->since, $this->sampled, unproven: true, byItself: $this->byItself);
+        return new self(
+            $this->since,
+            $this->sampled,
+            unproven: true,
+            byItself: $this->byItself,
+            newCodeOnly: $this->newCodeOnly,
+        );
     }
 
     /** Whether the run takes no proof, as under `unproven`. */

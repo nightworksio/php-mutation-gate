@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
+use NightWorksIO\MutationGate\Adapter\Process\Forked;
 use NightWorksIO\MutationGate\Cli\Flow\AnalyserWarmUp;
 use NightWorksIO\MutationGate\Cli\Flow\PlanMade;
 use NightWorksIO\MutationGate\Cli\Flow\PlannedWarmUp;
@@ -72,6 +73,20 @@ it('warms the analyser up once as the plan is made, and leaves how long it took 
         ->and(PlannedWarmUp::secondsFor(Directory::at($project), AnalyserIdentity::of('other', '1.0.0', Digest::sha256Of('{}'))))->toEqual(NotGiven::value());
 });
 
+it('warms the analyser up where a shard checks at either time alone: its mutants before their tests, or its survivors after', function (bool $before): void {
+    $project = Flows::project();
+    $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
+
+    new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings($before ? CheckTiming::survivorsUnchecked() : CheckTiming::afterTests()), new TickingClock('2026-01-01T00:00:00Z', 3))
+        ->left(warmedPlan(1));
+
+    expect($checker->warmUps())->toEqual([Paths::none()])
+        ->and(PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity()))->toEqual(Seconds::of(3.0));
+})->with([
+    'before the tests, the survivors unchecked' => [true],
+    'the survivors alone, after the tests' => [false],
+]);
+
 it('warms nothing up and leaves no earlier plan\'s time where no shard checks, the plan holds none, the warm-up fails, or staticCheck.warmAtPlan is off', function (Closure $made): void {
     $project = Flows::project();
     $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
@@ -108,7 +123,7 @@ it('warms the analyser up in a child begun beside the plan\'s work, which leaves
     $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
 
     $begun = new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3))
-        ->begun();
+        ->begun(Forked::besideTheGate(...));
     $left = $begun->leftFor(warmedPlan(2));
 
     expect($checker->warmUps())->toEqual([])
@@ -116,11 +131,25 @@ it('warms the analyser up in a child begun beside the plan\'s work, which leaves
         ->and(PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity()))->toEqual(Seconds::of(3.0));
 })->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
 
+it('warms the analyser up itself, at once, where no child could be forked for it, and leaves the same time', function (): void {
+    $project = Flows::project();
+    $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
+
+    $begun = new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3))
+        ->begun(NotGiven::value(...));
+    $warmed = count($checker->warmUps());
+    $left = $begun->leftFor(warmedPlan(2));
+
+    expect($warmed)->toBe(1)
+        ->and($left)->toBeInstanceOf(Written::class)
+        ->and(PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity()))->toEqual(Seconds::of(3.0));
+});
+
 it('keeps nothing a child warmed up for a plan that holds no shard, or for one dropped', function (Closure $taken): void {
     $project = Flows::project();
     $checker = new RecordingChecker(new StaticCheckerFake(warmedIdentity(), Findings::none(), []), $project);
 
-    $left = $taken(new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3))->begun());
+    $left = $taken(new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3))->begun(Forked::besideTheGate(...)));
 
     expect($left)->toBeInstanceOf(Missing::class)
         ->and(PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity()))->toEqual(NotGiven::value());
@@ -166,12 +195,12 @@ it('begins the warm-up before the plan cuts its shards only where it reads its m
     $planned = new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3));
     $read = CoverageRead::from(Path::of('planned'));
 
-    $early = $planned->beforeCutting($read, NotGiven::value());
+    $early = $planned->beforeCutting($read, NotGiven::value(), Forked::besideTheGate(...));
 
     expect($early)->toBeInstanceOf(WarmingUp::class)
         ->and($early instanceof WarmingUp ? $early->leftFor(warmedPlan(1)) : null)->toBeInstanceOf(Written::class)
-        ->and($planned->beforeCutting(CoverageRun::of(WholeSuite::tests(), Path::of('measured')), NotGiven::value()))->toEqual(NotGiven::value())
-        ->and($planned->beforeCutting($read, QuickRound::after(Changes::none())))->toEqual(NotGiven::value());
+        ->and($planned->beforeCutting(CoverageRun::of(WholeSuite::tests(), Path::of('measured')), NotGiven::value(), Forked::besideTheGate(...)))->toEqual(NotGiven::value())
+        ->and($planned->beforeCutting($read, QuickRound::after(Changes::none()), Forked::besideTheGate(...)))->toEqual(NotGiven::value());
 })->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
 
 it('drops the warm-up it began early where the planning made no plan, and keeps it where it made one', function (): void {
@@ -180,11 +209,11 @@ it('drops the warm-up it began early where the planning made no plan, and keeps 
     $planned = new PlannedWarmUp(Flows::adapters($project, [], $checker), Flows::settings(), new TickingClock('2026-01-01T00:00:00Z', 3));
     $made = PlanMade::of(warmedPlan(1), NotGiven::value());
 
-    $taken = $planned->begun();
+    $taken = $planned->begun(Forked::besideTheGate(...));
     $taken->leftFor(warmedPlan(1));
     $kept = WarmingUp::settled($taken, $made);
     $left = PlannedWarmUp::secondsFor(Directory::at($project), warmedIdentity());
-    $failed = WarmingUp::settled($planned->begun(), CannotJudge::because('No map.'));
+    $failed = WarmingUp::settled($planned->begun(Forked::besideTheGate(...)), CannotJudge::because('No map.'));
 
     expect([$kept, $left])->toEqual([$made, Seconds::of(3.0)])
         ->and($failed)->toEqual(CannotJudge::because('No map.'))

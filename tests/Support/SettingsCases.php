@@ -8,7 +8,7 @@ namespace NightWorksIO\MutationGate\Tests\Support;
 final readonly class SettingsCases
 {
     /** The options the Pest runner reads where a config sets none of them. */
-    public const string PEST_DEFAULTS = '{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}, "outbreak": {"enabled": true, "timeout": 300.0, "equivalence": true, "forkStates": false, "recheckTouchedKills": true, "lines": true, "steps": true, "stepFloor": 10000000, "cache": {"store": "auto", "trust": "default-branch"}}, "duplicates": "judge-once", "trials": true, "valueReaders": true, "narrow": true, "shardScan": true, "readyAtPlan": true, "makeSideBySide": true, "longestFirst": true, "remember": true, "overlapSteps": true, "pcovOff": true, "xdebugOff": true}';
+    public const string PEST_DEFAULTS = '{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}, "outbreak": {"enabled": true, "timeout": 300.0, "equivalence": true, "forkStates": false, "recheckTouchedKills": true, "lines": true, "steps": true, "stepFloor": 10000000, "cache": {"store": "auto", "trust": "default-branch"}}, "duplicates": "judge-once", "trials": true, "valueReaders": true, "narrow": true, "freshOrder": true, "freshRace": true, "shardScan": true, "readyAtPlan": true, "makeSideBySide": true, "longestFirst": true, "remember": true, "overlapSteps": true, "switchGuard": true, "pcovOff": true, "xdebugOff": true}';
 
     /** The effective config of `{"runner": "pest"}`: every other setting at its default. */
     public const string DEFAULTS = <<<'JSON'
@@ -112,7 +112,8 @@ final readonly class SettingsCases
         },
         "timing": {
             "newest": 0.9,
-            "startUpSamples": 3
+            "startUpSamples": 3,
+            "planSteps": true
         },
         "processes": {
             "group": "auto",
@@ -123,8 +124,6 @@ final readonly class SettingsCases
         "ci": {
             "check": "mutation / verdict",
             "schedule": "0 3 * * 1",
-            "trustMergedPullRequests": false,
-            "mergedOwnScopeProofs": "reach",
             "gitlab": {
                 "template": ".gitlab/mutation-gate.yml"
             },
@@ -141,6 +140,14 @@ final readonly class SettingsCases
             "jenkins": {
                 "definition": "Jenkinsfile"
             }
+        },
+        "reuse": {
+            "identical": "on",
+            "forks": false,
+            "ownScopeProofs": "reach",
+            "delta": false,
+            "environment": [],
+            "passes": 10
         },
         "proofs": {
             "store": {
@@ -215,7 +222,8 @@ final readonly class SettingsCases
             },
             "heavyFill": true,
             "parts": true,
-            "startUpAtPlan": true
+            "startUpAtPlan": true,
+            "heavyBeside": true
         },
         "flaky": {
             "confirmSurvivors": true,
@@ -275,7 +283,9 @@ final readonly class SettingsCases
                 "html",
                 "digest"
             ],
-            "costs": true
+            "costs": true,
+            "costReport": true,
+            "costliest": 10
         },
         "badge": {
             "colors": {
@@ -305,12 +315,15 @@ final readonly class SettingsCases
             "trials": true,
             "valueReaders": true,
             "narrow": true,
+            "freshOrder": true,
+            "freshRace": true,
             "shardScan": true,
             "readyAtPlan": true,
             "makeSideBySide": true,
             "longestFirst": true,
             "remember": true,
             "overlapSteps": true,
+            "switchGuard": true,
             "pcovOff": true,
             "xdebugOff": true
         },
@@ -433,12 +446,19 @@ final readonly class SettingsCases
             'plan' => 'gitlab',
             'defaultBranch' => 'trunk',
             'check' => 'gate / verdict',
-            'trustMergedPullRequests' => true,
             'gitlab' => ['template' => '.gitlab/gate.yml'],
             'buildkite' => ['step' => ['agents' => ['queue' => 'mutation']], 'definition' => '.buildkite/mutation.yml'],
             'azure' => ['definition' => 'ci/azure.yml'],
             'bitbucket' => ['definition' => 'ci/bitbucket.yml'],
             'jenkins' => ['definition' => 'ci/Jenkinsfile'],
+        ],
+        'reuse' => [
+            'identical' => 'pulls',
+            'forks' => true,
+            'ownScopeProofs' => 'trust',
+            'delta' => true,
+            'environment' => ['APP_ENV'],
+            'passes' => 4,
         ],
         'proofs' => [
             'store' => ['use' => 's3', 'with' => ['bucket' => 'proofs', 'endpoint' => 'https://r2.example.com']],

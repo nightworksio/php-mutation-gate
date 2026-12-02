@@ -61,6 +61,10 @@ final readonly class Reason
      */
     private const string OVERRAN = 'Its test %s ran past %s, its own limit, so its run was stopped.';
 
+    /** Why a mutant timed out where a stream stopped a child of it past its limit in a test. */
+    private const string OVERRAN_STREAMED
+        = 'A child of it a stream forked in its test %s ran past its limit and was stopped.';
+
     /**
      * What a local run that left a mutant unjudged says of it where a mutant
      * that subsumes it was killed (ADR-0079): its kill is inferred, which is
@@ -121,6 +125,12 @@ final readonly class Reason
     public static function overran(TestId $test, Seconds $limit): self
     {
         return new self(sprintf(self::OVERRAN, $test->value(), $limit->text()), Unreported::reason(), $test);
+    }
+
+    /** Why a mutant timed out where a stream stopped a child of it past its limit in this test. */
+    public static function overranStreamed(TestId $test): self
+    {
+        return new self(sprintf(self::OVERRAN_STREAMED, $test->value()), Unreported::reason(), $test);
     }
 
     /** This reason, saying first that the mutant's kill is inferred from that of this mutant, which subsumes it. */

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
+use NightWorksIO\MutationGate\Adapter\Process\Forked;
+use NightWorksIO\MutationGate\Adapter\Process\Running;
 use NightWorksIO\MutationGate\Cli\Flow\HandedEach;
 use NightWorksIO\MutationGate\Cli\Flow\HandedWhole;
 use NightWorksIO\MutationGate\Cli\Flow\Handoff;
@@ -192,7 +194,7 @@ it('cannot hand the shards a whole map it cannot write', function () use ($makeP
 it('hands the whole map a child wrote beside the readying, byte for byte as the plan writes it itself', function () use ($makePlan, $makeMap): void {
     $forked = Scratch::directory();
     $itself = Scratch::directory();
-    $whole = HandedWhole::begun(Directory::at($forked), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL);
+    $whole = HandedWhole::begun(Directory::at($forked), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL, Forked::besideTheGate(...));
 
     $handed = new Handoff(Directory::at($forked), HandedMaps::limits())->write($makePlan(), $makeMap(), KillHistory::none(), Unplaced::map(), whole: $whole);
     new Handoff(Directory::at($itself), HandedMaps::limits())->write($makePlan(), $makeMap(), KillHistory::none(), Unplaced::map());
@@ -202,10 +204,34 @@ it('hands the whole map a child wrote beside the readying, byte for byte as the 
         ->toBe(file_get_contents(sprintf('%s/.mutation-gate/coverage/map.json.gz', $itself)));
 })->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
 
+it('has a child write the whole map while the plan goes on, before it is asked what the writing came to', function () use ($makeMap): void {
+    $project = Scratch::directory();
+    $file = sprintf('%s/.mutation-gate/coverage/map.json.gz', $project);
+    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL, Forked::besideTheGate(...));
+
+    for ($look = 0; $look < 400 && ! is_file($file); $look++) {
+        Running::awaitAny(Seconds::of(0.025));
+        clearstatcache();
+    }
+
+    expect(is_file($file))->toBeTrue()
+        ->and($whole->left())->toEqual(Written::to('.mutation-gate/coverage/map.json.gz'));
+})->skip(fn(): bool => ! Forking::isAvailable(), 'The process cannot fork.');
+
+it('writes the whole map itself, once asked, where no child could be forked for it', function () use ($makeMap): void {
+    $project = Scratch::directory();
+    $file = sprintf('%s/.mutation-gate/coverage/map.json.gz', $project);
+    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL, NotGiven::value(...));
+    $before = is_file($file);
+
+    expect($whole->left())->toEqual(Written::to($file))
+        ->and([$before, is_file($file)])->toBe([false, true]);
+});
+
 it('removes the whole map a child wrote where the runner could not ready the map every shard opens on', function () use ($makePlan, $makeMap): void {
     $project = Scratch::directory();
     $unready = CannotJudge::because('The runner could not ready it.');
-    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL);
+    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL, Forked::besideTheGate(...));
 
     expect(new Handoff(Directory::at($project), HandedMaps::limits())->write($makePlan(), $makeMap(), KillHistory::none(), Unplaced::map(), opened: $unready, whole: $whole))
         ->toBe($unready)
@@ -215,7 +241,7 @@ it('removes the whole map a child wrote where the runner could not ready the map
 it('writes the whole map itself where its child wrote none, and says why it cannot either', function () use ($makePlan, $makeMap): void {
     $project = Scratch::directory();
     Scratch::write($project, '.mutation-gate/coverage/map.json.gz/blocked', '');
-    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL);
+    $whole = HandedWhole::begun(Directory::at($project), $makeMap(), Unplaced::map(), NotGiven::value(), Gzip::LEVEL, Forked::besideTheGate(...));
 
     expect(new Handoff(Directory::at($project), HandedMaps::limits())->write($makePlan(), $makeMap(), KillHistory::none(), Unplaced::map(), whole: $whole))
         ->toEqual(CannotJudge::because(

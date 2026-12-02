@@ -52,6 +52,9 @@ enum RecordEvent: string
      */
     case Silent = 'silent';
 
+    /** A stream stopped a child of a mutant past its limit in this test, which decided the mutant as timed out. */
+    case Overran = 'child-overran';
+
     /** A mutant's own process had loaded the original file before Pest put the mutant in its place. */
     case Preloaded = 'preloaded';
 
@@ -78,6 +81,9 @@ enum RecordEvent: string
 
     /** A split stream judged the mutant whose copy Pest serves for it, against its own unmutated stream (ADR-0117). */
     case Streamed = 'streamed';
+
+    /** A split stream judged the mutant in its second pass, forking it at every covering test (ADR-0196, ADR-0230). */
+    case SecondPass = 'second-pass';
 
     /**
      * No test of the run's part of the test files covers the mutant, and

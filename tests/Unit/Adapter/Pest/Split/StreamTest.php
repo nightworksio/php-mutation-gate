@@ -818,3 +818,55 @@ it('falls back on the whole test that began holding a writable file where the st
         ['parent', null, 'T::later'],
     ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('falls back for a test whose own PHP process ran, as the mark it left says once the test ends, and for no test that left none', function (): void {
+    [, $results] = streamedApart(['sites' => []], <<<'PHP'
+        Stream::began('T::spawns');
+        touch((string) getenv(ServedChildren::SPAWNED));
+        Stream::ended();
+        Stream::began('T::alone');
+        Stream::ended();
+        Stream::finished();
+        PHP);
+
+    expect($results)->toBe([
+        ['k' => 'fallback', 't' => 'T::spawns'],
+        ['k' => 'parent', 't' => 'T::spawns', 'p' => true],
+        ['k' => 'parent', 't' => 'T::alone', 'p' => true],
+    ]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('decides the site of a mutant a child killed once a test ends after it, so its schema calls the switch there no more', function (): void {
+    [$said, $results] = streamedApart(['sites' => ['f1' => [1 => ['m1', '', []], 2 => ['m2', '', []]]], 'floor' => 10, 'longest' => 10], <<<'PHP'
+        Stream::began('T::kills');
+
+        if (SchemaSwitch::is('f1', 1)) {
+            Stream::failed();
+            Stream::ended();
+        }
+
+        Stream::ended();
+        usleep(500_000);
+        Stream::began('T::after');
+        Stream::ended();
+        echo json_encode(SchemaSwitch::$live);
+        Stream::finished();
+        PHP);
+
+    expect($said)->toBe('{"f1":{"2":true}}')
+        ->and(streamFields($results, 'k', 't'))->toContain(['child', 'T::kills']);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('lifts the guard of every schema while the stream boots the application, and puts it back once it has booted', function (): void {
+    $while = [];
+    $after = [];
+
+    streamedLines(['sites' => ['money' => ['1' => ['mutant-a', '', []]]]], static function () use (&$while, &$after): void {
+        Stream::booting(booting: true);
+        $while = SchemaSwitch::$live;
+        Stream::booting(booting: false);
+        $after = SchemaSwitch::$live;
+    });
+
+    expect([$while, $after])->toBe([[], ['money' => [1 => true]]]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');

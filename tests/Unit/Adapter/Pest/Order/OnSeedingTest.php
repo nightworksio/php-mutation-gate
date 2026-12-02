@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Pest\Order\OnSeeding;
+use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\Orders;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use Pest\Mutate\Event\Events\TestSuite\StartMutationSuite;
 
+beforeEach(function (): void {
+    GateEnvironment::clear();
+});
+
 afterEach(function (): void {
+    GateEnvironment::restore();
     Scratch::sweep();
 });
 

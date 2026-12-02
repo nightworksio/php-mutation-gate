@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use function array_filter;
+use function array_values;
+
 use Closure;
 use NightWorksIO\MutationGate\Adapter\Console\ConsoleReport;
 use NightWorksIO\MutationGate\Core\Analysis\Checkable;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\Settings;
+use NightWorksIO\MutationGate\Core\Config\Toggle;
 use NightWorksIO\MutationGate\Core\Control\Control;
 use NightWorksIO\MutationGate\Core\Control\ControlRuns;
 use NightWorksIO\MutationGate\Core\Control\Controls;
@@ -70,29 +74,55 @@ final readonly class PartedRuns
     }
 
     /**
+     * The runs of the first round of these heavy mutants' parts in a pool
+     * this wide: what each waits on, and the parts ahead filling the pool,
+     * so they can run beside the invocation's controls (ADR-0201); none
+     * under `timeouts.heavyBeside` off.
+     *
+     * @return list<Control>
+     */
+    public function firstRound(HeavyMutants $heavy, ProcessCount $pool): array
+    {
+        return $this->settings->toggles()->on(Toggle::TimeoutsHeavyBeside)
+            ? [...$heavy->asked(), ...$heavy->ahead($this->slots($pool))]
+            : [];
+    }
+
+    /**
      * These mutants, each heavy one judged by its parts, round after round in
-     * a pool this wide; or why a round cannot judge.
+     * a pool this wide; or why a round cannot judge. A run found already,
+     * beside the invocation's controls, is taken as found and not run again.
      *
      * @param Closure(non-empty-list<Control>, list<Control>): array{ControlRuns|CannotJudge, Controls} $ran what each
      *     run of a round, those waited on and those ahead, found, and those the time left had no room for
      */
-    public function judged(Mutants $mutants, HeavyMutants $heavy, ProcessCount $pool, Closure $ran): Mutants|CannotJudge
-    {
-        $slots = $this->settings->triage()->heavy()->fills() ? $pool : ProcessCount::single();
+    public function judged(
+        Mutants $mutants,
+        HeavyMutants $heavy,
+        ProcessCount $pool,
+        Closure $ran,
+        ControlRuns|NotGiven $already = new NotGiven(),
+    ): Mutants|CannotJudge {
+        $found = $already instanceof ControlRuns ? $already : ControlRuns::none();
+        $slots = $this->slots($pool);
         $asked = [...$heavy->asked()];
+        $unfound = static fn(Control $control): bool => ! $found->holds($control);
 
         while ($asked !== []) {
             foreach ($heavy->progress($slots) as $progress) {
                 $this->log->say(sprintf(self::SAID, $progress));
             }
 
-            [$runs, $left] = $ran($asked, $heavy->ahead($slots));
+            $waiting = array_values(array_filter($asked, $unfound));
+            [$runs, $left] = $waiting === []
+                ? [ControlRuns::none(), Controls::none()]
+                : $ran($waiting, array_values(array_filter($heavy->ahead($slots), $unfound)));
 
             if ($runs instanceof CannotJudge) {
                 return $runs;
             }
 
-            $heavy = $heavy->after($runs, $left);
+            $heavy = $heavy->after($found->and($runs), $left);
             $asked = [...$heavy->asked()];
         }
 
@@ -119,6 +149,12 @@ final readonly class PartedRuns
         }
 
         return $request;
+    }
+
+    /** The places a round of heavy mutants' parts takes in a pool this wide: all of it under `timeouts.heavyFill`. */
+    private function slots(ProcessCount $pool): ProcessCount
+    {
+        return $this->settings->triage()->heavy()->fills() ? $pool : ProcessCount::single();
     }
 
     /** The file of each test the runner places, as a request tells its runner. */

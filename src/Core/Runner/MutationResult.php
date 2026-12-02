@@ -60,19 +60,14 @@ final readonly class MutationResult
 
     /**
      * This result of a run its deadline stopped: each mutant the run never
-     * told of unjudged by the deadline, before its own run finished.
+     * told of, and each it told of as survived, unjudged by the deadline,
+     * before its own run finished. A kill stands: a test failed to make it.
+     * A survival does not: a child the stop ended reads as a test that
+     * passed, as one a crash ended does (ADR-0330).
      */
     public function stoppedAtDeadline(): self
     {
-        $left = [];
-
-        foreach ($this->mutants as $mutant) {
-            $left = $mutant->status() === MutantStatus::Unjudged && $mutant->reason() instanceof Unreported
-                ? [...$left, $mutant->unjudged(OutOfTime::BeforeRunning)]
-                : $left;
-        }
-
-        return $this->withMutants($this->mutants->replacing(Mutants::of(...$left)));
+        return $this->leaving(OutOfTime::BeforeRunning);
     }
 
     /**
@@ -84,16 +79,7 @@ final readonly class MutationResult
      */
     public function crashed(): self
     {
-        $left = [];
-
-        foreach ($this->mutants as $mutant) {
-            $untold = $mutant->status() === MutantStatus::Unjudged && $mutant->reason() instanceof Unreported;
-            $left = $untold || $mutant->status() === MutantStatus::Survived
-                ? [...$left, $mutant->unjudged(OutOfTime::Crashed)]
-                : $left;
-        }
-
-        return $this->withMutants($this->mutants->replacing(Mutants::of(...$left)));
+        return $this->leaving(OutOfTime::Crashed);
     }
 
     /** Whether a crash left any of its mutants unjudged. */
@@ -230,5 +216,20 @@ final readonly class MutationResult
     public function skipped(): int
     {
         return $this->skipped;
+    }
+
+    /** This result, each mutant the run never told of, and each it told of as survived, unjudged for this reason. */
+    private function leaving(OutOfTime $why): self
+    {
+        $left = [];
+
+        foreach ($this->mutants as $mutant) {
+            $untold = $mutant->status() === MutantStatus::Unjudged && $mutant->reason() instanceof Unreported;
+            $left = $untold || $mutant->status() === MutantStatus::Survived
+                ? [...$left, $mutant->unjudged($why)]
+                : $left;
+        }
+
+        return $this->withMutants($this->mutants->replacing(Mutants::of(...$left)));
     }
 }

@@ -163,6 +163,37 @@ it('holds the new code to its floor, as a pull request is held, where a run sinc
         ->and($run->output)->not->toContain("New code\n");
 });
 
+it('holds a push to its new code alone where newCode.alone says so, as its pull request will be, running the units that hold it and none beside them', function (
+    string $config,
+    int $code,
+    bool $alone,
+) use ($floored, $pushed): void {
+    $changed = new ChangeSourceFake(
+        Revision::ref(Flows::REMOTE),
+        Changes::of(Change::modified(Path::of('src/Money.php'), Lines::of(Line::of(16), Line::of(21)))),
+        [Revision::workingTree()->name() => Flows::FILES, Flows::REMOTE => Flows::FILES, Flows::MAIN => Flows::FILES],
+    );
+    $composition = FlowCommands::reading(
+        $floored(90.0),
+        FlowCommands::project($config),
+        ScriptedRunner::fixture(),
+        new ProofStoreFake(),
+        Flows::ci(),
+        Variables::of([]),
+        RepositoryFake::onMain(Revision::ref(Flows::HEAD)),
+        $changed,
+    );
+
+    $ran = FlowCommands::handed(prePushIn($composition), $pushed());
+
+    expect($ran->code)->toBe($code)
+        ->and(str_contains($ran->output, 'Held to its new code alone, the run judges the units that hold it and none beside them'))->toBe($alone)
+        ->and($ran->output)->toContain("New code\n");
+})->with([
+    'alone' => ['"newCode": {"floor": 0, "alone": true}', 0, true],
+    'with its trees, as by default' => ['"newCode": {"floor": 0}', 1, false],
+]);
+
 it('judges once for each base the pushed refs are read since', function () use ($composed, $pushed): void {
     $input = implode("\n", [$pushed(), $pushed(), $pushed(str_repeat('0', 40))]);
 

@@ -61,8 +61,9 @@ final class OwnRuns
 
 
     /**
-     * @var array<string, Seconds|Overrun> the silence limit each own run was stopped at, or the test that ran past
-     *                                    its own limit, by the mutated copy it ran on
+     * @var array<string, Seconds|Overrun|TestId> the silence limit each own run was stopped at, the test that ran
+     *                                           past its own limit, or the test a stream stopped a child in, by the
+     *                                           mutated copy
      */
     private array $silent = [];
 
@@ -110,9 +111,10 @@ final class OwnRuns
 
     /**
      * The silence limit the own runs on this mutated copy were stopped at, or
-     * the test of them that ran past its own limit; none where they were not.
+     * the test of them that ran past its own limit, or the test a stream
+     * stopped a child of the mutant in; none where they were not.
      */
-    public function silenceOf(string $mutated): Seconds|Overrun|NotGiven
+    public function silenceOf(string $mutated): Seconds|Overrun|TestId|NotGiven
     {
         return array_key_exists($mutated, $this->silent) ? $this->silent[$mutated] : NotGiven::value();
     }
@@ -175,14 +177,22 @@ final class OwnRuns
         $this->exhausted[$this->mutatedIn($record)] = WrittenBytes::read($record->field(RecordField::Bytes->value));
     }
 
-    /** @throws NotInShape */
+    /**
+     * That an own run was stopped at its silence limit or where a test ran
+     * past its own, or that a stream stopped a child of the mutant in a test.
+     *
+     * @throws NotInShape
+     */
     public function silent(Node $record): void
     {
-        $seconds = Seconds::of($this->secondsIn($record));
         $test = $record->field(RecordField::Test->value);
-        $this->silent[$this->mutatedIn($record)] = $test->isPresent()
-            ? Overrun::of(TestId::of($test->text()), $seconds)
-            : $seconds;
+        $streamed = $record->field(RecordField::Event->value)->text() === RecordEvent::Overran->value;
+
+        $this->silent[$this->mutatedIn($record)] = match (true) {
+            $streamed => TestId::of($test->text()),
+            $test->isPresent() => Overrun::of(TestId::of($test->text()), Seconds::of($this->secondsIn($record))),
+            default => Seconds::of($this->secondsIn($record)),
+        };
     }
 
     /**

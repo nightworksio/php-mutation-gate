@@ -156,7 +156,8 @@ function fixturesShards(int $units, float $learned, float $opening): int|string
     $config = json_decode((string) file_get_contents(Checkout::at('mutation-gate.json')), associative: true, flags: JSON_THROW_ON_ERROR);
     $config = is_array($config) ? $config : [];
     $shards = $config['shards'] ?? [];
-    $config['shards'] = [...is_array($shards) ? $shards : [], 'seconds' => 600, 'jobLimit' => '340m'];
+    $kept = array_diff_key(is_array($shards) ? $shards : [], ['target' => true]);
+    $config['shards'] = [...$kept, 'seconds' => 600, 'jobLimit' => '340m'];
     $cut = FlowOptions::configuredCut(Configs::settings(json_encode($config, JSON_THROW_ON_ERROR)))
         ->opening(Seconds::of($opening));
     $root = Package::at(Path::root());

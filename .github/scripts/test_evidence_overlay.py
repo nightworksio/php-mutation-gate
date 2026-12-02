@@ -1,5 +1,6 @@
 import contextlib
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,9 @@ class OverlayTest(unittest.TestCase):
             self.assertEqual(evidence_overlay.main(["evidence_overlay.py", "earlier"]), 2)
 
 
+UNREAD = 'if [ "${READ}" = failure ] || [ -z "$(ls -A "${RUNNER_TEMP}/evidence/attempt" 2>/dev/null)" ]; then'
+
+
 def steps() -> list:
     """Each step of the evidence action, as its keys and their values, those under `with` by their own keys."""
     found = []
@@ -85,22 +89,26 @@ class ActionTest(unittest.TestCase):
     def reads(self) -> list:
         return [step for step in steps() if step.get("pattern") == "evidence-*"]
 
-    def test_a_read_github_does_not_serve_is_tried_again_after_a_longer_wait_each_time_and_the_last_fails_the_job(self):
+    def test_a_read_that_fails_or_finds_nothing_is_tried_again_after_a_longer_wait_each_time_and_the_last_fails_the_job(self):
         every = steps()
         reads = self.reads()
-        waits = []
+        text = ACTION.read_text(encoding="utf-8")
+        asked = "always()"
 
         for earlier, later in zip(reads, reads[1:]):
-            failed = f"steps.{earlier['id']}.outcome == 'failure'"
             between = every[every.index(earlier) + 1 : every.index(later)]
+            again = f"steps.{between[0]['id']}.outputs.again == 'true'"
             self.assertEqual(earlier.get("continue-on-error"), "true")
-            self.assertEqual(later.get("if"), failed)
-            self.assertEqual([step.get("if") for step in between], [failed])
-            waits.append(int(between[0]["run"].removeprefix("sleep ")))
+            self.assertEqual([step.get("if") for step in between], [asked])
+            self.assertEqual(between[0].get("READ"), "${{ steps.%s.outcome }}" % earlier["id"])
+            self.assertEqual(later.get("if"), again)
+            asked = again
 
         self.assertNotIn("if", reads[0])
         self.assertNotIn("continue-on-error", reads[-1])
-        self.assertEqual(waits, [5, 10, 20])
+        self.assertEqual(re.findall(r"^ +sleep (\d+)$", text, re.M), ["5", "10", "20"])
+        self.assertEqual(text.count(UNREAD), 3)
+        self.assertEqual(text.count('echo "again=true" >> "${GITHUB_OUTPUT}"'), 3)
 
     def test_a_rerun_of_the_gathering_job_alone_reads_every_job_s_evidence_as_the_first_attempt_left_it(self):
         uses = [step.get("uses", "") for step in steps()]

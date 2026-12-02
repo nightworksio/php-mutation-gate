@@ -35,6 +35,12 @@ final readonly class StreamPace
     ) {
     }
 
+    /** The pace with the parent's deadline on and every other part as it stands. */
+    public static function paced(): self
+    {
+        return new self(on: true);
+    }
+
     /** The slowdown a stream started in the place of one stopped at this slowdown starts at. */
     public function after(float $stopped): float
     {

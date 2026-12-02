@@ -19,6 +19,7 @@ use NightWorksIO\MutationGate\Core\Baseline\Lowering;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\CannotTell;
 use NightWorksIO\MutationGate\Core\Change\JudgedCommit;
+use NightWorksIO\MutationGate\Core\Ci\CiRun;
 use NightWorksIO\MutationGate\Core\Ci\RunOn;
 use NightWorksIO\MutationGate\Core\Config\Improvement;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
@@ -40,6 +41,7 @@ use NightWorksIO\MutationGate\Core\Plan\Proving;
 use NightWorksIO\MutationGate\Core\Plan\StreamWall;
 use NightWorksIO\MutationGate\Core\Proof\Agreement;
 use NightWorksIO\MutationGate\Core\Proof\GateRelease;
+use NightWorksIO\MutationGate\Core\Proof\JudgingRun;
 use NightWorksIO\MutationGate\Core\Proof\LastRun;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Writing;
@@ -177,9 +179,10 @@ final readonly class Judging
             RunTimes::read($this->adapters->project->read(RunTimes::file())),
         );
         $judged = $this->adapters->changes->judged($plan->commit());
+        $outputs = $this->settings->effective()->output()->reports()->outputs();
         $verdict = $assessed->verdict->withAccount(
             $this->accounted($plan, $assessed, $timings->spent())
-                ->withTimings($timings)
+                ->withTimings(RunCosts::onto($timings, $outputs, $results, $assessed->verdict))
                 ->withProvenance(VerdictProvenance::of($this->adapters, $this->setup, $this->settings, $judged)),
         );
         $recorded = $this->recorded($plan, $results, $assessed, $verdict, $judged);
@@ -188,8 +191,7 @@ final readonly class Judging
             return $recorded;
         }
 
-        $reports = $this->settings->effective()->output()->reports();
-        $verdict = $verdict->withAccount($reports->outputs()->said($verdict->account()));
+        $verdict = $verdict->withAccount($outputs->said($verdict->account()));
         $report = EncodedReport::of($verdict);
         $reported = new Judged(
             $verdict,
@@ -580,17 +582,22 @@ final readonly class Judging
         $at = Instant::at($this->setup->clock->now());
         $run = RunName::of($this->adapters->environment, $at, $plan->base())->profiled($plan->briefing()->profile());
         $unjudged = $verdict->trees()->mutants()->counts()->number(MutantJudgement::Unjudged);
-        $passing = Passed::of($plan->commit(), $this->settings->ci()->check(), 0)
+        $passing = Passed::of($plan->commit(), $this->settings->ci()->check(), $assessed->ownScopeUnits->count())
             ->takingOwnScope($assessed->ownScopeUnits)
             ->passedAt($at)
-            ->judgedBy(GateRelease::of($this->setup->gate));
+            ->judgedBy(GateRelease::of($this->setup->gate))
+            ->judgedIn(JudgingRun::of(
+                $plan->briefing()->inputs()->digest(),
+                CiRun::urlIn($this->adapters->environment),
+                whole: $plan->considered()->carried()->count() + $plan->considered()->carriedOwn()->count() === 0,
+            ));
         $passed = match (true) {
             $verdict->judgement() !== Judgement::Passed => CannotTell::because(self::FAILED),
             $unjudged > 0 => CannotTell::because(self::UNJUDGED),
             $verdict->trees()->sample()->isDrawn() => CannotTell::because(self::SAMPLED),
             $this->adapters->isSecurityOnly() => CannotTell::because(self::SECURITY_ONLY),
             $this->adapters->isSuiteOnly() => CannotTell::because(self::SUITE_ONLY),
-            $plan->briefing()->isOnOwnScopeCoverage() => $passing->onOwnScopeCoverage(),
+            $plan->briefing()->inputs()->isOnOwnScopeCoverage() => $passing->onOwnScopeCoverage(),
             default => $passing,
         };
         $lastRun = $judged instanceof JudgedCommit

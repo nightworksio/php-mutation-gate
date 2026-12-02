@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Coverage;
 
-use function array_filter;
+use function array_key_exists;
 
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\NotGiven;
-use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 
@@ -75,18 +74,50 @@ final readonly class Remeasured
     private static function staying(CoverageMap $kept, TestIds $again, TestIds $held, Paths|NotGiven $changed): array
     {
         $lines = [];
+        $measuredAgain = self::idsOf($again);
+        $stillHeld = self::idsOf($held);
 
         foreach ($kept->lines() as $line) {
             $unchanged = $changed instanceof Paths && ! $changed->has($line->file());
-            $staying = array_filter(
-                [...$line],
-                static fn(string $test): bool => ! $again->has(TestId::of($test))
-                    || ($unchanged && $held->has(TestId::of($test))),
-            );
+            $staying = self::left([...$line], $measuredAgain, $unchanged ? $stillHeld : []);
             $lines[] = CoveredLine::of($line->file(), $line->line(), ...$staying);
         }
 
         return $lines;
+    }
+
+    /**
+     * The tests of a line that stay on it: each not measured again, and each
+     * measured again that is kept.
+     *
+     * @param  list<string>        $tests
+     * @param  array<string, true> $again
+     * @param  array<string, true> $kept
+     * @return list<string>
+     */
+    private static function left(array $tests, array $again, array $kept): array
+    {
+        $left = [];
+
+        foreach ($tests as $test) {
+            if (! array_key_exists($test, $again) || array_key_exists($test, $kept)) {
+                $left[] = $test;
+            }
+        }
+
+        return $left;
+    }
+
+    /** @return array<string, true> these tests' ids, each a key */
+    private static function idsOf(TestIds $tests): array
+    {
+        $ids = [];
+
+        foreach ($tests as $test) {
+            $ids[$test->value()] = true;
+        }
+
+        return $ids;
     }
 
     /** @return list<TimedTest> how long each test of a map took, but for these, where the map timed it */

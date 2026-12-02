@@ -99,7 +99,7 @@ it('marks nothing where the change moved a setting that affects results or decid
     'what reaches everything' => ['{"runner": "pest", "trees": [{"path": "src"}], "reach": {"everything": ["bootstrap/**"]}}'],
     'the check whose proofs it reads' => ['{"runner": "pest", "trees": [{"path": "src"}], "ci": {"check": "other"}}'],
     'the default branch' => ['{"runner": "pest", "trees": [{"path": "src"}], "ci": {"defaultBranch": "develop"}}'],
-    'trusting merged pull requests' => ['{"runner": "pest", "trees": [{"path": "src"}], "ci": {"trustMergedPullRequests": true}}'],
+    'reusing identical verdicts' => ['{"runner": "pest", "trees": [{"path": "src"}], "reuse": {"identical": "off"}}'],
     'the paths proofs ignore' => ['{"runner": "pest", "trees": [{"path": "src"}], "proofs": {"ignore": ["docs/**"]}}'],
     'the proof store' => ['{"runner": "pest", "trees": [{"path": "src"}], "proofs": {"store": {"use": "directory", "with": {"path": "elsewhere"}}}}'],
     'kept coverage' => ['{"runner": "pest", "trees": [{"path": "src"}], "coverage": {"incremental": false}}'],
@@ -138,6 +138,21 @@ it('names the file the baseline is committed in as the config file decided it at
         ->and($config->baselineAt(Missing::at(Path::of('mutation-gate.json')), Path::of('moved.json')))
         ->toEqual(Path::of('mutation-gate.baseline.json'))
         ->and($config->baselineAt(Contents::of('{"runner": 5}'), Path::of('moved.json')))
+        ->toBeInstanceOf(Invalid::class);
+});
+
+it('names the baseline file of a base whose config file is refused only for keys this gate does not know, from its text', function () use ($deciding): void {
+    [, $config] = $deciding('{"runner": "pest", "baseline": {"path": "moved.json"}}');
+
+    expect($config->baselineAt(Contents::of('{"runner": "pest", "gone": true, "baseline": {"path": "floors.json"}}'), Path::of('moved.json')))
+        ->toEqual(Path::of('floors.json'))
+        ->and($config->baselineAt(Contents::of('{"runner": "pest", "gone": true, "sampling": {"alsoGone": 1}}'), Path::of('moved.json')))
+        ->toEqual(Path::of('mutation-gate.baseline.json'))
+        ->and($config->baselineAt(Contents::of('{"runner": "pest", "samplings": {}, "baseline": {"path": "floors.json"}}'), Path::of('moved.json')))
+        ->toEqual(Path::of('floors.json'))
+        ->and($config->baselineAt(Contents::of('{"runner": "pest", "gone": true, "baseline": {"path": ""}}'), Path::of('moved.json')))
+        ->toBeInstanceOf(Invalid::class)
+        ->and($config->baselineAt(Contents::of('{"runner": 5, "gone": true, "baseline": {"path": "floors.json"}}'), Path::of('moved.json')))
         ->toBeInstanceOf(Invalid::class);
 });
 

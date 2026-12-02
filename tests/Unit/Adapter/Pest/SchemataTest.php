@@ -276,3 +276,22 @@ it('makes its mutants with no schema asked for, and restores what the run asked,
     'schemata asked for' => ['1'],
     'nothing asked' => [''],
 ]);
+
+it('puts each switch behind its guard only where the gate says to guard them', function (string|false $told, bool $guarded): void {
+    $root = Scratch::directory();
+    $code = "<?php\n\nreturn 1 + 2;\n";
+    $plus = generatedNode($code, Plus::class);
+    $mutation = Mutations::mutation('/p/src/Money.php', 'first', 3);
+    putenv($told === false ? GateVariable::SwitchGuard->value : sprintf('%s=%s', GateVariable::SwitchGuard->value, $told));
+
+    Schemata::sited($mutation, $plus, new Minus($plus->left, $plus->right));
+    Schemata::written('', $code, sprintf('%s/mutations', $root));
+    $schema = (string) file_get_contents(Schemata::variablesOf($mutation)[GateVariable::Schema->value]);
+
+    expect(str_contains($schema, '::$live['))->toBe($guarded)
+        ->and($schema)->toContain('? (1 - 2) : (1 + 2)');
+})->with([
+    'told to' => ['1', true],
+    'told not to' => ['0', false],
+    'told nothing' => [false, false],
+]);

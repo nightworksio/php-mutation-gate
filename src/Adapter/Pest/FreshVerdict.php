@@ -68,11 +68,14 @@ final readonly class FreshVerdict
     private const string CONTROL_FAILS
         = 'Its fresh Pest run failed with no test named, and the same run with the file unmutated fails too.';
 
+    /**
+     * @param bool|NotGiven $vouched whether an unmutated run has vouched for a kill no test is named for; not
+     *                               given of every other verdict
+     */
     private function __construct(
         private MutantStatus|Reason $verdict,
         private TestIds $killers,
-        private bool $unnamed,
-        private bool $vouched,
+        private bool|NotGiven $vouched,
         private TestIds $order,
     ) {
     }
@@ -96,8 +99,7 @@ final readonly class FreshVerdict
             count($killers) > 0 => new self(
                 MutantStatus::Killed,
                 $killers,
-                unnamed: false,
-                vouched: false,
+                vouched: NotGiven::value(),
                 order: JUnitFailures::upToLastOf($log, $killers),
             ),
             $ran->succeeded() && JUnitFailures::passed($log) > 0 => self::judged(MutantStatus::Survived),
@@ -106,7 +108,6 @@ final readonly class FreshVerdict
                 => new self(
                     MutantStatus::Killed,
                     TestIds::none(),
-                    unnamed: true,
                     vouched: false,
                     order: TestIds::none(),
                 ),
@@ -114,10 +115,16 @@ final readonly class FreshVerdict
         };
     }
 
+    /** Whether it is a kill a covering test is named for. */
+    public function killsByName(): bool
+    {
+        return $this->verdict === MutantStatus::Killed && $this->vouched instanceof NotGiven;
+    }
+
     /** Whether it is a kill no test is named for that no unmutated run has vouched for yet. */
     public function needsControl(): bool
     {
-        return $this->unnamed && ! $this->vouched;
+        return $this->vouched === false;
     }
 
     /**
@@ -133,7 +140,6 @@ final readonly class FreshVerdict
             $control->succeeded() => new self(
                 MutantStatus::Killed,
                 TestIds::none(),
-                unnamed: true,
                 vouched: true,
                 order: TestIds::none(),
             ),
@@ -176,7 +182,7 @@ final readonly class FreshVerdict
     public function evidence(Ran $ran): Evidence
     {
         return match (true) {
-            $this->unnamed && $this->vouched => Evidence::none()->withEnded(Ended::ofRun($ran))->vouched(),
+            $this->vouched === true => Evidence::none()->withEnded(Ended::ofRun($ran))->vouched(),
             count($this->order) > 0 => Evidence::none()->takingOrder($this->order),
             default => Evidence::none(),
         };
@@ -184,12 +190,12 @@ final readonly class FreshVerdict
 
     private static function judged(MutantStatus $status): self
     {
-        return new self($status, TestIds::none(), unnamed: false, vouched: false, order: TestIds::none());
+        return new self($status, TestIds::none(), vouched: NotGiven::value(), order: TestIds::none());
     }
 
     private static function unjudged(Reason $reason): self
     {
-        return new self($reason, TestIds::none(), unnamed: false, vouched: false, order: TestIds::none());
+        return new self($reason, TestIds::none(), vouched: NotGiven::value(), order: TestIds::none());
     }
 
     /** Why a run that failed with no test failing judged nothing, with what Pest said, where it said anything. */

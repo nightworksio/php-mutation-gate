@@ -80,6 +80,7 @@ use NightWorksIO\MutationGate\Adapter\Psalm\Psalm;
 use NightWorksIO\MutationGate\Adapter\Runtime\CapDirectory;
 use NightWorksIO\MutationGate\Adapter\Runtime\SystemGauge;
 use NightWorksIO\MutationGate\Adapter\S3\BucketLedger;
+use NightWorksIO\MutationGate\Adapter\Serve\ServedProgress;
 use NightWorksIO\MutationGate\Adapter\Testo\Installation as TestoInstallation;
 use NightWorksIO\MutationGate\Adapter\Testo\TestoFramework;
 use NightWorksIO\MutationGate\Cli\Config\KeyedStore;
@@ -128,7 +129,11 @@ final readonly class FirstParty implements Extension
         $environment = Variables::of(getenv());
         $clock = new SystemClock();
         $gauge = new SystemGauge(SystemGauge::MEMINFO, self::HERE);
-        $saying = Saying::on(KeptLog::over(ErrorOutputLog::onErrorOutput()), $clock, $gauge);
+        $saying = Saying::on(
+            KeptLog::over(ServedProgress::orOn(ErrorOutputLog::onErrorOutput())),
+            $clock,
+            $gauge,
+        );
         $processes = new LocalProcesses($clock, $saying);
         $public = new PublicBucket(HttpClient::create());
         $s3 = $this->keyed(BuiltinStore::S3, BucketLedger::fromOptions(...), $public->s3(...), $environment);

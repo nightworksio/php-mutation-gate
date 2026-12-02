@@ -16,6 +16,7 @@ use NightWorksIO\MutationGate\Core\Config\SlowdownCarry;
 use NightWorksIO\MutationGate\Core\Config\StreamChildren;
 use NightWorksIO\MutationGate\Core\Config\StreamJudging;
 use NightWorksIO\MutationGate\Core\Config\StreamWork;
+use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Test\TestPart;
 
 use function sprintf;
@@ -38,6 +39,8 @@ final readonly class StreamSettings
 
     private const string OFF = '0';
 
+    private StreamPace $pace;
+
     private function __construct(
         private bool $enabled,
         private int|StreamChildren $children,
@@ -52,8 +55,9 @@ final readonly class StreamSettings
         private StreamJudging $judging = StreamJudging::Whole,
         private bool $fallbackOwnRun = true,
         private bool $coveringOnly = true,
-        private StreamPace $pace = new StreamPace(on: true),
+        StreamPace|NotGiven $pace = new NotGiven(),
     ) {
+        $this->pace = $pace instanceof StreamPace ? $pace : StreamPace::paced();
     }
 
     public static function off(): self
@@ -78,7 +82,7 @@ final readonly class StreamSettings
         bool $killerStreams = false,
         bool $bootOnce = false,
         bool $reconnect = true,
-        StreamPace $pace = new StreamPace(on: true),
+        StreamPace|NotGiven $pace = new NotGiven(),
     ): self {
         if (! $enabled) {
             return self::off();
@@ -113,11 +117,7 @@ final readonly class StreamSettings
 
         return new self(
             getenv(GateVariable::Split->value) === self::ON,
-            match (true) {
-                is_numeric($children) => max(1, (int) $children),
-                $children === StreamChildren::Cores->value => StreamChildren::Cores,
-                default => 1,
-            },
+            StreamChildren::told($children),
             getenv(GateVariable::SplitChangeCheck->value) !== self::OFF,
             getenv(GateVariable::SplitKillersFirst->value) !== self::OFF,
             TestPartVariable::read(getenv(GateVariable::SplitPart->value)),

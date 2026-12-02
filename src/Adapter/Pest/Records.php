@@ -28,6 +28,7 @@ use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\Overrun;
+use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Time\Unmeasured;
 
@@ -186,9 +187,10 @@ final class Records
 
     /**
      * The silence limit a patched run stopped the mutant's own run at, or the
-     * test of it that ran past its own limit; none where it did neither.
+     * test of it that ran past its own limit, or the test a stream stopped a
+     * child of it in; none where it did none of these.
      */
-    public function silenceOf(PlannedMutant $mutant): Seconds|Overrun|NotGiven
+    public function silenceOf(PlannedMutant $mutant): Seconds|Overrun|TestId|NotGiven
     {
         return $this->runs->silenceOf($mutant->mutated()->value());
     }
@@ -288,12 +290,13 @@ final class Records
             RecordEvent::Preloaded,
             RecordEvent::Unfiltered,
             RecordEvent::Streamed,
+            RecordEvent::SecondPass,
             RecordEvent::Unreached,
             RecordEvent::OwnedPart,
             RecordEvent::OtherPart => $this->runs->marked($record, $event),
             RecordEvent::Narrowed => $this->runs->narrowed($record),
             RecordEvent::Limited => $this->runs->limited($record),
-            RecordEvent::Silent => $this->runs->silent($record),
+            RecordEvent::Silent, RecordEvent::Overran => $this->runs->silent($record),
             RecordEvent::Ran => $this->runs->ran($record),
             RecordEvent::Arguments => $this->runs->startedWith($record),
             RecordEvent::Ordered => $this->orders->ordered($record),

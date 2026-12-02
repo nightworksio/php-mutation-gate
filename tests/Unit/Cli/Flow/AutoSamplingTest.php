@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Cli\Flow\Mode;
 use NightWorksIO\MutationGate\Cli\Flow\Planning;
 use NightWorksIO\MutationGate\Cli\Flow\Workspace;
+use NightWorksIO\MutationGate\Config\NewCode;
 use NightWorksIO\MutationGate\Config\Sampling;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Change;
@@ -21,6 +22,7 @@ use NightWorksIO\MutationGate\Core\Plan\Plan;
 use NightWorksIO\MutationGate\Core\Proof\Scope;
 use NightWorksIO\MutationGate\Core\Reach\Reason;
 use NightWorksIO\MutationGate\Core\Runner\CoverageRun;
+use NightWorksIO\MutationGate\Core\Sample\Candidate;
 use NightWorksIO\MutationGate\Core\Sample\Sample;
 use NightWorksIO\MutationGate\Core\Test\WholeSuite;
 use NightWorksIO\MutationGate\Core\Unit\Unit;
@@ -198,3 +200,45 @@ it('refuses, sampling nothing, a pull request whose new code it cannot tell', fu
 
     expect($planned instanceof CannotJudge ? $planned->why() : '')->toStartWith('A pull request\'s or merge group\'s new code is judged against');
 });
+
+it('runs, held to its new code alone, the units that hold new code and none beside them, and says why', function (Closure $mode, Closure $settings, bool $proposed) use ($plan, $changing, $reasonsOf, $pullRequest): void {
+    $ports = $proposed ? [$changing('src/Money.php'), $pullRequest()] : [$changing('src/Money.php')];
+    $ran = $mode();
+    $set = $settings();
+    assert($ran instanceof Mode && $set instanceof Settings);
+    $planned = $plan($ran, $set, ...$ports);
+    $sample = $planned instanceof Plan ? $planned->considered()->sample() : Sample::none();
+    $left = array_map(static fn(Candidate $unit): string => $unit->unit()->path()->value(), [...$sample->unsampled()]);
+    $held = array_values(array_filter([...$sample->unsampled()], static fn(Candidate $unit): bool => $unit->unit()->path()->value() === 'src/Held.php'));
+
+    expect($sample->isDrawn())->toBeTrue()
+        ->and([...$sample->sampled()])->toBe([])
+        ->and($left)->toBe(['src/Held.php', 'src/Sum.php'])
+        ->and(array_map(static fn(Candidate $unit): int => $unit->mutants(), $held))->toBe([0])
+        ->and($reasonsOf($planned))->toContain('Held to its new code alone, the run judges the units that hold it and none beside them (ADR-0337).')
+        ->and(implode(' ', $reasonsOf($planned)))->not->toContain('sampling.auto');
+})->with([
+    'a pull request where newCode.alone is on' => [
+        fn(): Mode => Mode::full(),
+        fn(): Settings => Flows::settings(NewCode::heldAlone(), Sampling::auto(1)),
+        true,
+    ],
+    'a run whose mode says so, as pre-push does, on no pull request' => [
+        fn(): Mode => Mode::since(Flows::MAIN)->sampledByItself(newCodeOnly: true),
+        fn(): Settings => Flows::settings(),
+        false,
+    ],
+]);
+
+it('runs every unit it would, held to its trees too, where newCode.alone is off or the run is no pull request\'s', function (Closure $settings, bool $proposed) use ($plan, $changing, $reasonsOf, $pullRequest): void {
+    $ports = $proposed ? [$changing('src/Money.php'), $pullRequest()] : [$changing('src/Money.php')];
+    $set = $settings();
+    assert($set instanceof Settings);
+    $planned = $plan(Mode::full(), $set, ...$ports);
+
+    expect($planned instanceof Plan ? $planned->considered()->sample() : $planned)->toEqual(Sample::none())
+        ->and(implode(' ', $reasonsOf($planned)))->not->toContain('Held to its new code alone');
+})->with([
+    'a pull request where it is off' => [fn(): Settings => Flows::settings(NewCode::heldWithTheTrees()), true],
+    'the default branch where it is on' => [fn(): Settings => Flows::settings(NewCode::heldAlone()), false],
+]);
