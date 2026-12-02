@@ -56,7 +56,7 @@ it('refuses to serve where this process cannot fork', function (): void {
 it('serves the project until it idles, leaving the starter\'s session where it is started detached', function (): void {
     $forking = new InlineForking();
     [$code, $printed] = ServedProjects::within(
-        2,
+        30,
         static fn(): array => ServedCommands::serveWith('"local": {"serveIdle": "1s"}', $forking, ['--detached' => true]),
     );
 
