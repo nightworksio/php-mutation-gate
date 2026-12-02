@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\GitHub\ArtifactAccess;
+use NightWorksIO\MutationGate\Adapter\GitHub\ProgressArtifacts;
+use NightWorksIO\MutationGate\Adapter\GitHub\ProgressReport;
 use NightWorksIO\MutationGate\Adapter\GitHub\ProgressReporter;
+use NightWorksIO\MutationGate\Adapter\GitHub\RunArtifacts;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\OwnEnd;
 use NightWorksIO\MutationGate\Adapter\Process\ErrorOutputLog;
 use NightWorksIO\MutationGate\Adapter\Process\KeptLog;
@@ -23,12 +26,14 @@ use NightWorksIO\MutationGate\Core\Runner\Forking;
 use NightWorksIO\MutationGate\Core\Runner\ProcessListing;
 use NightWorksIO\MutationGate\Core\Runner\ProcessLog;
 use NightWorksIO\MutationGate\Core\Runner\RunningProcesses;
+use NightWorksIO\MutationGate\Core\Runner\Signal;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Written;
 use NightWorksIO\MutationGate\Tests\Support\GaugeFake;
 use NightWorksIO\MutationGate\Tests\Support\Listed;
 use NightWorksIO\MutationGate\Tests\Support\RuntimeToken;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
+use Psr\Clock\ClockInterface;
 
 afterEach(function (): void {
     putenv(ProcessLog::KEPT);
@@ -85,6 +90,56 @@ $reporter = static fn(string $calls, Seconds $every, ArtifactAccess|CannotJudge|
     $grace === false ? Seconds::of(10) : $grace,
 );
 
+/**
+ * The reporter's loop run in this process, its clock telling these times one
+ * after another and stopping it as it tells the last; a look past the last
+ * fails the test.
+ */
+$looping = static function (string $file, Seconds $every, int $gate, float ...$times) use ($listed): void {
+    $clock = new class (...$times) implements ClockInterface {
+        private int $looks = 0;
+
+        /** @var list<float> */
+        private readonly array $times;
+
+        public function __construct(float ...$times)
+        {
+            $this->times = array_values($times);
+        }
+
+        public function now(): DateTimeImmutable
+        {
+            $time = $this->times[$this->looks] ?? throw new LogicException('the loop looked at the clock after it was stopped');
+            $this->looks++;
+
+            if ($this->looks === count($this->times)) {
+                new LiveProcesses()->signalledUnspared((int) getmypid(), Signal::Terminate);
+            }
+
+            return new DateTimeImmutable(sprintf('@%.2F', $time));
+        }
+    };
+    $service = ArtifactAccess::of(RuntimeToken::scoped('Actions.Results:run-1:job-7'), 'https://results.example/');
+    $reached = RunArtifacts::of($service, progressExchange($file));
+    assert($reached instanceof RunArtifacts);
+    $async = pcntl_async_signals(enable: false);
+
+    try {
+        ProgressReporter::report(
+            $every,
+            $reached,
+            $clock,
+            $gate,
+            static fn(RunArtifacts $artifacts): ProgressArtifacts => ProgressArtifacts::of($artifacts, Digest::of('abc'), 1, ShardId::of(3)),
+            ProgressReport::of(3, GaugeFake::silent(), sprintf('%s/said', Scratch::directory())),
+            $listed(),
+        );
+    } finally {
+        pcntl_signal(SIGTERM, SIG_DFL);
+        pcntl_async_signals($async);
+    }
+};
+
 $calls = static function (string $file, string $until): array {
     for ($look = 0; $look < 1200 && (!is_file($file) || !str_contains((string) file_get_contents($file), $until)); $look++) {
         Running::awaitAny(Seconds::of(0.025));
@@ -138,6 +193,27 @@ it('leaves its progress once until the next is due, and sleeps between its looks
     expect(substr_count($all, 'CreateArtifact'))->toBe(1)
         ->and($spent() - $before)->toBeLessThan(1.0);
 })->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter forks');
+
+it('reports in the process it is called in: at once, again once each next is due, napping between its looks, and deletes the last once stopped', function () use ($looping): void {
+    $file = sprintf('%s/calls', Scratch::directory());
+    $started = hrtime(as_number: true);
+    $looping($file, Seconds::of(0.05), posix_getppid(), 100.0, 100.0, 100.01, 100.06, 100.07, 100.08);
+    $napped = (hrtime(as_number: true) - $started) / 1e9;
+    $all = (string) file_get_contents($file);
+
+    expect(substr_count($all, 'CreateArtifact'))->toBe(2)
+        ->and($all)->toContain('"name":"mutation-gate-progress-abc-1-3-1"', '"name":"mutation-gate-progress-abc-1-3-2"')
+        ->and(substr_count($all, 'DeleteArtifact'))->toBe(2)
+        ->and(substr(trim($all), (int) strrpos(trim($all), "\n") + 1))->toStartWith('DeleteArtifact')
+        ->and($napped)->toBeGreaterThan(0.15);
+})->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter is signalled');
+
+it('reports nothing in a process whose parent is not the gate', function () use ($looping): void {
+    $file = sprintf('%s/calls', Scratch::directory());
+    $looping($file, Seconds::of(0.05), 0, 100.0, 100.0);
+
+    expect(is_file($file))->toBeFalse();
+})->skip(fn(): bool => ! Forking::isAvailable(), 'the reporter is signalled');
 
 it('leaves no progress without a service, with a progress of nothing, or where the token names no run', function (ArtifactAccess|CannotJudge|NotGiven $service, Seconds $every) use ($reporter): void {
     $file = sprintf('%s/calls', Scratch::directory());

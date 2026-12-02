@@ -173,43 +173,15 @@ final readonly class ProgressReporter
         $this->stopped();
     }
 
-    private function stopped(): self
-    {
-        if ($this->reporter instanceof NotGiven) {
-            return $this->letGo();
-        }
-
-        [$reporter, $processes] = $this->reporter;
-        $spared = SparedProcesses::toldOr($this->told(), $processes);
-        $spared->signal($reporter, Signal::Terminate);
-        $ended = static fn(): bool => pcntl_waitpid($reporter, $status, WNOHANG) !== 0;
-        Polling::wait($this->grace, $ended, usleep(...));
-
-        if (! $ended() && $spared->signal($reporter, Signal::Kill)) {
-            pcntl_waitpid($reporter, $status);
-        }
-
-        return $this->letGo();
-    }
-
-    private function letGo(): self
-    {
-        putenv(ProcessLog::KEPT);
-
-        if (is_file($this->said)) {
-            unlink($this->said);
-        }
-
-        return $this;
-    }
-
     /**
      * The reporter's loop: a report left at once and then every so long,
      * until the gate is gone or stops it; stopped, it deletes what it left.
+     * The process it runs in is the reporter the gate forked, whose parent
+     * is the gate.
      *
      * @param Closure(RunArtifacts): ProgressArtifacts $artifacts
      */
-    private static function report(
+    public static function report(
         Seconds $every,
         RunArtifacts $reached,
         ClockInterface $clock,
@@ -240,6 +212,36 @@ final readonly class ProgressReporter
         if ($stopped) {
             $left->clear();
         }
+    }
+
+    private function stopped(): self
+    {
+        if ($this->reporter instanceof NotGiven) {
+            return $this->letGo();
+        }
+
+        [$reporter, $processes] = $this->reporter;
+        $spared = SparedProcesses::toldOr($this->told(), $processes);
+        $spared->signal($reporter, Signal::Terminate);
+        $ended = static fn(): bool => pcntl_waitpid($reporter, $status, WNOHANG) !== 0;
+        Polling::wait($this->grace, $ended, usleep(...));
+
+        if (! $ended() && $spared->signal($reporter, Signal::Kill)) {
+            pcntl_waitpid($reporter, $status);
+        }
+
+        return $this->letGo();
+    }
+
+    private function letGo(): self
+    {
+        putenv(ProcessLog::KEPT);
+
+        if (is_file($this->said)) {
+            unlink($this->said);
+        }
+
+        return $this;
     }
 
     /** What the gate's own process was told it spares; nothing where it was told none. */
