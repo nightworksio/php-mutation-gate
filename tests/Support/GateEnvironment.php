@@ -10,6 +10,7 @@ use function getenv;
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
 use NightWorksIO\MutationGate\Core\Runner\ChildVariable;
+use NightWorksIO\MutationGate\Core\Runner\IniScan;
 
 use function putenv;
 use function sprintf;
@@ -32,6 +33,8 @@ final class GateEnvironment
             ...array_map(static fn(ChildVariable $variable): string => $variable->value, ChildVariable::cases()),
             Recorder::MUTANT,
             Recorder::MUTATED,
+            IniScan::KEPT,
+            IniScan::ADDED,
         ];
     }
 

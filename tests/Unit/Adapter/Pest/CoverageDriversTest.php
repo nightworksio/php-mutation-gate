@@ -8,6 +8,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Core\Runner\IniScan;
 use NightWorksIO\MutationGate\Core\Runner\Withheld;
 use NightWorksIO\MutationGate\Core\Runner\Withholding;
+use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\PestCases;
 use Symfony\Component\Process\Process;
 
@@ -24,6 +25,14 @@ function pcovEnabledIn(array $variables): string
 }
 
 /** @param array<string, string> $set */
+beforeEach(function (): void {
+    GateEnvironment::clear();
+});
+
+afterEach(function (): void {
+    GateEnvironment::restore();
+});
+
 it('turns pcov off under pest.pcovOff by an ini file scanned after what the command scans, and leaves it wherever the streams record with it', function (bool $pcovOff, bool $xdebugOff, bool $withPcov, array $set): void {
     $at = PestCases::project();
     $command = Command::of('php')->with([IniScan::VARIABLE => '/etc/php.d']);
@@ -81,6 +90,24 @@ it('leaves pcov on in Pest\'s own mutation process, which refuses to mutate with
         GateVariable::PcovOff->value => sprintf('%s/pcov-off', $at->workspace()),
         'XDEBUG_MODE' => 'off',
     ])->and($on->mutating($command)->environment())->toBe([IniScan::VARIABLE => '/etc/php.d']);
+});
+
+it('starts Pest\'s own mutation process scanning what PHP scanned before a run it is started in turned pcov off', function (): void {
+    $at = PestCases::project();
+    $inside = Command::of('php')->with(IniScan::adding('/run/pcov-off', [IniScan::VARIABLE => '/etc/php.d']));
+    $unset = Command::of('php')->with(IniScan::adding('/run/pcov-off', []));
+    $on = CoverageDrivers::of(PestCases::drivenBy(pcovOff: false, xdebugOff: false), recordsWithPcov: false, project: $at);
+    $off = CoverageDrivers::of(PestCases::drivenBy(pcovOff: true, xdebugOff: false), recordsWithPcov: false, project: $at);
+
+    $restored = [IniScan::KEPT => false, IniScan::ADDED => false];
+
+    expect($on->mutating($inside)->environment())->toBe([IniScan::VARIABLE => '/etc/php.d', ...$restored])
+        ->and($on->mutating($unset)->environment())->toBe([IniScan::VARIABLE => false, ...$restored])
+        ->and($off->mutating($inside)->environment())->toBe([
+            IniScan::VARIABLE => '/etc/php.d',
+            ...$restored,
+            GateVariable::PcovOff->value => sprintf('%s/pcov-off', $at->workspace()),
+        ]);
 });
 
 it('tells Pest\'s own mutation process the globs whose tests keep pcov, one to a line, where it turns pcov off, and none otherwise', function (): void {
