@@ -145,9 +145,6 @@ final readonly class Patch
     private const string PRUNED_SHIPS = <<<'PHP'
             private function ignoredByMutantId(Mutation $mutation): bool
             {
-                if ($this->mutantId === null) {
-                    return true;
-                }
         PHP;
 
     private const string PRUNED_BECOMES = <<<'PHP'
@@ -165,9 +162,6 @@ final readonly class Patch
                     return false;
                 }
 
-                if ($this->mutantId === null) {
-                    return true;
-                }
         PHP;
 
     private const string WATCH_SHIPS = <<<'PHP'
