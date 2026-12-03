@@ -388,6 +388,18 @@ it('cuts the test files into as many parts as the shards asked for, and keeps do
         ->and($parts(Cut::bySize(10, Seconds::of(0.0), 20)->cut($work, $makeSrc())))->toBe([[1, 1]]);
 });
 
+it('shares the opening run between the shards of a test-file cut, and charges it whole to each shard of any other cut', function () use ($weighed, $makeSrc): void {
+    $one = Workload::of($weighed('src/A.php', 1000.0));
+    $many = Workload::of(...array_map(static fn(int $at): Weighed => $weighed(sprintf('src/U%d.php', $at), 50.0), range(1, 20)));
+    $count = static fn(Cut $cut, Workload $work): int => ($made = $cut->cut($work, $makeSrc())) instanceof Shards ? count($made) : 0;
+    $byTarget = static fn(): Cut => Cut::toTarget(Seconds::of(100.0), Seconds::of(10.0), 20)->cuttingAt(1.0);
+
+    expect($count($byTarget()->cuttingTestFiles()->opening(Seconds::of(200.0)), $one))->toBe(14)
+        ->and($count($byTarget()->cuttingTestFiles()->opening(Seconds::of(0.0)), $one))->toBe(12)
+        ->and($count($byTarget()->opening(Seconds::of(200.0)), $many))->toBe(4)
+        ->and($count($byTarget()->opening(Seconds::of(0.0)), $many))->toBe(10);
+});
+
 it('cuts a pulling run into items of about the item\'s length, consecutive items listed for one shard', function () use ($weighed, $makeSrc): void {
     $work = Workload::of(
         $weighed('src/A.php', 300.0),
