@@ -80,4 +80,20 @@ enum MutantStatus: string
     {
         return $this === self::TimedOut || $this === self::Skipped;
     }
+
+    /** Whether the run spent work on the mutant, reaching a verdict rather than never running it (ADR-0341). */
+    public function ran(): bool
+    {
+        return match ($this) {
+            self::Killed,
+            self::KilledByStaticAnalysis,
+            self::Survived,
+            self::Uncovered,
+            self::TimedOut,
+            self::Errored,
+            self::OutOfMemory,
+            self::FailsUnmutated => true,
+            self::Unjudged, self::IgnoredByMarker, self::Skipped, self::Equivalent, self::NotReached => false,
+        };
+    }
 }

@@ -57,6 +57,10 @@ final readonly class MutantTimes
     /** How much of a shard's time a mutant weighs: its own duration, or the time the tests covering it took. */
     public static function weightOf(Mutant $mutant, CoverageMap $coverage): float
     {
+        if (! $mutant->status()->ran()) {
+            return 0.0;
+        }
+
         $duration = $mutant->duration();
 
         if ($duration instanceof Seconds) {

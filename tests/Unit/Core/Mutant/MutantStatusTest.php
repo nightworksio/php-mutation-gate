@@ -44,3 +44,21 @@ it('knows a mutant that let the change through: it survived, no test covered it,
     'failing unmutated' => [MutantStatus::FailsUnmutated, false],
     'not reached in a shard\'s part' => [MutantStatus::NotReached, false],
 ]);
+
+it('says whether the run spent work on a mutant', function (MutantStatus $status, bool $ran): void {
+    expect($status->ran())->toBe($ran);
+})->with([
+    'killed' => [MutantStatus::Killed, true],
+    'killed by static analysis' => [MutantStatus::KilledByStaticAnalysis, true],
+    'survived' => [MutantStatus::Survived, true],
+    'uncovered' => [MutantStatus::Uncovered, true],
+    'timed out' => [MutantStatus::TimedOut, true],
+    'errored' => [MutantStatus::Errored, true],
+    'out of memory' => [MutantStatus::OutOfMemory, true],
+    'failing unmutated' => [MutantStatus::FailsUnmutated, true],
+    'unjudged' => [MutantStatus::Unjudged, false],
+    'ignored by a marker' => [MutantStatus::IgnoredByMarker, false],
+    'skipped' => [MutantStatus::Skipped, false],
+    'equivalent' => [MutantStatus::Equivalent, false],
+    'not reached in a shard\'s part' => [MutantStatus::NotReached, false],
+]);

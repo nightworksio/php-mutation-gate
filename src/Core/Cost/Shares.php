@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Cost;
 
+use function array_column;
 use function array_sum;
 use function count;
 
@@ -18,13 +19,16 @@ use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Unit\Units;
 
 /**
- * What a finished shard teaches: the time it spent mutating, shared among its
- * units in proportion to their mutants' durations. Mutants run side by side,
- * so their durations add up to a multiple of the time the runner was held,
- * and the share turns them back into runner time. A mutant with no duration
- * of its own, as every mutant of Infection's is, stands in with the time the
- * tests covering its line took. Where nothing was timed at all, the units
- * share the time equally.
+ * What a finished shard teaches: the time it spent mutating, shared among the
+ * units whose mutants it ran, in proportion to those mutants' durations.
+ * Mutants run side by side, so their durations add up to a multiple of the
+ * time the runner was held, and the share turns them back into runner time. A
+ * mutant with no duration of its own, as every mutant of Infection's is,
+ * stands in with the time the tests covering its line took. A unit none of
+ * whose mutants ran, because its part of the test files reached none or the
+ * budget ran out first, learns nothing from the shard (ADR-0341). Where
+ * nothing that ran was timed at all, the units that ran share the time
+ * equally.
  *
  * @internal
  */
@@ -32,19 +36,21 @@ final readonly class Shares
 {
     public static function of(Units $units, Mutants $mutants, CoverageMap $coverage, Measurement $measured): Timings
     {
-        $weights = [];
+        $ran = [];
 
-        foreach ($units as $at => $unit) {
-            $weights[$at] = self::weightOf($unit->path(), $mutants, $coverage);
+        foreach ($units as $unit) {
+            if (self::ranAny($unit->path(), $mutants)) {
+                $ran[] = [$unit->path(), self::weightOf($unit->path(), $mutants, $coverage)];
+            }
         }
 
-        $total = array_sum($weights);
+        $total = array_sum(array_column($ran, 1));
         $timings = [];
 
-        foreach ($units as $at => $unit) {
-            $share = $total > 0.0 ? $weights[$at] / $total : 1 / count($weights);
+        foreach ($ran as [$path, $weight]) {
+            $share = $total > 0.0 ? $weight / $total : 1 / count($ran);
             $timings[] = Timing::of(
-                $unit->path(),
+                $path,
                 Seconds::of($measured->spent()->seconds() * $share),
                 $measured->runner(),
                 $measured->at(),
@@ -52,6 +58,17 @@ final readonly class Shares
         }
 
         return Timings::of(...$timings);
+    }
+
+    private static function ranAny(Path $unit, Mutants $mutants): bool
+    {
+        foreach ($mutants as $mutant) {
+            if (self::isOf($mutant, $unit) && $mutant->status()->ran()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function weightOf(Path $unit, Mutants $mutants, CoverageMap $coverage): float
