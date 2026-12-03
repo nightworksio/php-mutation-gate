@@ -136,14 +136,75 @@ it('stands in for a mutant that spans lines with the time of the tests of every 
         ->toEqual(Timings::of($timing('src/A.php', 45.0), $timing('src/B.php', 15.0)));
 });
 
-it('shares the time equally where nothing was timed', function () use ($makeMeasured, $mutant, $timing): void {
+it('shares the time equally among the units that ran where nothing was timed', function () use (
+    $makeMeasured,
+    $mutant,
+    $timing,
+): void {
     $measured = $makeMeasured();
 
     $units = Units::of(Unit::file(Path::of('src/A.php')), Unit::file(Path::of('src/B.php')));
-    $mutants = Mutants::of($mutant('src/A.php', 1, Unmeasured::duration()));
+    $mutants = Mutants::of(
+        $mutant('src/A.php', 1, Unmeasured::duration()),
+        $mutant('src/B.php', 1, Unmeasured::duration()),
+    );
 
     expect(Shares::of($units, $mutants, CoverageMap::of(), $measured))
         ->toEqual(Timings::of($timing('src/A.php', 30.0), $timing('src/B.php', 30.0)));
+});
+
+it('teaches nothing to a unit none of whose mutants ran', function (MutantStatus $never) use (
+    $makeMeasured,
+    $mutant,
+    $timing,
+): void {
+    $measured = $makeMeasured();
+    $unran = Mutant::of(
+        MutantId::hash(Path::of('src/B.php'), 'Plus', '-1', 0),
+        '1',
+        Location::of(Path::of('src/B.php'), Line::of(1), Line::of(1)),
+        Mutation::of('Plus', MutatorFamily::Arithmetic, '-1'),
+        $never,
+        Seconds::of(40.0),
+    );
+
+    $units = Units::of(Unit::file(Path::of('src/A.php')), Unit::file(Path::of('src/B.php')));
+    $mutants = Mutants::of($mutant('src/A.php', 1, Seconds::of(2.0)), $unran);
+
+    expect(Shares::of($units, $mutants, CoverageMap::of(), $measured))
+        ->toEqual(Timings::of($timing('src/A.php', 60.0)));
+})->with([
+    'unjudged' => MutantStatus::Unjudged,
+    'not reached' => MutantStatus::NotReached,
+    'skipped' => MutantStatus::Skipped,
+    'ignored by a marker' => MutantStatus::IgnoredByMarker,
+    'equivalent' => MutantStatus::Equivalent,
+]);
+
+it('gives a unit with a mutant that ran no share for its mutants that did not', function () use (
+    $makeMeasured,
+    $mutant,
+    $timing,
+): void {
+    $measured = $makeMeasured();
+    $unjudged = Mutant::of(
+        MutantId::hash(Path::of('src/A.php'), 'Plus', '-2', 0),
+        '2',
+        Location::of(Path::of('src/A.php'), Line::of(2), Line::of(2)),
+        Mutation::of('Plus', MutatorFamily::Arithmetic, '-2'),
+        MutantStatus::Unjudged,
+        Seconds::of(90.0),
+    );
+
+    $units = Units::of(Unit::file(Path::of('src/A.php')), Unit::file(Path::of('src/B.php')));
+    $mutants = Mutants::of(
+        $mutant('src/A.php', 1, Seconds::of(1.0)),
+        $unjudged,
+        $mutant('src/B.php', 1, Seconds::of(3.0)),
+    );
+
+    expect(Shares::of($units, $mutants, CoverageMap::of(), $measured))
+        ->toEqual(Timings::of($timing('src/A.php', 15.0), $timing('src/B.php', 45.0)));
 });
 
 it('counts a mutant in a file under a held path for that path, and no file that only starts like it', function () use (
