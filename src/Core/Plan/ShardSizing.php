@@ -40,7 +40,7 @@ final readonly class ShardSizing
         private int $most,
         private bool $exact,
         private Seconds|Absent $target,
-        private Seconds $overhead,
+        private ShardOverhead $overhead,
         private float $workPerOverhead = self::WORK_PER_OVERHEAD,
         private Seconds|Absent $jobLimit = new Absent(),
         private float $scale = 1.0,
@@ -53,19 +53,37 @@ final readonly class ShardSizing
     /** Shards of about this size each, each set up in this overhead, at most this many of them. */
     public static function bySize(Seconds $size, Seconds $overhead, int $most): self
     {
-        return new self($size, $most, exact: false, target: Absent::setting(), overhead: $overhead);
+        return new self(
+            $size,
+            $most,
+            exact: false,
+            target: Absent::setting(),
+            overhead: ShardOverhead::of($overhead),
+        );
     }
 
     /** As many shards as fit their overhead and share of the cost into a target wall time, at most this many. */
     public static function toTarget(Seconds $target, Seconds $overhead, int $most): self
     {
-        return new self(Absent::setting(), $most, exact: false, target: $target, overhead: $overhead);
+        return new self(
+            Absent::setting(),
+            $most,
+            exact: false,
+            target: $target,
+            overhead: ShardOverhead::of($overhead),
+        );
     }
 
     /** Exactly this many shards. */
     public static function exactly(int $count): self
     {
-        return new self(Absent::setting(), $count, exact: true, target: Absent::setting(), overhead: Seconds::none());
+        return new self(
+            Absent::setting(),
+            $count,
+            exact: true,
+            target: Absent::setting(),
+            overhead: ShardOverhead::of(Seconds::none()),
+        );
     }
 
     /** Whether the count was asked for, so the cut makes exactly the most there may be. */
@@ -148,15 +166,18 @@ final readonly class ShardSizing
         return $this->exact ? $this : $this->pooledAt($this->most, $limit);
     }
 
-    /** This sizing, each shard's overhead this much longer. */
-    public function opening(Seconds $run): self
+    /**
+     * This sizing, each shard's overhead this opening run longer; its shards
+     * share it where each opens on its own part of the test files (ADR-0340).
+     */
+    public function opening(Seconds $run, bool $shared): self
     {
         return new self(
             $this->size,
             $this->most,
             $this->exact,
             $this->target,
-            Seconds::of($this->overhead->seconds() + $run->seconds()),
+            $shared ? $this->overhead->opening($run)->sharedOut() : $this->overhead->opening($run),
             $this->workPerOverhead,
             $this->jobLimit,
             $this->scale,
@@ -297,7 +318,7 @@ final readonly class ShardSizing
     private function room(): float
     {
         return $this->jobLimit instanceof Seconds
-            ? ($this->jobLimit->seconds() - $this->overhead->seconds()) * $this->scale
+            ? ($this->jobLimit->seconds() - $this->overhead->whole()) * $this->scale
             : 0.0;
     }
 
@@ -332,8 +353,8 @@ final readonly class ShardSizing
      */
     private function sizeToFit(Seconds $target, float $cost): float
     {
-        $room = ($target->seconds() - $this->overhead->seconds()) * $this->scale;
-        $count = $room > 0.0 ? ceil($cost / $room) : $this->most;
+        $room = ($target->seconds() - $this->overhead->fixed()) * $this->scale;
+        $count = $room > 0.0 ? ceil(($cost + $this->overhead->shared() * $this->scale) / $room) : $this->most;
 
         return $cost / max(1, min($count, $this->most));
     }

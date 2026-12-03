@@ -128,7 +128,9 @@ final readonly class Cut
     /** This cut, where each shard's runner first spends this long on its opening run. */
     public function opening(Seconds $run): self
     {
-        return new self($this->sizing->opening($run), $this->testParts, $this->item, $this->heldWhole);
+        $sizing = $this->sizing->opening($run, $this->testParts);
+
+        return new self($sizing, $this->testParts, $this->item, $this->heldWhole);
     }
 
     /**

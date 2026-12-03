@@ -104,7 +104,9 @@ final readonly class PlannedShards
         $opened = [];
 
         foreach ($shards as $shard) {
-            $opened[] = $shard->estimated($shard->estimate()->opening($opening));
+            $part = $shard->testPart();
+            $share = Seconds::of($opening->seconds() / $part->parts());
+            $opened[] = $shard->estimated($shard->estimate()->opening($share));
         }
 
         return Shards::of(...$opened);

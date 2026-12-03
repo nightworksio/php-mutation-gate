@@ -24,11 +24,11 @@ use NightWorksIO\MutationGate\Core\Time\Seconds;
 final readonly class ShardOverheads
 {
     /** @param float $scale how many seconds of the cost a second of a shard's wall time holds */
-    private function __construct(private Seconds $overhead, private float $workPerOverhead, private float $scale)
+    private function __construct(private ShardOverhead $overhead, private float $workPerOverhead, private float $scale)
     {
     }
 
-    public static function of(Seconds $overhead, float $workPerOverhead, float $scale): self
+    public static function of(ShardOverhead $overhead, float $workPerOverhead, float $scale): self
     {
         return new self($overhead, $workPerOverhead, $scale);
     }
@@ -89,15 +89,18 @@ final readonly class ShardOverheads
      */
     private function mostWorth(PackageWork $package, int $count): int
     {
-        $least = $this->overhead->seconds() * $this->workPerOverhead * $this->scale;
+        $times = $this->workPerOverhead * $this->scale;
+        $least = $this->overhead->fixed() * $times;
 
-        return $least > 0.0 ? (int) floor($package->cost()->seconds() / $least) : $count;
+        return $least > 0.0
+            ? max(0, (int) floor(($package->cost()->seconds() - $this->overhead->shared() * $times) / $least))
+            : $count;
     }
 
     /** The minutes a package's jobs bill, cut into this many shards, each job's time rounded up to a whole minute. */
     private function billedAt(PackageWork $package, int $count): int
     {
-        $job = $this->overhead->seconds() + $package->cost()->seconds() / $count / $this->scale;
+        $job = $this->overhead->at($count) + $package->cost()->seconds() / $count / $this->scale;
 
         return $count * (int) ceil($job / Seconds::PER_MINUTE);
     }
