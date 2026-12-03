@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
-use function max;
-
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Change\Changes;
 use NightWorksIO\MutationGate\Core\Config\Settings;
@@ -107,7 +105,7 @@ final readonly class PlannedShards
 
         foreach ($shards as $shard) {
             $part = $shard->testPart();
-            $share = Seconds::of($opening->seconds() / max(1, $part->parts()));
+            $share = Seconds::of($opening->seconds() / $part->parts());
             $opened[] = $shard->estimated($shard->estimate()->opening($share));
         }
 
