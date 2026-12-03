@@ -170,7 +170,7 @@ final readonly class ShardSizing
      * This sizing, each shard's overhead this opening run longer; its shards
      * share it where each opens on its own part of the test files (ADR-0340).
      */
-    public function opening(Seconds $run, bool $shared = false): self
+    public function opening(Seconds $run, bool $shared): self
     {
         return new self(
             $this->size,

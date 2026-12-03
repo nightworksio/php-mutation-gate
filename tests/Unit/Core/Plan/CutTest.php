@@ -397,7 +397,8 @@ it('shares the opening run between the shards of a test-file cut, and charges it
     expect($count($byTarget()->cuttingTestFiles()->opening(Seconds::of(200.0)), $one))->toBe(14)
         ->and($count($byTarget()->cuttingTestFiles()->opening(Seconds::of(0.0)), $one))->toBe(12)
         ->and($count($byTarget()->opening(Seconds::of(200.0)), $many))->toBe(4)
-        ->and($count($byTarget()->opening(Seconds::of(0.0)), $many))->toBe(10);
+        ->and($count($byTarget()->opening(Seconds::of(0.0)), $many))->toBe(10)
+        ->and($count($byTarget()->cuttingTestFiles()->streamedOver(StreamWall::of(2, 1.0))->opening(Seconds::of(200.0)), $one))->toBe(8);
 });
 
 it('cuts a pulling run into items of about the item\'s length, consecutive items listed for one shard', function () use ($weighed, $makeSrc): void {
