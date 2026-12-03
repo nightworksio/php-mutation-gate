@@ -47,6 +47,8 @@ final readonly class InfectionSource
         '0.35.8' => '0.35.5',
         '0.35.9' => '0.35.9',
         '0.35.10' => '0.35.9',
+        '0.35.11' => '0.35.11',
+        '0.35.12' => '0.35.11',
     ];
 
     /** The file of include-interceptor the patch changes, relative to its source. */
