@@ -173,16 +173,18 @@ fn lives_as_long_as_its_child_or_until_idle() {
     };
 
     assert_eq!(serve(&with_child, 1), Ok(()));
+    let started = std::time::Instant::now();
     assert_eq!(
         serve(
             &Options {
-                idle: Some(Duration::from_millis(300)),
+                idle: Some(Duration::from_millis(900)),
                 ..options(root.clone())
             },
             1
         ),
         Ok(())
     );
+    assert!(started.elapsed() >= Duration::from_millis(900));
     assert!(
         serve(
             &Options {

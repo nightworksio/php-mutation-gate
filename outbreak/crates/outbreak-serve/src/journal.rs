@@ -60,6 +60,10 @@ pub struct Record {
 /// A record's bytes as a journal and a snapshot hold them; none where its payload is longer than `LONGEST`.
 #[must_use]
 pub fn written(record: &Record) -> Option<Vec<u8>> {
+    written_within(record, LONGEST)
+}
+
+fn written_within(record: &Record, longest: usize) -> Option<Vec<u8>> {
     let key = u32::try_from(record.key.len()).ok()?;
     let mut payload = Vec::with_capacity(1 + LENGTH + record.key.len() + record.value.len());
     payload.push(record.kind.byte());
@@ -67,7 +71,7 @@ pub fn written(record: &Record) -> Option<Vec<u8>> {
     payload.extend_from_slice(record.key.as_bytes());
     payload.extend_from_slice(&record.value);
 
-    if payload.len() > LONGEST {
+    if payload.len() > longest {
         return None;
     }
 
@@ -129,10 +133,14 @@ pub fn snapshot_read(bytes: &[u8]) -> Option<Vec<Record>> {
 }
 
 fn record_at(bytes: &[u8], at: usize) -> Option<(Record, usize)> {
+    record_within(bytes, at, LONGEST)
+}
+
+fn record_within(bytes: &[u8], at: usize, longest: usize) -> Option<(Record, usize)> {
     let length = u32::from_le_bytes(bytes.get(at..at + LENGTH)?.try_into().ok()?);
     let length = usize::try_from(length)
         .ok()
-        .filter(|length| *length <= LONGEST)?;
+        .filter(|length| *length <= longest)?;
     let sum = bytes.get(at + LENGTH..at + LENGTH + CHECK)?;
     let start = at + LENGTH + CHECK;
     let payload = bytes.get(start..start.checked_add(length)?)?;
@@ -158,7 +166,10 @@ fn check(payload: &[u8]) -> [u8; CHECK] {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, LONGEST, Record, check, journal, snapshot, snapshot_read, written};
+    use super::{
+        Kind, Record, check, journal, record_within, snapshot, snapshot_read, written,
+        written_within,
+    };
 
     fn proof(key: &str, value: &str) -> Record {
         Record {
@@ -223,10 +234,15 @@ mod tests {
         };
 
         assert_eq!(journal(&written(&forgotten).unwrap()), vec![forgotten]);
-        assert_eq!(written(&proof("a", &"x".repeat(LONGEST))), None);
+        assert_eq!(written_within(&proof("a", &"x".repeat(59)), 64), None);
 
-        let longest = proof("a", &"x".repeat(LONGEST - 6));
+        let longest = proof("a", &"x".repeat(58));
+        let bytes = written_within(&longest, 64).unwrap();
 
-        assert_eq!(journal(&written(&longest).unwrap()), vec![longest]);
+        assert_eq!(
+            record_within(&bytes, 0, 64).map(|(record, _)| record),
+            Some(longest)
+        );
+        assert_eq!(record_within(&bytes, 0, 63), None);
     }
 }
