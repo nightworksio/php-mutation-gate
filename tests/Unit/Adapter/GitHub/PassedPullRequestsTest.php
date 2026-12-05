@@ -852,7 +852,7 @@ function heldAndLent(Ledger|Unreadable $ledger): array
         return $units;
     };
 
-    return $ledger instanceof Ledger ? [$units($ledger->proofs()), $units($ledger->lent())] : [[], []];
+    return $ledger instanceof Ledger ? [$units($ledger->proofs()), $units($ledger->proven()->lent())] : [[], []];
 }
 
 it('reads the default branch\'s ledger with what the merged pull requests carry or lend it, and every other ledger as it is kept', function () use ($source): void {

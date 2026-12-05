@@ -29,6 +29,7 @@ use NightWorksIO\MutationGate\Core\Proof\LedgerFile;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\RunProfile;
 use NightWorksIO\MutationGate\Core\Proof\ScopeRuns;
@@ -232,8 +233,8 @@ it('holds the newest commit whose run judged every unit it considered, and reads
 
 it('holds the proofs another scope lends it apart from its own, through all it is told, and never writes them', function () use ($proof, $timing): void {
     $lent = Proofs::of($proof(str_repeat('c', 64), 'src/Lent.php'));
-    $ledger = Ledger::empty()->withProof($proof(str_repeat('a', 64), 'src/Money.php'))->lending($lent);
-    $other = Ledger::empty()->lending(Proofs::of($proof(str_repeat('d', 64), 'src/Other.php')));
+    $ledger = Ledger::empty()->withProven(Proven::none()->withProof($proof(str_repeat('a', 64), 'src/Money.php'))->lending($lent));
+    $other = Ledger::empty()->withProven(Proven::none()->lending(Proofs::of($proof(str_repeat('d', 64), 'src/Other.php'))));
     $told = $ledger
         ->withTimings(Timings::of($timing('src/Money.php', 1.0)))
         ->atBase(Digest::of(str_repeat('b', 64)))
@@ -244,10 +245,10 @@ it('holds the proofs another scope lends it apart from its own, through all it i
     $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
 
     expect($units($ledger->proofs()))->toBe(['src/Money.php'])
-        ->and($units($ledger->lent()))->toBe(['src/Lent.php'])
-        ->and($units($told->lent()))->toBe(['src/Lent.php'])
-        ->and($units($ledger->and($other)->lent()))->toBe(['src/Lent.php', 'src/Other.php'])
-        ->and($units($ledger->withoutProofs()->lent()))->toBe([])
-        ->and($units(Ledger::empty()->lent()))->toBe([])
-        ->and($units(LedgerFile::decode(LedgerFile::encode($ledger))->lent()))->toBe([]);
+        ->and($units($ledger->proven()->lent()))->toBe(['src/Lent.php'])
+        ->and($units($told->proven()->lent()))->toBe(['src/Lent.php'])
+        ->and($units($ledger->and($other)->proven()->lent()))->toBe(['src/Lent.php', 'src/Other.php'])
+        ->and($units($ledger->withProven(Proven::none())->proven()->lent()))->toBe([])
+        ->and($units(Ledger::empty()->proven()->lent()))->toBe([])
+        ->and($units(LedgerFile::decode(LedgerFile::encode($ledger))->proven()->lent()))->toBe([]);
 });

@@ -16,43 +16,33 @@ use NightWorksIO\MutationGate\Core\Subsumption\Subsumption;
  * What one scope has proved: its proofs, how long each unit took, the bases
  * the runs that wrote it keyed their units at, the most recent first, what it
  * holds of its runs ({@see ScopeRuns}), and what its runs learned beside its
- * proofs ({@see Learned}). Read, it may also hold proofs another scope's
- * passing run lends it, which prove a unit only where their key matches and
- * are never written with it (ADR-0198).
+ * proofs ({@see Learned}). What it proves, its own proofs and any another
+ * scope's passing run lends it, is {@see Proven}.
  */
 final readonly class Ledger
 {
     private function __construct(
-        private Proofs $proofs,
+        private Proven $proven,
         private Timings $timings,
         private Bases $bases,
         private ScopeRuns $runs,
         private Learned $learned,
-        private Proofs $lent,
     ) {
     }
 
     public static function empty(): self
     {
-        return new self(
-            Proofs::none(),
-            Timings::none(),
-            Bases::none(),
-            ScopeRuns::none(),
-            Learned::none(),
-            Proofs::none(),
-        );
+        return new self(Proven::none(), Timings::none(), Bases::none(), ScopeRuns::none(), Learned::none());
     }
 
     public function withProof(Proof $proof): self
     {
         return new self(
-            $this->proofs->with($proof),
+            $this->proven->withProof($proof),
             $this->timings,
             $this->bases,
             $this->runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -63,12 +53,11 @@ final readonly class Ledger
     public function withProofs(Proofs $proofs): self
     {
         return new self(
-            Proofs::of(...$this->proofs, ...$proofs),
+            $this->proven->withProofs($proofs),
             $this->timings,
             $this->bases,
             $this->runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -76,12 +65,23 @@ final readonly class Ledger
     public function withoutProof(Digest $key): self
     {
         return new self(
-            $this->proofs->without($key),
+            $this->proven->withoutProof($key),
             $this->timings,
             $this->bases,
             $this->runs,
             $this->learned,
-            $this->lent,
+        );
+    }
+
+    /** This ledger, proving what this proves, keeping all else it holds. */
+    public function withProven(Proven $proven): self
+    {
+        return new self(
+            $proven,
+            $this->timings,
+            $this->bases,
+            $this->runs,
+            $this->learned,
         );
     }
 
@@ -89,12 +89,11 @@ final readonly class Ledger
     public function withTimings(Timings $timings): self
     {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings->and($timings),
             $this->bases,
             $this->runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -102,12 +101,11 @@ final readonly class Ledger
     public function atBase(Digest $base): self
     {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings,
             $this->bases->seen($base),
             $this->runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -115,12 +113,11 @@ final readonly class Ledger
     public function withBases(Bases $bases): self
     {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings,
             $this->bases->and($bases),
             $this->runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -128,12 +125,11 @@ final readonly class Ledger
     public function withRuns(ScopeRuns $runs): self
     {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings,
             $this->bases,
             $runs,
             $this->learned,
-            $this->lent,
         );
     }
 
@@ -148,36 +144,28 @@ final readonly class Ledger
         KillHistory|AnalyserHistories|Survival|MutatorTallies|LimitHistory|Subsumption $learned,
     ): self {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings,
             $this->bases,
             $this->runs,
             $this->learned->with($learned),
-            $this->lent,
         );
     }
 
-    /** This ledger without its proofs, keeping all else it holds. */
-    public function withoutProofs(): self
-    {
-        return new self(Proofs::none(), $this->timings, $this->bases, $this->runs, $this->learned, Proofs::none());
-    }
-
     /**
-     * This ledger and another scope's, read together: this one's proofs first,
-     * so a key both prove keeps this one's, each unit's newest timing, this
-     * one's bases before the other's, what this one holds of its runs, and
-     * where both learned of the same thing, this one's.
+     * This ledger and another scope's, read together: what this one proves
+     * first, so a key both prove keeps this one's, each unit's newest timing,
+     * this one's bases before the other's, what this one holds of its runs,
+     * and where both learned of the same thing, this one's.
      */
     public function and(self $other): self
     {
         return new self(
-            Proofs::of(...$this->proofs, ...$other->proofs),
+            $this->proven->and($other->proven),
             $this->timings->and($other->timings),
             $this->bases->and($other->bases),
             $this->runs,
             $this->learned->and($other->learned),
-            Proofs::of(...$this->lent, ...$other->lent),
         );
     }
 
@@ -185,37 +173,23 @@ final readonly class Ledger
     public function keepingKillersIn(Paths $files): self
     {
         return new self(
-            $this->proofs,
+            $this->proven,
             $this->timings,
             $this->bases,
             $this->runs,
             $this->learned->keepingKillersIn($files),
-            $this->lent,
         );
     }
 
-    /** This ledger, also lent these proofs, which prove a unit only where their key matches; none is written. */
-    public function lending(Proofs $lent): self
+    /** What this ledger proves: its proofs, and those another scope's passing run lends it. */
+    public function proven(): Proven
     {
-        return new self(
-            $this->proofs,
-            $this->timings,
-            $this->bases,
-            $this->runs,
-            $this->learned,
-            Proofs::of(...$this->lent, ...$lent),
-        );
-    }
-
-    /** The proofs another scope's passing run lends this ledger; none where none does. */
-    public function lent(): Proofs
-    {
-        return $this->lent;
+        return $this->proven;
     }
 
     public function proofs(): Proofs
     {
-        return $this->proofs;
+        return $this->proven->proofs();
     }
 
     public function timings(): Timings
