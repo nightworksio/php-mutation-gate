@@ -182,11 +182,12 @@ it('checks a mutant in its original\'s place, and each dependent it analyses pas
             'answer ask - -',
             'initialized - - -',
             sprintf('textDocument/didOpen - file://%s/src/Money.php 1', $real),
-            '$/mutationGate/analysed 2 - -',
+            sprintf('textDocument/documentSymbol 2 file://%s/src/Money.php -', $real),
             sprintf('textDocument/didChange - file://%s/src/Money.php 2', $real),
             sprintf('textDocument/didChange - file://%s/src/Money.php 3', $real),
             sprintf('textDocument/didOpen - file://%s/src/Wallet.php 1', $real),
-            '$/mutationGate/analysed 3 - -',
+            sprintf('textDocument/documentSymbol 3 file://%s/src/Money.php -', $real),
+            sprintf('textDocument/documentSymbol 4 file://%s/src/Wallet.php -', $real),
         ]);
 })->group(...$holds);
 
@@ -206,6 +207,21 @@ it('leaves a mutant out of its scope where its config, or the server reading it,
             MutantCheck::of(Path::of('lib/Rate.php'), Path::of('src/Money.php')),
         ), ProcessCount::of(2))])
         ->toEqual([OutOfScope::of(Path::of('outside/Other.php')), OutOfScope::of(Path::of('lib/Rate.php'))]);
+})->group(...$holds);
+
+it('reads what a server that publishes a file only once its analysis is read found, and leaves out of scope what it never publishes', function (): void {
+    $project = PsalmProjects::project();
+    Scratch::write($project, 'psalm.xml', '<psalm><projectFiles><directory name="src"/><directory name="lib"/></projectFiles></psalm>');
+    Scratch::write($project, 'lib/Rate.php', "<?php\n");
+    Scratch::write($project, 'mutants/Money.php', "<?php\n// error: InvalidReturnStatement in the mutant\n");
+    Scratch::write($project, 'vendor/bin/server.mode', 'deferred');
+    $psalm = PsalmProjects::in($project);
+    $psalm->findings(Paths::none(), Withheld::standard());
+
+    expect($psalm->check(MutantCheck::of(Path::of('src/Money.php'), Path::of('mutants/Money.php'))))
+        ->toEqual(Findings::of(Finding::error(Path::of('src/Money.php'), 'InvalidReturnStatement', 'in the mutant')))
+        ->and($psalm->check(MutantCheck::of(Path::of('lib/Rate.php'), Path::of('src/Money.php'))))
+        ->toEqual(OutOfScope::of(Path::of('lib/Rate.php')));
 })->group(...$holds);
 
 it('keeps what the run over the originals found of a file it sent that the server published nothing for', function (): void {
