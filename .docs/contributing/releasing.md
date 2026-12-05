@@ -23,6 +23,9 @@ The workflow never creates a version tag itself.
      version's changelog section as its notes;
    - `image` pushes `ghcr.io/nightworksio/mutation-gate` with its provenance,
      tagged with the version, its minor and its major;
+   - `announce` asks [`herald.yml`](../../.github/workflows/herald.yml) to
+     announce the release on `main`
+     ([ADR-0342](../decisions/0342-herald-announces-the-repository-and-runs-its-merge-queue-as-an-app-of-its-own.md));
    - `line` moves the tag of the release line to it: `vMAJOR.MINOR` while the
      major is 0, such as `v0.1`, and `vMAJOR` from 1.0.0.
 
