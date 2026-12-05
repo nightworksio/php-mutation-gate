@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Adapter\Psalm;
 
 use function array_key_exists;
+use function array_keys;
 use function getmypid;
 use function microtime;
 
@@ -54,8 +55,12 @@ final class LanguageServer
 
     private const string PUBLISHED = 'textDocument/publishDiagnostics';
 
-    /** A request no server implements, which the protocol has a server answer with an error, as its `$/` says. */
-    private const string FENCE = '$/mutationGate/analysed';
+    /**
+     * A request that reads a file's analysis, which a server from Psalm 7.25 answers only after it published what
+     * it found in the file's pending text, and an earlier one, which does not implement it, answers after every
+     * message sent before it.
+     */
+    private const string FENCE = 'textDocument/documentSymbol';
 
     /** What the gate tells the server it reads: each diagnostic's version, and its issue type in `data`. */
     private const string CAPABILITIES
@@ -134,11 +139,16 @@ final class LanguageServer
             $sent[$uri] = $this->sent($uri, $text);
         }
 
-        $fence = $this->request(self::FENCE, JsonText::object([]));
-        $answered = $this->awaited($fence, $limit);
+        foreach (array_keys($sent) as $uri) {
+            $fence = $this->request(
+                self::FENCE,
+                JsonText::object(['textDocument' => JsonText::object(['uri' => JsonText::text($uri)])]),
+            );
+            $answered = $this->awaited($fence, $limit);
 
-        if ($answered instanceof CannotJudge) {
-            return $answered;
+            if ($answered instanceof CannotJudge) {
+                return $answered;
+            }
         }
 
         $published = [];

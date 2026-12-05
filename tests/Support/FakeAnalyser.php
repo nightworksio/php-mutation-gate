@@ -79,8 +79,10 @@ final readonly class FakeAnalyser
      * is sent, saying it gave up (`ends-on-file`), publish each file with the
      * version before the one it read (`stale`), frame each message with its
      * `Content-Length` alone, as the protocol allows (`bare`), never answer
-     * `initialize` (`mute-start`), never answer a `$/` request (`mute`),
-     * answer one three seconds late (`slow`), or ignore SIGTERM and, once its
+     * `initialize` (`mute-start`), never answer a `$/` request or a read of a
+     * file's symbols (`mute`), answer one three seconds late (`slow`),
+     * publish a file only once a read of its symbols asks for it, as Psalm
+     * does from 7.25 (`deferred`), or ignore SIGTERM and, once its
      * input ends, take a moment before it writes `closed` to `server-got.txt`
      * and ends (`lingers`).
      */
@@ -103,6 +105,7 @@ final readonly class FakeAnalyser
             fwrite(STDOUT, sprintf("%sContent-Length: %d\r\n\r\n%s", $type, strlen($json), $json));
             fflush(STDOUT);
         };
+        $pending = [];
         while (($line = fgets(STDIN)) !== false) {
             $length = 0;
             while (trim($line) !== '') {
@@ -128,10 +131,17 @@ final readonly class FakeAnalyser
                 }
                 $send(['method' => 'telemetry/event', 'params' => ['type' => 3, 'message' => 'running']]);
             }
-            if (str_starts_with($method, '$/') && $mode === 'slow') {
+            $fence = str_starts_with($method, '$/') || $method === 'textDocument/documentSymbol';
+            if ($fence && $mode === 'slow') {
                 sleep(3);
             }
-            if (str_starts_with($method, '$/') && $mode !== 'mute') {
+            if ($method === 'textDocument/documentSymbol' && $mode === 'deferred') {
+                foreach ($pending[$document['uri']] ?? [] as $publish) {
+                    $send($publish);
+                }
+                unset($pending[$document['uri']]);
+                $send(['id' => $message['id'], 'result' => []]);
+            } elseif ($fence && $mode !== 'mute') {
                 $send(['id' => $message['id'], 'error' => ['code' => -32601, 'message' => "Method $method is not implemented"]]);
             }
             if ($method === 'textDocument/didOpen' || $method === 'textDocument/didChange') {
@@ -148,7 +158,12 @@ final readonly class FakeAnalyser
                     'data' => ['type' => $f[2]],
                 ], $found);
                 if (str_contains($path, '/src/') && ! str_ends_with($path, '/src/Excluded.php')) {
-                    $send(['method' => 'textDocument/publishDiagnostics', 'params' => ['uri' => $document['uri'], 'version' => $document['version'] - ($mode === 'stale' ? 1 : 0), 'diagnostics' => $diagnostics]]);
+                    $publish = ['method' => 'textDocument/publishDiagnostics', 'params' => ['uri' => $document['uri'], 'version' => $document['version'] - ($mode === 'stale' ? 1 : 0), 'diagnostics' => $diagnostics]];
+                    if ($mode === 'deferred') {
+                        $pending[$document['uri']] = [$publish];
+                    } else {
+                        $send($publish);
+                    }
                 }
             }
         }
