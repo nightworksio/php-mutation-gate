@@ -1,0 +1,70 @@
+#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.1.0/herald.schema.json
+version = 1
+
+[store]
+kind = "git-branch"
+repository = "nightworksio/php-mutation-gate"
+branch = "herald-state"
+key = { secret = "HERALD_QUEUE_STORE_KEY" }
+
+[markers]
+key = { secret = "HERALD_MARKER_SECRET" }
+
+[destinations.discord]
+kind = "discord"
+token = { secret = "HERALD_DISCORD_TOKEN" }
+
+[sources.gate]
+kind = "github"
+repository = "nightworksio/php-mutation-gate"
+token = { secret = "GITHUB_TOKEN" }
+
+[github_apps.merger]
+client_id = "<merge App client id>"
+private_key = { secret = "HERALD_MERGE_APP_KEY" }
+
+[presets.reminders]
+use = "herald:review-reminders"
+destination = "discord"
+sources = ["gate"]
+channel = "<maintainers channel id>"
+zone = "Europe/Amsterdam"
+
+[presets.main]
+use = "herald:merge-queue-small-team"
+source = "gate"
+branch = "main"
+method = "squash"
+write = { app = "merger" }
+
+[views.ci]
+sources = ["gate"]
+mode = "live"
+conflicts = true
+overviews = ["capacity"]
+
+[reports.ci]
+view = "ci"
+at = "08:00"
+days = ["mon", "tue", "wed", "thu", "fri"]
+zone = "Europe/Amsterdam"
+
+[rules.left]
+view = "ci"
+dequeued = true
+
+[[routes]]
+id = "ci-report"
+sources = ["ci"]
+destination = "discord"
+channel = "<maintainers channel id>"
+template = "herald:report"
+private = true
+
+[[routes]]
+id = "left"
+sources = ["left"]
+destination = "discord"
+channel = "<maintainers channel id>"
+template = "herald:dequeued"
+private = true

@@ -21,7 +21,8 @@ name: release
 #   signed, attested PHAR as its assets; the image's tags are set and its
 #   provenance attested; the tag of its release line moves to it, as the App
 #   (ADR-0110): vMAJOR.MINOR while the major is 0 (v0.1), vMAJOR from 1.0.0;
-#   and the docs site is built again with the release's copy.
+#   herald announces the release (ADR-0342); and the docs site is built again
+#   with the release's copy.
 #
 # The image is MUTATION_GATE_IMAGE where the repository sets that variable,
 # and ghcr.io/<owner>/mutation-gate where not.
@@ -547,6 +548,26 @@ jobs:
           subject-name: ${{ steps.tags.outputs.image }}
           subject-digest: ${{ steps.tags.outputs.digest }}
           push-to-registry: true
+
+  # The release's announcement (ADR-0342), asked of herald.yml on main once
+  # the release and its image are published: the Actions cache herald keeps
+  # its records in is kept apart for each ref, so a run on the tag would not
+  # see what the hourly run on main announced. A release published with the
+  # job's token starts no workflow, so this asks by name, as docs does.
+  announce:
+    name: announce
+    needs: [publish, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask herald to announce the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run herald.yml --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}" -f release="${TAG}"
 
   # The tag of the release line, moved to the released commit once the
   # release and its image are published. A tag ruleset lets only the App

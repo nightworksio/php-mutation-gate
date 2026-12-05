@@ -1,0 +1,77 @@
+# herald's merge queue on main (ADR-0342): every fifteen minutes, herald's
+# image, pinned by its digest and checked against its attested provenance,
+# takes the next step of each pull request a writer labelled herald:merge:
+# brings it up to date, waits for its checks, and squash-merges it as the
+# merge App. The run's own token reads the pull requests and keeps the queue's
+# records on the herald-state branch. Until the herald environment holds the
+# secrets, the job says which and succeeds.
+name: herald merge
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  HERALD_RELEASE: v0.1.0
+  HERALD_IMAGE: ghcr.io/nightworksio/herald@sha256:385e88b4eb0fff11880040388b7067ac82719b13e4afb2c39a9ad3c84871c330
+
+jobs:
+  merge:
+    name: merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: herald
+    permissions:
+      contents: write
+      checks: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    env:
+      HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
+      HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
+      HERALD_QUEUE_STORE_KEY: ${{ secrets.HERALD_QUEUE_STORE_KEY }}
+      HERALD_MERGE_APP_KEY: ${{ secrets.HERALD_MERGE_APP_KEY }}
+    steps:
+      - name: Check the environment's secrets are set
+        id: ready
+        run: |
+          missing=()
+          for name in HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_QUEUE_STORE_KEY HERALD_MERGE_APP_KEY; do
+            [ -n "${!name}" ] || missing+=("${name}")
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "ready=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::herald merges nothing until the herald environment holds ${missing[*]} (ADR-0342)."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/herald
+      - name: Check the image's provenance
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "oci://${HERALD_IMAGE}" --repo nightworksio/herald \
+            --signer-workflow nightworksio/herald/.github/workflows/release-build.yml \
+            --source-ref "refs/tags/${HERALD_RELEASE}" --deny-self-hosted-runners
+      - name: Take the queue's next steps
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}/.github/herald:/etc/herald:ro" \
+            --env GITHUB_TOKEN --env HERALD_DISCORD_TOKEN --env HERALD_MARKER_SECRET \
+            --env HERALD_QUEUE_STORE_KEY --env HERALD_MERGE_APP_KEY \
+            "${HERALD_IMAGE}" --config /etc/herald/queue.toml merge-queue main-queue --apply
