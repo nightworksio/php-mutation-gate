@@ -1,0 +1,135 @@
+# herald (ADR-0342): every hour, at the release's tag through herald's Action,
+# the announcements of .github/herald/herald.toml and the review reminders,
+# report and queue leavings of .github/herald/queue.toml. release.yml
+# dispatches it with the release's tag once the release and its image are
+# published, so the release is announced on main, where its record is kept.
+# Until the herald environment holds a job's secrets, the job says which and
+# succeeds.
+name: herald
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: A release of this repository to announce, by its tag, such as v0.1.0.
+        type: string
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  HERALD_RELEASE: v0.1.0
+
+jobs:
+  announce:
+    name: announce
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: herald
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      security-events: read
+      vulnerability-alerts: read
+    env:
+      HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
+      HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
+      HERALD_STORE_KEY: ${{ secrets.HERALD_STORE_KEY }}
+      HERALD_PACKAGES_TOKEN: ${{ secrets.HERALD_PACKAGES_TOKEN }}
+      HERALD_GOOGLE_CLIENT_SECRET: ${{ secrets.HERALD_GOOGLE_CLIENT_SECRET }}
+      HERALD_GOOGLE_REFRESH_TOKEN: ${{ secrets.HERALD_GOOGLE_REFRESH_TOKEN }}
+    steps:
+      - name: Check the environment's secrets are set
+        id: ready
+        run: |
+          missing=()
+          for name in HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_STORE_KEY HERALD_PACKAGES_TOKEN \
+            HERALD_GOOGLE_CLIENT_SECRET HERALD_GOOGLE_REFRESH_TOKEN; do
+            [ -n "${!name}" ] || missing+=("${name}")
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "ready=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::herald announces nothing until the herald environment holds ${missing[*]} (ADR-0342)."
+          fi
+      - name: Check the release named
+        if: steps.ready.outputs.ready == 'true' && inputs.release != ''
+        env:
+          TAG: ${{ inputs.release }}
+        run: |
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::A release is named by its tag, such as v0.1.0."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+        if: steps.ready.outputs.ready == 'true' && inputs.release != ''
+        with:
+          release: ${{ env.HERALD_RELEASE }}
+          config: .github/herald/herald.toml
+          command: announce
+          tag: ${{ inputs.release }}
+      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          release: ${{ env.HERALD_RELEASE }}
+          config: .github/herald/herald.toml
+          command: poll
+      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          release: ${{ env.HERALD_RELEASE }}
+          config: .github/herald/herald.toml
+          command: housekeep
+
+  # The queue's records are kept on the herald-state branch, which its token
+  # writes.
+  queue:
+    name: queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: herald
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    env:
+      HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
+      HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
+      HERALD_QUEUE_STORE_KEY: ${{ secrets.HERALD_QUEUE_STORE_KEY }}
+    steps:
+      - name: Check the environment's secrets are set
+        id: ready
+        run: |
+          missing=()
+          for name in HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_QUEUE_STORE_KEY; do
+            [ -n "${!name}" ] || missing+=("${name}")
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "ready=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::herald reminds and reports nothing until the herald environment holds ${missing[*]} (ADR-0342)."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          release: ${{ env.HERALD_RELEASE }}
+          config: .github/herald/queue.toml
+          command: poll
