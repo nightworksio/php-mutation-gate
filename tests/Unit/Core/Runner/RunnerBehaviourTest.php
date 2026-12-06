@@ -89,12 +89,19 @@ it('opens each shard on the map it is handed, unless the runner readies the map 
         {
             return MutantSites::inFile(Path::of('src/Money.php'), Line::of(3));
         }
+
+        public function leavesOutJudged(): bool
+        {
+            return true;
+        }
     };
     $map = CoverageMap::of();
 
     expect(RunnerBehaviour::standard()->opening()->readied($map, Paths::none(), TestCases::unknown()))->toEqual(NotGiven::value())
         ->and(RunnerBehaviour::standard()->opening()->made(Paths::of(Path::of('src/Money.php')), Mutators::all(), Withheld::nothing()))->toEqual(MutantSites::none())
         ->and(RunnerBehaviour::standard()->readyingOpening($readied)->opening())->toBe($readied)
+        ->and(RunnerBehaviour::standard()->opening()->leavesOutJudged())->toBeFalse()
+        ->and(RunnerBehaviour::standard()->readyingOpening($readied)->opening()->leavesOutJudged())->toBeTrue()
         ->and(RunnerBehaviour::standard()->readyingOpening($readied)->runningPerCore()->selecting(new ExactRun())->opening())->toBe($readied);
 });
 

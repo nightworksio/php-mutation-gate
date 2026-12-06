@@ -6,8 +6,6 @@ namespace NightWorksIO\MutationGate\Cli\Flow;
 
 use function array_all;
 use function array_map;
-use function array_unique;
-use function array_values;
 use function count;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
@@ -19,6 +17,7 @@ use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Mutant\Mutant;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\NotWritten;
 use NightWorksIO\MutationGate\Core\Plan\Plan;
@@ -26,6 +25,7 @@ use NightWorksIO\MutationGate\Core\Proof\Agreement;
 use NightWorksIO\MutationGate\Core\Proof\Judged;
 use NightWorksIO\MutationGate\Core\Proof\LastRun;
 use NightWorksIO\MutationGate\Core\Proof\Ledger;
+use NightWorksIO\MutationGate\Core\Proof\MutantsLeft;
 use NightWorksIO\MutationGate\Core\Proof\NotRecorded;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
@@ -214,7 +214,7 @@ final readonly class Recorded
             $key = $plan->keys()->keyOf($result->unit()->path());
             $ledger = match (true) {
                 $proof instanceof Proof => $ledger->withProof($proof->judgedBy($result->judging())),
-                $key instanceof Digest => self::unfinishedIn(
+                $key instanceof Digest => $this->unfinishedIn(
                     $ledger->withoutProof($key),
                     $proof,
                     $result,
@@ -230,24 +230,23 @@ final readonly class Recorded
     /**
      * This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0343).
      *
-     * @param list<string> $earlier the native ids an earlier record of the unit holds, which this run left out
+     * @param NativeIds $earlier the native ids an earlier record of the unit holds, which this run left out
      */
-    private static function unfinishedIn(
+    private function unfinishedIn(
         Ledger $ledger,
         NotRecorded $notRecorded,
         UnitResult $result,
-        array $earlier,
+        NativeIds $earlier,
     ): Ledger {
         $record = $notRecorded->record();
 
         return $record instanceof Proof
             ? $ledger->withProven($ledger->proven()->withUnfinished(
                 $record->judgedBy($result->judging()),
-                ...array_values(array_unique([
+                NativeIds::of(
                     ...array_map(static fn(Mutant $mutant): string => $mutant->nativeId(), [...$record->reported()]),
-                    ...$earlier,
-                ])),
-            ))
+                )->and($earlier),
+            )->leaving($record->key(), MutantsLeft::of(count($result->mutants()) - count($record->reported()))))
             : $ledger;
     }
 

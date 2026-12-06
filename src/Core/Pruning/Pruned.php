@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Pruning;
 
-use function array_values;
 use function count;
 
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Mutant\RunnerMutatorName;
 
 /**
@@ -21,20 +21,19 @@ use NightWorksIO\MutationGate\Core\Mutant\RunnerMutatorName;
  */
 final readonly class Pruned
 {
-    /** @param list<string> $settled */
-    private function __construct(private MutatorNames $mutators, private Paths $files, private array $settled = [])
+    private function __construct(private MutatorNames $mutators, private Paths $files, private NativeIds $settled)
     {
     }
 
     /** Nothing pruned: every mutator runs on every file. */
     public static function none(): self
     {
-        return new self(MutatorNames::none(), Paths::none());
+        return new self(MutatorNames::none(), Paths::none(), NativeIds::none());
     }
 
     public static function of(MutatorNames $mutators, Paths $files): self
     {
-        return new self($mutators, $files);
+        return new self($mutators, $files, NativeIds::none());
     }
 
     /** Whether the run leaves out this mutator's mutants of this file. */
@@ -44,13 +43,13 @@ final readonly class Pruned
     }
 
     /** These, also leaving out the mutants of these native ids, which an earlier run already judged. */
-    public function settling(string ...$natives): self
+    public function settling(NativeIds $natives): self
     {
-        return new self($this->mutators, $this->files, [...$this->settled, ...array_values($natives)]);
+        return new self($this->mutators, $this->files, $this->settled->and($natives));
     }
 
-    /** @return list<string> the native ids of the mutants an earlier run already judged; none where none is */
-    public function settled(): array
+    /** The native ids of the mutants an earlier run already judged; none where none is. */
+    public function settled(): NativeIds
     {
         return $this->settled;
     }

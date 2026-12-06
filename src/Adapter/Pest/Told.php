@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use function count;
 use function getmypid;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Verdicts;
@@ -94,7 +95,7 @@ final readonly class Told
                     $this->project->root(),
                 ),
             ],
-            ...$pruned->settled() === [] ? [] : [
+            ...count($pruned->settled()) === 0 ? [] : [
                 GateVariable::Settled->value => OnlyList::write(
                     OnlyList::settledBeside($results),
                     ...$pruned->settled(),

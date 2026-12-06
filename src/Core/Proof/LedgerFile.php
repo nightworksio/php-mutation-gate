@@ -91,6 +91,9 @@ final readonly class LedgerFile
     /** The section of the native ids of the mutants each unfinished record judged, by its key (ADR-0343). */
     public const string UNFINISHED_NATIVES = 'unfinishedNatives';
 
+    /** The section of how many of its unit's mutants each unfinished record does not hold, by its key (ADR-0343). */
+    public const string UNFINISHED_LEFT = 'unfinishedLeft';
+
     /** The earlier format a ledger may still be read in, until each scope's next run writes it anew. */
     private const int EARLIER = self::FORMAT - 1;
 
@@ -148,6 +151,7 @@ final readonly class LedgerFile
         $unfinished = UnfinishedRecord::read(
             $file->field(self::UNFINISHED),
             $file->field(self::UNFINISHED_NATIVES),
+            $file->field(self::UNFINISHED_LEFT),
             $read,
             Proven::none(),
         );

@@ -33,6 +33,7 @@ use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
 use NightWorksIO\MutationGate\Core\Mutant\Mutators;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\NotWritten;
 use NightWorksIO\MutationGate\Core\Plan\Considered;
@@ -661,7 +662,7 @@ it('keeps of a unit with a flaky mutant the record of what it judged, and every 
     $plan = Planned::twoShards();
     $key = Digest::sha256Of('money');
     $earlier = Proof::of($key, Path::of('src/Money.php'), Mutants::none(), $run($plan));
-    $store->write(Scope::branch('main'), Ledger::empty()->withProven(Proven::none()->withUnfinished($earlier, 'native-earlier')));
+    $store->write(Scope::branch('main'), Ledger::empty()->withProven(Proven::none()->withUnfinished($earlier, NativeIds::of('native-earlier'))));
 
     new Recorded(adapters: Flows::adapters($project, [], $store), settings: Flows::settings())->write(
         $plan,
@@ -676,6 +677,7 @@ it('keeps of a unit with a flaky mutant the record of what it judged, and every 
 
     expect(count($proven->proofs()))->toBe(0)
         ->and($proven->unfinished()->has($key))->toBeTrue()
-        ->and($proven->nativesOf($key))->toContain('native-earlier')
-        ->and(count($proven->nativesOf($key)))->toBeGreaterThan(1);
+        ->and([...$proven->nativesOf($key)])->toContain('native-earlier')
+        ->and(count($proven->nativesOf($key)))->toBeGreaterThan(1)
+        ->and($proven->leftOf($key)->count())->toBeGreaterThan(0);
 });

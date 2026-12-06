@@ -180,6 +180,10 @@ presets for Laravel, Symfony and plain libraries.
      A budgeted run can fail for lack of time. It can never pass a mutant it did
      not judge.
 
+     ADR-0343 amends this: a unit the budget cut short keeps the verdicts it
+     reached in the ledger, and the next run of the same inputs judges only
+     what is left of it.
+
 2. **Timeout triage tells a detection from the clock running out.** Each
    runner sets a limit per mutant (ADR-0004). The gate's rule,
    `Core\Runner\MutantLimit`'s standard one, is k times the run's measured

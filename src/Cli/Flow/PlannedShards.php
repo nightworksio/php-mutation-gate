@@ -13,6 +13,7 @@ use NightWorksIO\MutationGate\Core\File\ByPath;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Order\RiskOrder;
 use NightWorksIO\MutationGate\Core\Plan\Cut;
+use NightWorksIO\MutationGate\Core\Plan\LeftToRun;
 use NightWorksIO\MutationGate\Core\Plan\Shards;
 use NightWorksIO\MutationGate\Core\Plan\Weighed;
 use NightWorksIO\MutationGate\Core\Plan\Workload;
@@ -53,7 +54,9 @@ final readonly class PlannedShards
      * where the runner has no ignore marker in them the config refuses, and
      * each shard's units the riskiest first, the order a budget runs them in,
      * and each expecting its runner to pay an opening run of a suite this long
-     * first, where the runner opens each shard on the whole suite.
+     * first, where the runner opens each shard on the whole suite. A unit an
+     * earlier run left a record of is weighed by its mutants left to run,
+     * where the runner leaves the rest out (ADR-0343).
      */
     public function of(
         Units $toRun,
@@ -64,12 +67,13 @@ final readonly class PlannedShards
         Seconds $suite,
         RiskOrder $order,
         CoverageMap $map,
+        LeftToRun $left,
     ): Shards|CannotJudge {
         $opening = $this->adapters->runner->behaviour()->opensEachShard() ? $suite : Seconds::none();
         $unmarked = new RunnerMarkers($this->adapters, $this->settings)->refusing($toRun);
         $shards = $unmarked instanceof Units
             ? $cut->opening($opening)
-                ->cut($this->workload($unmarked, $trees, $ledgers, $firstRun)->timedBy($map), $trees)
+                ->cut($this->workload($unmarked, $trees, $ledgers, $firstRun, $left)->timedBy($map), $trees)
             : $unmarked;
 
         if (! $shards instanceof Shards) {
@@ -130,10 +134,20 @@ final readonly class PlannedShards
         return $ordered;
     }
 
-    /** Each unit to run, in the package its tree is in, weighed by what the cost model expects of it. */
-    private function workload(Units $units, Trees $trees, Ledgers $ledgers, FirstRun $firstRun): Workload
-    {
+    /**
+     * Each unit to run, in the package its tree is in, weighed by what the
+     * cost model expects of it, or of its mutants left to run where the
+     * runner leaves out those an earlier run judged.
+     */
+    private function workload(
+        Units $units,
+        Trees $trees,
+        Ledgers $ledgers,
+        FirstRun $firstRun,
+        LeftToRun $left,
+    ): Workload {
         $costs = $ledgers->costs($this->setup->gate);
+        $left = $this->adapters->runner->behaviour()->opening()->leavesOutJudged() ? $left : LeftToRun::whole();
         $weighed = [];
 
         foreach ($units as $unit) {
@@ -141,7 +155,7 @@ final readonly class PlannedShards
 
             if ($tree instanceof Tree) {
                 $estimated = $costs->estimated($this->adapters->costs, $unit, $firstRun);
-                $weighed[] = Weighed::of($unit, $tree->package(), $estimated);
+                $weighed[] = $left->weighing(Weighed::of($unit, $tree->package(), $estimated));
             }
         }
 

@@ -76,6 +76,7 @@ final readonly class LedgerJson
         if ($records !== []) {
             yield LedgerFile::UNFINISHED => JsonText::object(self::proofsWritten($records, $shared));
             yield LedgerFile::UNFINISHED_NATIVES => JsonText::object(self::nativesWritten($records, $ledger->proven()));
+            yield LedgerFile::UNFINISHED_LEFT => JsonText::object(self::leftWritten($records, $ledger->proven()));
         }
 
         yield 'timings' => $timings === [] ? JsonText::object([]) : JsonText::compact($timings);
@@ -150,6 +151,19 @@ final readonly class LedgerJson
     }
 
     /**
+     * How many of its unit's mutants each record does not hold, by its key.
+     *
+     * @param  list<Proof>               $records
+     * @return Generator<string, string>
+     */
+    private static function leftWritten(array $records, Proven $proven): Generator
+    {
+        foreach ($records as $record) {
+            yield $record->key()->value() => sprintf('%d', $proven->leftOf($record->key())->count());
+        }
+    }
+
+    /**
      * Each record's mutants' native ids, by its key.
      *
      * @param  list<Proof>               $records
@@ -158,7 +172,7 @@ final readonly class LedgerJson
     private static function nativesWritten(array $records, Proven $proven): Generator
     {
         foreach ($records as $record) {
-            yield $record->key()->value() => JsonText::compact($proven->nativesOf($record->key()));
+            yield $record->key()->value() => JsonText::compact([...$proven->nativesOf($record->key())]);
         }
     }
 

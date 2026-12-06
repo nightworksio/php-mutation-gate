@@ -69,4 +69,10 @@ final readonly class ReadersOpening implements ShardOpening
     {
         return $this->tabling->made($files, $mutators, $withheld);
     }
+
+    /** The patched plugin makes no mutant the gate names as judged already; the plugin as released makes each. */
+    public function leavesOutJudged(): bool
+    {
+        return $this->patching->isOn();
+    }
 }

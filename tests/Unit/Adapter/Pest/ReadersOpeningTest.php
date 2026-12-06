@@ -77,3 +77,10 @@ it('readies nothing for shards that open on their own suite, or that read no val
     expect($readied(Patching::off()))->toEqual(NotGiven::value())
         ->and($readied($unread))->toEqual(NotGiven::value());
 });
+
+it('leaves out the mutants the gate names as judged already where the plugin is patched, and makes each where it is not', function (): void {
+    $at = PestCases::project();
+
+    expect(readersOf($at, PestCases::canary())->leavesOutJudged())->toBeTrue()
+        ->and(readersOf($at, Patching::off())->leavesOutJudged())->toBeFalse();
+});

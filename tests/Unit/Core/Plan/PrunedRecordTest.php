@@ -6,6 +6,7 @@ use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Plan\PrunedRecord;
 use NightWorksIO\MutationGate\Core\Pruning\MutatorNames;
 use NightWorksIO\MutationGate\Core\Pruning\Pruned;
@@ -29,10 +30,10 @@ it('refuses a pruned field not shaped as two lists and, optionally, a third', fu
 ]);
 
 it('writes the native ids of the mutants earlier runs already judged as a third list and reads them back, and none where there are none', function (): void {
-    $settled = Pruned::of(MutatorNames::of('Plus'), Paths::of(Path::of('src/A.php')))->settling('native-1', 'native-2');
-    $alone = Pruned::none()->settling('native-3');
+    $settled = Pruned::of(MutatorNames::of('Plus'), Paths::of(Path::of('src/A.php')))->settling(NativeIds::of('native-1', 'native-2'));
+    $alone = Pruned::none()->settling(NativeIds::of('native-3'));
 
-    expect(PrunedRecord::read(Node::decode((string) json_encode(PrunedRecord::of($settled))))->settled())->toBe(['native-1', 'native-2'])
+    expect([...PrunedRecord::read(Node::decode((string) json_encode(PrunedRecord::of($settled))))->settled()])->toBe(['native-1', 'native-2'])
         ->and(PrunedRecord::field($alone))->toBe([PrunedRecord::FIELD => [[], [], ['native-3']]])
         ->and(PrunedRecord::of(Pruned::of(MutatorNames::of('Plus'), Paths::of(Path::of('src/A.php')))))->toHaveCount(2);
 });

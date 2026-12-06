@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Core\Cost\CostBasis;
+use NightWorksIO\MutationGate\Core\Cost\Estimated;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Path;
@@ -12,14 +14,19 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Plan\Proving;
+use NightWorksIO\MutationGate\Core\Plan\Weighed;
 use NightWorksIO\MutationGate\Core\Proof\Keys;
+use NightWorksIO\MutationGate\Core\Proof\MutantsLeft;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
 use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\Unkeyed;
+use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Time\Unmeasured;
+use NightWorksIO\MutationGate\Core\Tree\Package;
 use NightWorksIO\MutationGate\Core\Unit\Unit;
 use NightWorksIO\MutationGate\Core\Unit\Units;
 use NightWorksIO\MutationGate\Core\Verdict\MutantJudgement;
@@ -149,9 +156,26 @@ it('carries the record of each unit it leaves to run whose key a record holds, a
 it('names the native ids of the mutants the records of the units it leaves to run judged, and no other record\'s', function () use ($makeUnits, $makeKeys, $proof): void {
     $b = $proof('b', 'src/B.php', 'cut');
     $elsewhere = $proof('f', 'src/F.php', 'cut');
-    $natives = Proven::none()->withUnfinished($b, 'native-b1', 'native-b2')->withUnfinished($elsewhere, 'native-f');
+    $natives = Proven::none()->withUnfinished($b, NativeIds::of('native-b1', 'native-b2'))->withUnfinished($elsewhere, NativeIds::of('native-f'));
 
     $proving = Proving::of($makeUnits(), $makeKeys(), Proofs::none(), Proofs::none(), Proofs::of($b, $elsewhere), $natives);
 
-    expect($proving->settled())->toBe(['native-b1', 'native-b2']);
+    expect([...$proving->settled()])->toBe(['native-b1', 'native-b2']);
+});
+
+it('leaves of a unit whose record says how many mutants it left those and the ones it names no native id of, and runs any other whole', function () use ($makeUnits, $makeKeys, $proof): void {
+    $weighed = static fn(string $unit): Weighed => Weighed::of(Unit::file(Path::of($unit)), Package::at(Path::root()), Estimated::of(Seconds::of(12.0), CostBasis::Learned));
+    $b = $proof('b', 'src/B.php', 'cut');
+    $costOfB = static fn(Proven $natives): Seconds => Proving::of($makeUnits(), $makeKeys(), Proofs::none(), Proofs::none(), Proofs::of($b), $natives)
+        ->left()
+        ->weighing($weighed('src/B.php'))
+        ->cost();
+    $named = Proven::none()->withUnfinished($b, NativeIds::of('native-b'))->leaving($b->key(), MutantsLeft::of(3));
+
+    expect($costOfB($named))->toEqual(Seconds::of(9.0))
+        ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::none())->leaving($b->key(), MutantsLeft::of(3))))->toEqual(Seconds::of(12.0))
+        ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::of('native-b', 'native-more'))->leaving($b->key(), MutantsLeft::of(3))))->toEqual(Seconds::of(9.0))
+        ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::of('native-b'))))->toEqual(Seconds::of(12.0))
+        ->and(Proving::of($makeUnits(), $makeKeys(), Proofs::none(), Proofs::none(), Proofs::of($b), $named)->left()->weighing($weighed('src/C.php'))->cost())
+        ->toEqual(Seconds::of(12.0));
 });

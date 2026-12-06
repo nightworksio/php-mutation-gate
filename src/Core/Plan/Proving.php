@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Plan;
 
-use function array_map;
-use function array_merge;
 use function count;
+use function min;
 
 use NightWorksIO\MutationGate\Core\File\Digest;
+use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Proof\Keys;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
@@ -38,8 +39,8 @@ final readonly class Proving
         private Units $toRun,
         private Paths $ownScope,
         private Proofs $records,
-        /** @var list<string> */
-        private array $settled,
+        private NativeIds $settled,
+        private LeftToRun $left,
     ) {
     }
 
@@ -61,6 +62,8 @@ final readonly class Proving
         $toRun = [];
         $ownScope = [];
         $records = [];
+        $left = LeftToRun::whole();
+        $settled = NativeIds::none();
 
         foreach ($considered as $unit) {
             $proof = self::proofOf($keys->keyOf($unit->path()), $defaultBranch, $own);
@@ -75,7 +78,12 @@ final readonly class Proving
             }
 
             $toRun[] = $unit;
-            $records = [...$records, ...self::recordOf($keys->keyOf($unit->path()), $unfinished)];
+
+            foreach (self::recordOf($keys->keyOf($unit->path()), $unfinished) as $record) {
+                $records[] = $record;
+                $settled = $settled->and($natives->nativesOf($record->key()));
+                $left = self::leaving($left, $unit->path(), $record, $natives);
+            }
         }
 
         return new self(
@@ -83,7 +91,8 @@ final readonly class Proving
             Units::of(...$toRun),
             Paths::of(...$ownScope),
             Proofs::of(...$records),
-            array_merge(...array_map(static fn(Proof $record): array => $natives->nativesOf($record->key()), $records)),
+            $settled,
+            $left,
         );
     }
 
@@ -103,10 +112,19 @@ final readonly class Proving
         return $this->records;
     }
 
-    /** @return list<string> the native ids of the mutants the records of the units left to run already judged */
-    public function settled(): array
+    /** The native ids of the mutants the records of the units left to run already judged. */
+    public function settled(): NativeIds
     {
         return $this->settled;
+    }
+
+    /**
+     * How much of each unit left to run a run that leaves out the mutants its
+     * record names still has to mutate (ADR-0343).
+     */
+    public function left(): LeftToRun
+    {
+        return $this->left;
     }
 
     /** How many proofs it takes come from the run's own scope rather than the default branch's. */
@@ -119,6 +137,20 @@ final readonly class Proving
     public function ownScopeUnits(): Paths
     {
         return $this->ownScope;
+    }
+
+    /**
+     * These, the unit running the mutants its record does not hold and those
+     * the record holds but names no native id of, where the record says how
+     * many it left; whole where it does not.
+     */
+    private static function leaving(LeftToRun $left, Path $unit, Proof $record, Proven $natives): LeftToRun
+    {
+        $unjudged = $natives->leftOf($record->key())->count();
+        $held = count($record->ids());
+        $named = min($held, count($natives->nativesOf($record->key())));
+
+        return $unjudged > 0 ? $left->with($unit, $unjudged + $held - $named, $unjudged + $held) : $left;
     }
 
     /**

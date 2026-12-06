@@ -49,6 +49,7 @@ use NightWorksIO\MutationGate\Core\Matrix\MatrixKind;
 use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Native\Guard;
 use NightWorksIO\MutationGate\Core\Native\Variable;
 use NightWorksIO\MutationGate\Core\NotGiven;
@@ -441,7 +442,7 @@ it('hands the patched plugin the mutators the request leaves out of its unchange
 it('hands the patched plugin the native ids of the mutants an earlier run already judged, in a list beside the results', function (): void {
     $at = PestCases::project();
     $shell = new ShellFake(static fn(Command $command): Ran => PestCases::killed($command, $at));
-    $settled = Pruned::none()->settling('native-1', 'native-2');
+    $settled = Pruned::none()->settling(NativeIds::of('native-1', 'native-2'));
     $request = PestCases::money()->narrowedTo(Paths::of(Path::of('src/Money.php')), Narrowing::none()->pruning($settled));
     $list = sprintf('%s.settled', PestCases::results($at));
 

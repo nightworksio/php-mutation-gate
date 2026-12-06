@@ -7,11 +7,13 @@ namespace NightWorksIO\MutationGate\Core\Plan;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function count;
 
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Pruning\MutatorNames;
 use NightWorksIO\MutationGate\Core\Pruning\Pruned;
 
@@ -36,7 +38,7 @@ final readonly class PrunedRecord
     /** @return array{pruned?: Written} the field, where the plan prunes anything */
     public static function field(Pruned $pruned): array
     {
-        return $pruned->isNone() && $pruned->settled() === [] ? [] : [self::FIELD => self::of($pruned)];
+        return $pruned->isNone() && count($pruned->settled()) === 0 ? [] : [self::FIELD => self::of($pruned)];
     }
 
     /** @return Written */
@@ -45,7 +47,7 @@ final readonly class PrunedRecord
         return [
             [...$pruned->mutators()],
             array_map(static fn(Path $file): string => $file->value(), [...$pruned->files()]),
-            ...$pruned->settled() === [] ? [] : [$pruned->settled()],
+            ...count($pruned->settled()) === 0 ? [] : [[...$pruned->settled()]],
         ];
     }
 
@@ -72,8 +74,8 @@ final readonly class PrunedRecord
         return Pruned::of(
             MutatorNames::of(...array_map(static fn(Node $name): string => $name->text(), $pair[0]->items())),
             Paths::of(...array_map(static fn(Node $path): Path => Path::of($path->text()), $pair[1]->items())),
-        )->settling(...array_key_exists(2, $pair)
+        )->settling(NativeIds::of(...array_key_exists(2, $pair)
             ? array_map(static fn(Node $native): string => $native->text(), $pair[2]->items())
-            : []);
+            : []));
     }
 }

@@ -37,7 +37,10 @@ are lost with it.
    record does not hold, and the unit's result is the record's mutants and
    the run's together. Where those judge every mutant, the unit is recorded
    as a proof and the unfinished record is replaced. Where they still leave
-   some unjudged, the unfinished record grows by what the run judged.
+   some unjudged, the unfinished record grows by what the run judged. The
+   patched Pest plugin leaves the record's mutants out. Infection and the
+   native runner make them again, and the run's verdict of such a mutant
+   stands over the record's.
 
 3. **A mutant is matched by its id within the unit.** A mutant the record
    holds that the unit no longer makes is dropped; one the unit makes that the
@@ -48,8 +51,10 @@ are lost with it.
    alike; a mutant still unjudged after both fails the verdict as today
    (ADR-0008).
 
-5. **The plan prices only what is left.** A unit's cost in the plan is its
-   learned cost scaled to the mutants its unfinished record does not hold.
+5. **The plan prices only what is left.** The record says how many of its
+   unit's mutants it does not hold. Where the runner leaves the record's
+   mutants out, a unit's cost in the plan is its learned cost scaled to the
+   mutants left to run; where it makes them again, the unit is priced whole.
 
 ## Alternatives considered
 
@@ -66,5 +71,8 @@ are lost with it.
 - The ledger grows by the unfinished records; each is replaced by its proof
   once the unit finishes, and expires with the ledger's retention as a proof
   does.
-- The ledger's format moves on by one. A ledger of the earlier format holds no
-  unfinished records and is read as before.
+- The ledger keeps the unfinished records in sections of their own, and its
+  format stays. A gate that knows no such section passes over it, and a ledger
+  without one holds no unfinished records.
+- Over its size limit, a ledger drops its unfinished records before any proof:
+  a dropped record costs only running its mutants again.

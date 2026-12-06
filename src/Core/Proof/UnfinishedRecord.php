@@ -9,6 +9,7 @@ use function array_map;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\NotGiven;
 
 use function sprintf;
@@ -23,8 +24,12 @@ use function sprintf;
  */
 final readonly class UnfinishedRecord
 {
-    /** These, with each record the section holds and the native ids its natives section names for it. */
-    public static function read(Node $section, Node $natives, ProofsRead $read, Proven $proven): Proven
+    /**
+     * These, with each record the section holds, the native ids its natives
+     * section names for it, and how many mutants its left section says it
+     * does not hold.
+     */
+    public static function read(Node $section, Node $natives, Node $left, ProofsRead $read, Proven $proven): Proven
     {
         try {
             $entries = $section->entries();
@@ -35,11 +40,23 @@ final readonly class UnfinishedRecord
         foreach ($entries as $key => $entry) {
             $record = self::recordIn(sprintf('%s', $key), $entry, $read);
             $proven = $record instanceof Proof
-                ? $proven->withUnfinished($record, ...self::nativesIn($natives->field(sprintf('%s', $key))))
+                ? $proven
+                    ->withUnfinished($record, NativeIds::of(...self::nativesIn($natives->field(sprintf('%s', $key)))))
+                    ->leaving($record->key(), MutantsLeft::of(self::leftIn($left->field(sprintf('%s', $key)))))
                 : $proven;
         }
 
         return $proven;
+    }
+
+    /** How many mutants an entry says a record does not hold; none where it says none or is not in shape. */
+    private static function leftIn(Node $entry): int
+    {
+        try {
+            return $entry->integer();
+        } catch (NotInShape) {
+            return 0;
+        }
     }
 
     /** @return list<string> the native ids an entry names; none where it names none or is not in shape */

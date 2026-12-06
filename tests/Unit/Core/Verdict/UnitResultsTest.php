@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Path;
+use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\Mutant\MutantId;
 use NightWorksIO\MutationGate\Core\Mutant\MutantIds;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
@@ -95,7 +96,7 @@ it('takes from an earlier run\'s record of its unit each mutant and kill this ru
     $killedAgain = ProvedKill::of($again->id(), Path::of('src/Money.php'), Line::of(1), 'Plus', TestIds::none());
     $record = Proof::held(Digest::sha256Of('key'), Path::of('src/Money.php'), Mutants::of($again, $kept), ProvedKills::of($killedEarlier, $killedAgain), $run);
     $merged = UnitResult::of(Unit::file(Path::of('src/Money.php')), Origin::Run, Mutants::of($ranHere, $again))->withRecord($record);
-    $ids = static fn(iterable $held): array => array_map(static fn(object $one): string => $one->id()->value(), [...$held]);
+    $ids = static fn(Mutants|ProvedKills $held): array => array_map(static fn(Mutant|ProvedKill $one): string => $one->id()->value(), [...$held]);
 
     expect($ids($merged->mutants()))->toBe([$ranHere->id()->value(), $again->id()->value(), $kept->id()->value()])
         ->and($ids($merged->kills()))->toBe([$killedEarlier->id()->value()]);
