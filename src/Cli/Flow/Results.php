@@ -12,6 +12,7 @@ use function implode;
 use NightWorksIO\MutationGate\Adapter\Filesystem\Directory;
 use NightWorksIO\MutationGate\Core\Analysis\SurvivorChecks;
 use NightWorksIO\MutationGate\Core\CannotJudge;
+use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Hold\HeldMisses;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
@@ -21,6 +22,9 @@ use NightWorksIO\MutationGate\Core\Plan\FailFastSavings;
 use NightWorksIO\MutationGate\Core\Plan\Plan;
 use NightWorksIO\MutationGate\Core\Plan\Shard;
 use NightWorksIO\MutationGate\Core\Plan\ShardResult;
+use NightWorksIO\MutationGate\Core\Proof\Keys;
+use NightWorksIO\MutationGate\Core\Proof\Proof;
+use NightWorksIO\MutationGate\Core\Proof\Proofs;
 use NightWorksIO\MutationGate\Core\Runner\MutationResult;
 use NightWorksIO\MutationGate\Core\Unit\Units;
 use NightWorksIO\MutationGate\Core\Verdict\UnitResults;
@@ -74,6 +78,23 @@ final readonly class Results
         $misses = $this->more instanceof HeldMisses ? $this->more->and($more) : $more;
 
         return new self($this->read, $this->stopped, $this->units, $misses);
+    }
+
+    /**
+     * These results, each unit whose key one of these records holds merged
+     * with what that earlier run judged and this one did not (ADR-0343).
+     */
+    public function withRecords(Proofs $records, Keys $keys): self
+    {
+        $units = UnitResults::none();
+
+        foreach ($this->units as $result) {
+            $key = $keys->keyOf($result->unit()->path());
+            $record = $key instanceof Digest ? $records->proofFor($key) : $key;
+            $units = $units->with($record instanceof Proof ? $result->withRecord($record) : $result);
+        }
+
+        return new self($this->read, $this->stopped, $units, $this->more);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
+use function array_map;
 use function count;
 
 use DateTimeImmutable;
@@ -57,6 +58,7 @@ use NightWorksIO\MutationGate\Core\Test\TestNames;
 use NightWorksIO\MutationGate\Core\Time\Instant;
 use NightWorksIO\MutationGate\Core\Tree\Trees;
 use NightWorksIO\MutationGate\Core\Unit\Unit;
+use NightWorksIO\MutationGate\Core\Unit\Units;
 use NightWorksIO\MutationGate\Core\Verdict\Carrying;
 use NightWorksIO\MutationGate\Core\Verdict\ChangesSince;
 use NightWorksIO\MutationGate\Core\Verdict\Doomed;
@@ -76,6 +78,7 @@ use NightWorksIO\MutationGate\Core\Verdict\Ratchet;
 use NightWorksIO\MutationGate\Core\Verdict\SecurityVerdicts;
 use NightWorksIO\MutationGate\Core\Verdict\TreeVerdicts;
 use NightWorksIO\MutationGate\Core\Verdict\Unfinished;
+use NightWorksIO\MutationGate\Core\Verdict\UnitResult;
 use NightWorksIO\MutationGate\Core\Verdict\UnitResults;
 use NightWorksIO\MutationGate\Core\Verdict\Verdict;
 use NightWorksIO\MutationGate\Core\Verdict\Warnings;
@@ -261,6 +264,11 @@ final readonly class Judging
         $served = ServedProofs::read($this->adapters, $this->settings->proofs()->taken(), $ledgers, $plan->keys());
         $proving = $ledgers->caching($cached->serving($served))
             ->proving($plan->considered()->proved(), $plan->keys(), $plan->base(), $kind);
+        $ran = Units::of(...array_map(static fn(UnitResult $result): Unit => $result->unit(), [...$results->units()]));
+        $results = $results->withRecords(
+            $ledgers->proving($ran, $plan->keys(), $plan->base(), $kind)->records(),
+            $plan->keys(),
+        );
         $carrying = $ledgers->considering(
             $plan->considered()->carried(),
             Reach::nothing(Packages::of($trees)),

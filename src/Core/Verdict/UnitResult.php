@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Verdict;
 
+use function array_filter;
+use function array_key_exists;
+
+use NightWorksIO\MutationGate\Core\Mutant\Mutant;
+use NightWorksIO\MutationGate\Core\Mutant\MutantId;
 use NightWorksIO\MutationGate\Core\Mutant\MutantIds;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
+use NightWorksIO\MutationGate\Core\Mutant\ProvedKill;
 use NightWorksIO\MutationGate\Core\Mutant\ProvedKills;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Run;
@@ -73,6 +79,39 @@ final readonly class UnitResult
             $this->mutants,
             $this->kills,
             $flaky,
+            $this->run,
+            $this->judging,
+            $this->carriedPruned,
+        );
+    }
+
+    /**
+     * This result, with what an earlier run's record of its unit judged that
+     * this run did not: each of the record's mutants and kills whose id it
+     * holds none of (ADR-0343).
+     */
+    public function withRecord(Proof $record): self
+    {
+        $ran = [];
+
+        foreach ($this->mutants as $mutant) {
+            $ran[$mutant->id()->value()] = true;
+        }
+
+        $new = static fn(MutantId $id): bool => ! array_key_exists($id->value(), $ran);
+
+        return new self(
+            $this->unit,
+            $this->origin,
+            Mutants::of(
+                ...$this->mutants,
+                ...array_filter([...$record->reported()], static fn(Mutant $mutant): bool => $new($mutant->id())),
+            ),
+            ProvedKills::of(
+                ...$this->kills,
+                ...array_filter([...$record->kills()], static fn(ProvedKill $kill): bool => $new($kill->id())),
+            ),
+            $this->flaky,
             $this->run,
             $this->judging,
             $this->carriedPruned,
