@@ -252,3 +252,27 @@ it('holds the proofs another scope lends it apart from its own, through all it i
         ->and($units(Ledger::empty()->proven()->lent()))->toBe([])
         ->and($units(LedgerFile::decode(LedgerFile::encode($ledger))->proven()->lent()))->toBe([]);
 });
+
+it('holds the records of units that did not run to the end apart from its proofs, one under each key, its own first', function () use ($proof, $timing): void {
+    $first = $proof(str_repeat('a', 64), 'src/Money.php');
+    $again = $proof(str_repeat('a', 64), 'src/Wallet.php');
+    $other = $proof(str_repeat('b', 64), 'src/Other.php');
+    $proven = Proven::none()->withUnfinished($first)->withUnfinished($again);
+    $ledger = Ledger::empty()->withProven($proven);
+    $told = $ledger
+        ->withProof($other)
+        ->withTimings(Timings::of($timing('src/Money.php', 1.0)))
+        ->atBase(Digest::of(str_repeat('c', 64)))
+        ->withRuns(ScopeRuns::none())
+        ->withLearned(Survival::none())
+        ->keepingKillersIn(Paths::none());
+    $theirs = Ledger::empty()->withProven(Proven::none()->withUnfinished($first)->withUnfinished($other));
+    $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
+
+    expect($units($proven->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($proven->proofs()))->toBe([])
+        ->and($units($told->proven()->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($told->proofs()))->toBe(['src/Other.php'])
+        ->and($units($ledger->and($theirs)->proven()->unfinished()))->toBe(['src/Wallet.php', 'src/Other.php'])
+        ->and($units(Proven::none()->unfinished()))->toBe([]);
+});
