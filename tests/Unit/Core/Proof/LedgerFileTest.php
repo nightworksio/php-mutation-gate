@@ -40,6 +40,7 @@ use NightWorksIO\MutationGate\Core\Order\Kills;
 use NightWorksIO\MutationGate\Core\Order\RankedMutant;
 use NightWorksIO\MutationGate\Core\Order\Ranking;
 use NightWorksIO\MutationGate\Core\Proof\Bases;
+use NightWorksIO\MutationGate\Core\Proof\EncodedLedger;
 use NightWorksIO\MutationGate\Core\Proof\GateRelease;
 use NightWorksIO\MutationGate\Core\Proof\Inputs;
 use NightWorksIO\MutationGate\Core\Proof\JudgingRun;
@@ -987,4 +988,39 @@ it('writes the passes that record their inputs in their own section, the newest 
         ->and($read->passed())->toEqual($pass(12))
         ->and([...$spoilt->reusable()])->toEqual([$pass(3)])
         ->and(LedgerFile::decode($written([...$data(), 'reusable' => 'none']))->runs()->reusable()->count())->toBe(0);
+});
+
+it('writes the records of units that did not run to the end apart from its proofs, and reads them back as it reads a proof', function () use ($makeLedger, $makeReadBack): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $unfinished = Proof::of(Digest::of(str_repeat('e', 64)), $proof->unit(), $proof->reported(), $proof->run())
+        ->withInputs($proof->inputs());
+    $readBack = LedgerFile::decode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($unfinished))));
+    $records = [...$readBack->proven()->unfinished()];
+
+    expect($readBack->proofs())->toEqual($makeReadBack()->proofs())
+        ->and(array_map(static fn(Proof $record): string => $record->key()->value(), $records))->toBe([str_repeat('e', 64)])
+        ->and($records[0]->unit()->value())->toBe('src/Money.php')
+        ->and($records[0]->kills())->toEqual([...$makeReadBack()->proofs()][0]->kills())
+        ->and(LedgerFile::decode(LedgerFile::encode($readBack)))->toEqual($readBack)
+        ->and([...LedgerFile::decode(LedgerFile::encode($ledger))->proven()->unfinished()])->toBe([]);
+});
+
+it('drops the records of units that did not run to the end before any proof where the ledger is past its limits', function () use ($makeLedger): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $record = Proof::of(Digest::of(str_repeat('e', 64)), $proof->unit(), $proof->reported(), $proof->run())
+        ->withInputs($proof->inputs());
+    $both = $ledger->withProven($ledger->proven()->withUnfinished($record));
+    $proofsAlone = strlen(LedgerFile::encode($ledger));
+    $tight = EncodedLedger::within($both, LedgerLimits::of($proofsAlone, 38_000_000, 60.0), LedgerCodec::gzipOnly());
+    $roomy = EncodedLedger::within($both, LedgerLimits::standard(), LedgerCodec::gzipOnly());
+    $read = static fn(EncodedLedger|CannotJudge $encoded): Ledger => $encoded instanceof EncodedLedger
+        ? LedgerFile::decode($encoded->bytes())
+        : Ledger::empty();
+
+    expect($read($tight)->proofs())->toHaveCount(count($ledger->proofs()))
+        ->and([...$read($tight)->proven()->unfinished()])->toBe([])
+        ->and($read($roomy)->proofs())->toHaveCount(count($ledger->proofs()))
+        ->and([...$read($roomy)->proven()->unfinished()])->toHaveCount(1);
 });
