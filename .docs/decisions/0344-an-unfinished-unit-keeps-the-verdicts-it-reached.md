@@ -1,4 +1,4 @@
-# ADR-0343: An unfinished unit keeps the verdicts it reached
+# ADR-0344: An unfinished unit keeps the verdicts it reached
 
 **Status:** Accepted
 **Date:** 2026-12-05

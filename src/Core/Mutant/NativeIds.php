@@ -17,7 +17,7 @@ use Traversable;
 /**
  * Mutants by the id their runner gives them, each once, in the order they
  * were added: what a run is told to leave out, where an earlier run judged
- * them already (ADR-0343).
+ * them already (ADR-0344).
  *
  * @implements IteratorAggregate<int, string>
  */

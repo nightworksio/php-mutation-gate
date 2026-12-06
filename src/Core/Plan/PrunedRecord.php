@@ -22,7 +22,7 @@ use NightWorksIO\MutationGate\Core\Pruning\Pruned;
  * file holds them under `pruned` (ADR-0025): a list of two
  * lists, the mutators by the runner's names for them, then the units'
  * paths, and, where earlier runs that did not reach their end already
- * judged mutants, a third list of their native ids (ADR-0343). A plan that
+ * judged mutants, a third list of their native ids (ADR-0344). A plan that
  * prunes nothing holds no such field, and one whose
  * field is not so shaped is refused, since every shard must leave out the
  * same mutants.

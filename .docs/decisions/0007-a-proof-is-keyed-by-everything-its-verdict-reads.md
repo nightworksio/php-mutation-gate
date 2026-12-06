@@ -50,7 +50,7 @@ has to bring its result with it.
    - no flaky mutant;
    - no *cannot judge*.
 
-   ADR-0343 amends this: a unit that did not run to the end is recorded as
+   ADR-0344 amends this: a unit that did not run to the end is recorded as
    unfinished under the same key, holding each mutant the run judged, and a
    later run of the same key mutates only the rest.
 

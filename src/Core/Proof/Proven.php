@@ -15,7 +15,7 @@ use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
  * are never written with it (ADR-0198). Beside its proofs it keeps the
  * records of units that did not run to the end, each holding the mutants it
  * judged under the key a proof of the unit would have; they are never proofs
- * (ADR-0343).
+ * (ADR-0344).
  */
 final readonly class Proven
 {
@@ -112,7 +112,7 @@ final readonly class Proven
     /**
      * These, with the record of a unit that did not run to the end and the
      * native ids of the mutants it judged, in place of any record held under
-     * its key and of what that one left (ADR-0343).
+     * its key and of what that one left (ADR-0344).
      */
     public function withUnfinished(Proof $unfinished, NativeIds $natives): self
     {
@@ -128,7 +128,7 @@ final readonly class Proven
         );
     }
 
-    /** These, the record under a key leaving this many of its unit's mutants unjudged (ADR-0343). */
+    /** These, the record under a key leaving this many of its unit's mutants unjudged (ADR-0344). */
     public function leaving(Digest $key, MutantsLeft $left): self
     {
         return new self(
@@ -152,7 +152,7 @@ final readonly class Proven
         return array_key_exists($key->value(), $this->natives) ? $this->natives[$key->value()] : NativeIds::none();
     }
 
-    /** The records of units that did not run to the end, by key; never proofs (ADR-0343). */
+    /** The records of units that did not run to the end, by key; never proofs (ADR-0344). */
     public function unfinished(): Proofs
     {
         return $this->unfinished;

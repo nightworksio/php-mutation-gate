@@ -56,7 +56,7 @@ final readonly class PlannedShards
      * and each expecting its runner to pay an opening run of a suite this long
      * first, where the runner opens each shard on the whole suite. A unit an
      * earlier run left a record of is weighed by its mutants left to run,
-     * where the runner leaves the rest out (ADR-0343).
+     * where the runner leaves the rest out (ADR-0344).
      */
     public function of(
         Units $toRun,

@@ -88,7 +88,7 @@ final readonly class UnitResult
     /**
      * This result, with what an earlier run's record of its unit judged that
      * this run did not: each of the record's mutants and kills whose id it
-     * holds none of (ADR-0343).
+     * holds none of (ADR-0344).
      */
     public function withRecord(Proof $record): self
     {

@@ -85,13 +85,13 @@ final readonly class LedgerFile
 
     public const string PROOFS = 'proofs';
 
-    /** The section of the records of units that did not run to the end, read only where a gate knows it (ADR-0343). */
+    /** The section of the records of units that did not run to the end, read only where a gate knows it (ADR-0344). */
     public const string UNFINISHED = 'unfinished';
 
-    /** The section of the native ids of the mutants each unfinished record judged, by its key (ADR-0343). */
+    /** The section of the native ids of the mutants each unfinished record judged, by its key (ADR-0344). */
     public const string UNFINISHED_NATIVES = 'unfinishedNatives';
 
-    /** The section of how many of its unit's mutants each unfinished record does not hold, by its key (ADR-0343). */
+    /** The section of how many of its unit's mutants each unfinished record does not hold, by its key (ADR-0344). */
     public const string UNFINISHED_LEFT = 'unfinishedLeft';
 
     /** The earlier format a ledger may still be read in, until each scope's next run writes it anew. */

@@ -82,7 +82,7 @@ final readonly class Results
 
     /**
      * These results, each unit whose key one of these records holds merged
-     * with what that earlier run judged and this one did not (ADR-0343).
+     * with what that earlier run judged and this one did not (ADR-0344).
      */
     public function withRecords(Proofs $records, Keys $keys): self
     {

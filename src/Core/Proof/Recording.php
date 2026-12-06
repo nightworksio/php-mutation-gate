@@ -31,7 +31,7 @@ final readonly class Recording
 {
     /**
      * @param Mutants     $mutants every mutant of the unit, as the runner reported them
-     * @param ProvedKills $kills   the kills an earlier run's record of the unit holds, judged already (ADR-0343)
+     * @param ProvedKills $kills   the kills an earlier run's record of the unit holds, judged already (ADR-0344)
      */
     public static function of(
         Digest|Unkeyed $key,

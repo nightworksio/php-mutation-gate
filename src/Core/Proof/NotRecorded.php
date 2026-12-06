@@ -9,7 +9,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 /**
  * A unit's result that is not kept as a proof, and why: it did not run to the end, or it has no key. One that did
  * not run to the end but judged some of its mutants carries the record of those, under the key a proof of it would
- * have (ADR-0343).
+ * have (ADR-0344).
  *
  * @internal
  */

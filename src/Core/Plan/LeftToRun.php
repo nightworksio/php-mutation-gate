@@ -11,7 +11,7 @@ use NightWorksIO\MutationGate\Core\File\Path;
 /**
  * How much of each unit a run still has to mutate, where the record an
  * earlier run that did not reach its end left of the unit holds the rest
- * (ADR-0343): of all the unit's mutants, those the record does not hold. A
+ * (ADR-0344): of all the unit's mutants, those the record does not hold. A
  * unit it names nothing of runs whole.
  *
  * @internal

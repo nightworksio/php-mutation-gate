@@ -33,7 +33,7 @@ final readonly class OnlyList
         return sprintf('%s.only', $results);
     }
 
-    /** Where a run's list of settled mutants is written, beside its results, in the same form (ADR-0343). */
+    /** Where a run's list of settled mutants is written, beside its results, in the same form (ADR-0344). */
     public static function settledBeside(string $results): string
     {
         return sprintf('%s.settled', $results);

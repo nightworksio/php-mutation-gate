@@ -16,7 +16,7 @@ use function sprintf;
 
 /**
  * The records of units that did not run to the end, as a ledger's optional
- * `unfinished` section holds them (ADR-0343): by the key a proof of the unit
+ * `unfinished` section holds them (ADR-0344): by the key a proof of the unit
  * would have, each written as a proof's entry is, through the same shared
  * tables. An entry under no key, or one not in shape, is passed over.
  *

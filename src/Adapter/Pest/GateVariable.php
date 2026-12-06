@@ -89,7 +89,7 @@ enum GateVariable: string
 
     /**
      * The file listing the native ids of the mutants an earlier run already
-     * judged, which a patched run makes no run of (ADR-0343).
+     * judged, which a patched run makes no run of (ADR-0344).
      */
     case Settled = 'MUTATION_GATE_SETTLED';
 

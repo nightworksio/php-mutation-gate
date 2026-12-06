@@ -180,7 +180,7 @@ presets for Laravel, Symfony and plain libraries.
      A budgeted run can fail for lack of time. It can never pass a mutant it did
      not judge.
 
-     ADR-0343 amends this: a unit the budget cut short keeps the verdicts it
+     ADR-0344 amends this: a unit the budget cut short keeps the verdicts it
      reached in the ledger, and the next run of the same inputs judges only
      what is left of it.
 

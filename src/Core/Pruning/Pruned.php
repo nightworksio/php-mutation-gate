@@ -17,7 +17,7 @@ use NightWorksIO\MutationGate\Core\Mutant\RunnerMutatorName;
  * makes no mutant of those mutators in those files, and the gate carries
  * their last results instead. It also names, by the runner's native id, each
  * mutant an earlier run that did not reach its end already judged, which the
- * runner makes no run of, as the gate carries that run's verdict (ADR-0343).
+ * runner makes no run of, as the gate carries that run's verdict (ADR-0344).
  */
 final readonly class Pruned
 {

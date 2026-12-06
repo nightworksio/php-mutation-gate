@@ -8,7 +8,7 @@ use function max;
 
 /**
  * How many of its unit's mutants the record of a unit that did not run to
- * the end does not hold (ADR-0343); none where the record does not say.
+ * the end does not hold (ADR-0344); none where the record does not say.
  */
 final readonly class MutantsLeft
 {

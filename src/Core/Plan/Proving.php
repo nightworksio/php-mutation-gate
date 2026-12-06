@@ -28,7 +28,7 @@ use NightWorksIO\MutationGate\Core\Verdict\UnitResults;
  * before the run's own scope's, and where the two disagree the unit runs. A
  * unit with no key always runs. A unit left to run whose key a record of
  * an earlier run that did not reach its end holds carries that record, whose
- * mutants it need not run again (ADR-0343).
+ * mutants it need not run again (ADR-0344).
  *
  * @internal
  */
@@ -106,7 +106,7 @@ final readonly class Proving
         return $this->toRun;
     }
 
-    /** The records of the units left to run that an earlier run that did not reach its end left (ADR-0343). */
+    /** The records of the units left to run that an earlier run that did not reach its end left (ADR-0344). */
     public function records(): Proofs
     {
         return $this->records;
@@ -120,7 +120,7 @@ final readonly class Proving
 
     /**
      * How much of each unit left to run a run that leaves out the mutants its
-     * record names still has to mutate (ADR-0343).
+     * record names still has to mutate (ADR-0344).
      */
     public function left(): LeftToRun
     {

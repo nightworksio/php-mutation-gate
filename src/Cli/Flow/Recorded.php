@@ -228,7 +228,7 @@ final readonly class Recorded
     }
 
     /**
-     * This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0343).
+     * This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0344).
      *
      * @param NativeIds $earlier the native ids an earlier record of the unit holds, which this run left out
      */
