@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Plan\JobTail;
 use NightWorksIO\MutationGate\Core\Plan\LeftForks;
 use NightWorksIO\MutationGate\Core\Plan\LeftMutant;
+use NightWorksIO\MutationGate\Core\Plan\LeftoverCut;
 use NightWorksIO\MutationGate\Core\Plan\LeftoverShare;
 use NightWorksIO\MutationGate\Core\Plan\PlanLearned;
 use NightWorksIO\MutationGate\Core\Plan\SecondWave;
@@ -19,7 +20,7 @@ use NightWorksIO\MutationGate\Core\Plan\ShardId;
 use NightWorksIO\MutationGate\Core\Plan\StreamWall;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 
-it('cuts the shares of jobs that stop to their stop, folding them into at most the pool\'s shares that run their own tail where they outnumber it, never a share past its job\'s limit', function (JobTail $tail, Shards $settings, int $shares, bool $tails): void {
+it('cuts the shares of jobs that stop to their stop, folding them into at most the pool\'s shares that run their own tail where they outnumber it, and the shares of jobs that run their own tail into at most the pool\'s too', function (JobTail $tail, Shards $settings, int $shares, bool $tails): void {
     $left = [];
 
     foreach ([1, 2, 3, 4] as $at) {
@@ -41,10 +42,10 @@ it('cuts the shares of jobs that stop to their stop, folding them into at most t
         ->and(array_values(array_unique(array_map(static fn(LeftoverShare $share): bool => $share->runsItsTail(), $cut))))->toBe([$tails]);
 })->with([
     'stopping, within the pool' => [fn(): JobTail => JobTail::of(Seconds::of(3600.0), 4), fn(): Shards => Shards::of(jobLimit: Seconds::of(70.0), tail: ShardTail::Auto), 4, false],
-    'stopping, past the pool, a limit no longer than the stop: as many shares as the limit holds, in waves' => [
+    'stopping, past the pool, a limit no longer than the stop: folded into the pool\'s shares past their limit' => [
         fn(): JobTail => JobTail::of(Seconds::of(3600.0), 2),
         fn(): Shards => Shards::of(jobLimit: Seconds::of(70.0), tail: ShardTail::Auto),
-        4,
+        2,
         true,
     ],
     'stopping, past the pool under an hour\'s limit: folded into the pool\'s shares' => [
@@ -54,14 +55,39 @@ it('cuts the shares of jobs that stop to their stop, folding them into at most t
         true,
     ],
     'stopping, shards.tail stop' => [fn(): JobTail => JobTail::of(Seconds::of(3600.0), 2), fn(): Shards => Shards::of(jobLimit: Seconds::of(70.0), tail: ShardTail::Stop), 4, false],
-    'running within a limit that holds one mutant: one share each, past the pool, in waves' => [
+    'running within a limit that holds one mutant: folded into the pool\'s shares past their limit' => [
         fn(): JobTail => JobTail::of(Seconds::of(3600.0), 2)->running(),
         fn(): Shards => Shards::of(jobLimit: Seconds::of(70.0), tail: ShardTail::Auto),
-        4,
+        2,
         true,
     ],
     'running within an hour: one share' => [fn(): JobTail => JobTail::of(Seconds::of(3600.0), 2)->running(), fn(): Shards => Shards::of(tail: ShardTail::Auto), 1, true],
 ]);
+
+it('folds the shares of jobs that run their own tail into one matrix of jobs where the pool is larger', function (): void {
+    $left = [];
+    $timed = [];
+
+    foreach (range(1, LeftoverCut::MATRIX_MOST + 1) as $at) {
+        $file = sprintf('src/S%d.php', $at);
+        $left[] = [LeftMutant::of(MutantId::hash(Path::of($file), 'Minus', 'a', $at), 'Minus', Path::of($file)), [sprintf('T%d', $at)], LeftForks::atKiller(0.0)];
+        $timed[sprintf('T%d', $at)] = 50.0;
+    }
+
+    $cut = SecondWave::cut(
+        Digest::sha256Of('plan'),
+        [1 => $left],
+        $timed,
+        [1 => Seconds::of(10.0)],
+        PlanLearned::none()->tailing(JobTail::of(Seconds::of(3600.0), LeftoverCut::MATRIX_MOST + 44)->running()),
+        Shards::of(jobLimit: Seconds::of(70.0), tail: ShardTail::Auto),
+        StreamWall::of(1),
+    )->ofShard(ShardId::of(1));
+
+    expect(count($cut))->toBeLessThanOrEqual(LeftoverCut::MATRIX_MOST)->toBeGreaterThan(1)
+        ->and(array_sum(array_map(static fn(LeftoverShare $share): int => count($share->mutants()), $cut)))->toBe(LeftoverCut::MATRIX_MOST + 1)
+        ->and(array_values(array_unique(array_map(static fn(LeftoverShare $share): bool => $share->runsItsTail(), $cut))))->toBe([true]);
+});
 
 it('prices each shard\'s shares at the second pass its own job measured, else at the run\'s median, else at the factor the plan learned, 1.0 where it learned none', function (array $factors, StreamWall $wall, array $second): void {
     $jobs = [];

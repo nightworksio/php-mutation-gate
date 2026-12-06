@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Core\Plan;
 
 use function array_filter;
+use function array_map;
+use function array_unique;
 use function array_values;
+use function count;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\File\Digest;
@@ -37,6 +40,11 @@ final readonly class LeftoverShares
     private const string PREDICTED = 'predicted';
 
     private const string UNREAD = 'The shares of the mutants the shards left cannot be read: %s';
+
+    private const string TOO_MANY = <<<'SAID'
+        The second wave would be %d jobs, more than the %d one matrix of jobs holds.
+        %d shards left mutants, and a share never holds two shards' mutants.
+        SAID;
 
     /**
      * @param list<LeftoverShare> $shares
@@ -101,6 +109,23 @@ final readonly class LeftoverShares
         }
 
         return $matrix;
+    }
+
+    /** These shares, where one matrix of jobs holds them; why not, where it does not (ADR-0343). */
+    public function heldByOneMatrix(): self|CannotJudge
+    {
+        $jobs = count($this->shares);
+
+        if ($jobs <= LeftoverCut::MATRIX_MOST) {
+            return $this;
+        }
+
+        $shards = array_unique(array_map(
+            static fn(LeftoverShare $share): int => $share->shard()->number(),
+            $this->shares,
+        ));
+
+        return CannotJudge::because(sprintf(self::TOO_MANY, $jobs, LeftoverCut::MATRIX_MOST, count($shards)));
     }
 
     /** Whether they were cut from this plan. */
