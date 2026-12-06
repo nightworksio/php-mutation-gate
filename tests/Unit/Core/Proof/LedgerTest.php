@@ -276,3 +276,13 @@ it('holds the records of units that did not run to the end apart from its proofs
         ->and($units($ledger->and($theirs)->proven()->unfinished()))->toBe(['src/Wallet.php', 'src/Other.php'])
         ->and($units(Proven::none()->unfinished()))->toBe([]);
 });
+
+it('lets a unit\'s proof take the place of its record under the same key, and keeps the records of other keys', function () use ($proof): void {
+    $record = $proof(str_repeat('a', 64), 'src/Money.php');
+    $other = $proof(str_repeat('b', 64), 'src/Wallet.php');
+    $proven = Proven::none()->withUnfinished($record)->withUnfinished($other)->withProof($proof(str_repeat('a', 64), 'src/Money.php'));
+    $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
+
+    expect($units($proven->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($proven->proofs()))->toBe(['src/Money.php']);
+});

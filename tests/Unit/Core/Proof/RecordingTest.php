@@ -53,29 +53,49 @@ it('records nothing of a unit with no key', function () use ($mutant, $makeRun):
         ->toEqual(NotRecorded::because('There is no git.'));
 });
 
-it('records nothing of a unit with a mutant left unjudged', function () use ($mutant, $makeRun): void {
+it('keeps no proof of a unit with a mutant left unjudged, only the record of the mutants it judged', function () use ($mutant, $makeRun): void {
     $run = $makeRun();
+    $killed = $mutant(1, MutantStatus::Killed);
 
-    $mutants = Mutants::of($mutant(1, MutantStatus::Killed), $mutant(2, MutantStatus::Unjudged));
+    $mutants = Mutants::of($killed, $mutant(2, MutantStatus::Unjudged));
 
     expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::none(), $run, Undigested::proof()))
-        ->toEqual(NotRecorded::because('src/Money.php did not run to the end: 1 of its mutants are unjudged, flaky or fail unmutated.'));
+        ->toEqual(NotRecorded::unfinished(
+            'src/Money.php did not run to the end: 1 of its mutants are unjudged, flaky or fail unmutated.',
+            Proof::of(Digest::of('9c1e'), Path::of('src/Money.php'), Mutants::of($killed), $run)->withInputs(Undigested::proof()),
+        ));
 });
 
-it('records nothing of a unit with a flaky mutant, counting each unfinished mutant once', function () use ($mutant, $makeRun): void {
-    $run = $makeRun();
+it('records nothing of a unit that judged none of its mutants', function () use ($mutant, $makeRun): void {
+    $mutants = Mutants::of($mutant(1, MutantStatus::Unjudged), $mutant(2, MutantStatus::FailsUnmutated));
 
-    $flaky = $mutant(2, MutantStatus::Survived);
-    $unjudged = $mutant(3, MutantStatus::Unjudged);
-    $mutants = Mutants::of($mutant(1, MutantStatus::Killed), $flaky, $unjudged);
-
-    expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::of($flaky->id(), $unjudged->id()), $run, Undigested::proof()))
+    expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::none(), $makeRun(), Undigested::proof()))
         ->toEqual(NotRecorded::because('src/Money.php did not run to the end: 2 of its mutants are unjudged, flaky or fail unmutated.'));
 });
 
-it('records nothing of a unit with a mutant whose tests fail without it', function () use ($mutant, $makeRun): void {
-    $mutants = Mutants::of($mutant(1, MutantStatus::Killed), $mutant(2, MutantStatus::FailsUnmutated));
+it('keeps no flaky mutant in the record of a unit, counting each unfinished mutant once', function () use ($mutant, $makeRun): void {
+    $run = $makeRun();
 
-    expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::none(), $makeRun(), Undigested::proof()))
-        ->toEqual(NotRecorded::because('src/Money.php did not run to the end: 1 of its mutants are unjudged, flaky or fail unmutated.'));
+    $killed = $mutant(1, MutantStatus::Killed);
+    $flaky = $mutant(2, MutantStatus::Survived);
+    $unjudged = $mutant(3, MutantStatus::Unjudged);
+    $mutants = Mutants::of($killed, $flaky, $unjudged);
+
+    expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::of($flaky->id(), $unjudged->id()), $run, Undigested::proof()))
+        ->toEqual(NotRecorded::unfinished(
+            'src/Money.php did not run to the end: 2 of its mutants are unjudged, flaky or fail unmutated.',
+            Proof::of(Digest::of('9c1e'), Path::of('src/Money.php'), Mutants::of($killed), $run)->withInputs(Undigested::proof()),
+        ));
+});
+
+it('keeps no mutant whose tests fail without it in the record of a unit', function () use ($mutant, $makeRun): void {
+    $run = $makeRun();
+    $killed = $mutant(1, MutantStatus::Killed);
+    $mutants = Mutants::of($killed, $mutant(2, MutantStatus::FailsUnmutated));
+
+    expect(Recording::of(Digest::of('9c1e'), Path::of('src/Money.php'), $mutants, MutantIds::none(), $run, Undigested::proof()))
+        ->toEqual(NotRecorded::unfinished(
+            'src/Money.php did not run to the end: 1 of its mutants are unjudged, flaky or fail unmutated.',
+            Proof::of(Digest::of('9c1e'), Path::of('src/Money.php'), Mutants::of($killed), $run)->withInputs(Undigested::proof()),
+        ));
 });

@@ -18,7 +18,7 @@ use function sprintf;
 
 /**
  * Whether a unit's result becomes a proof. Only a unit that ran to the end is
- * recorded: none of its mutants left unjudged by a budget or a stopped runner,
+ * recorded as a proof: none of its mutants left unjudged by a budget or a stopped runner,
  * none whose tests fail without it, and none flaky. A unit whose only trouble was mutants that timed out, or
  * that the runner skipped as too slow to judge, ran to the end and is
  * recorded. A unit with no key is never recorded, and a shard that cannot
@@ -41,24 +41,29 @@ final readonly class Recording
             return NotRecorded::because($key->why());
         }
 
-        $unfinished = self::unfinishedIn($mutants, $flaky);
+        $judged = self::judgedIn($mutants, $flaky);
+        $unfinished = count($mutants) - count($judged);
+        $why = sprintf(
+            '%s did not run to the end: %d of its mutants are unjudged, flaky or fail unmutated.',
+            $unit->value(),
+            $unfinished,
+        );
 
-        return $unfinished === 0
-            ? Proof::of($key, $unit, $mutants, $run)->withInputs($inputs)
-            : NotRecorded::because(sprintf(
-                '%s did not run to the end: %d of its mutants are unjudged, flaky or fail unmutated.',
-                $unit->value(),
-                $unfinished,
-            ));
+        return match (true) {
+            $unfinished === 0 => Proof::of($key, $unit, $mutants, $run)->withInputs($inputs),
+            count($judged) === 0 => NotRecorded::because($why),
+            default => NotRecorded::unfinished($why, Proof::of($key, $unit, $judged, $run)->withInputs($inputs)),
+        };
     }
 
-    private static function unfinishedIn(Mutants $mutants, MutantIds $flaky): int
+    /** The mutants a unit judged: none unjudged, failing unmutated or flaky. */
+    private static function judgedIn(Mutants $mutants, MutantIds $flaky): Mutants
     {
-        return count(array_filter(
+        return Mutants::of(...array_filter(
             [...$mutants],
-            static fn(Mutant $mutant): bool => $mutant->status() === MutantStatus::Unjudged
-                || $mutant->status() === MutantStatus::FailsUnmutated
-                || $flaky->has($mutant->id()),
+            static fn(Mutant $mutant): bool => $mutant->status() !== MutantStatus::Unjudged
+                && $mutant->status() !== MutantStatus::FailsUnmutated
+                && ! $flaky->has($mutant->id()),
         ));
     }
 }

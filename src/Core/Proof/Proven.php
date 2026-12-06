@@ -30,10 +30,10 @@ final readonly class Proven
         return $this->proofs;
     }
 
-    /** These proofs and this one. */
+    /** These proofs and this one, in place of any record of the unit under its key that did not run to the end. */
     public function withProof(Proof $proof): self
     {
-        return new self($this->proofs->with($proof), $this->lent, $this->unfinished);
+        return new self($this->proofs->with($proof), $this->lent, $this->unfinished->without($proof->key()));
     }
 
     /**

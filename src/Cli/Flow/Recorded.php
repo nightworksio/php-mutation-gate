@@ -204,12 +204,22 @@ final readonly class Recorded
             $key = $plan->keys()->keyOf($result->unit()->path());
             $ledger = match (true) {
                 $proof instanceof Proof => $ledger->withProof($proof->judgedBy($result->judging())),
-                $key instanceof Digest => $ledger->withoutProof($key),
+                $key instanceof Digest => self::unfinishedIn($ledger->withoutProof($key), $proof, $result),
                 default => $ledger,
             };
         }
 
         return $ledger;
+    }
+
+    /** This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0343). */
+    private static function unfinishedIn(Ledger $ledger, NotRecorded $notRecorded, UnitResult $result): Ledger
+    {
+        $record = $notRecorded->record();
+
+        return $record instanceof Proof
+            ? $ledger->withProven($ledger->proven()->withUnfinished($record->judgedBy($result->judging())))
+            : $ledger;
     }
 
     /**
