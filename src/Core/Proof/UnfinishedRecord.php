@@ -42,7 +42,7 @@ final readonly class UnfinishedRecord
             $proven = $record instanceof Proof
                 ? $proven
                     ->withUnfinished($record, NativeIds::of(...self::nativesIn($natives->field(sprintf('%s', $key)))))
-                    ->leaving($record->key(), MutantsLeft::of(self::leftIn($left->field(sprintf('%s', $key)))))
+                    ->leaving($record->key(), self::leftIn($left->field(sprintf('%s', $key))))
                 : $proven;
         }
 
@@ -50,12 +50,12 @@ final readonly class UnfinishedRecord
     }
 
     /** How many mutants an entry says a record does not hold; none where it says none or is not in shape. */
-    private static function leftIn(Node $entry): int
+    private static function leftIn(Node $entry): MutantsLeft
     {
         try {
-            return $entry->integer();
+            return MutantsLeft::of($entry->integer());
         } catch (NotInShape) {
-            return 0;
+            return MutantsLeft::none();
         }
     }
 

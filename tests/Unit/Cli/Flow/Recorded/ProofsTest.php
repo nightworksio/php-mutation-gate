@@ -679,5 +679,6 @@ it('keeps of a unit with a flaky mutant the record of what it judged, and every 
         ->and($proven->unfinished()->has($key))->toBeTrue()
         ->and([...$proven->nativesOf($key)])->toContain('native-earlier')
         ->and(count($proven->nativesOf($key)))->toBeGreaterThan(1)
-        ->and($proven->leftOf($key)->count())->toBeGreaterThan(0);
+        ->and(count([...$proven->unfinished()][0]->reported()))->toBe(3)
+        ->and($proven->leftOf($key)->count())->toBe(1);
 });

@@ -95,7 +95,7 @@ final readonly class UnitResult
         $ran = [];
 
         foreach ($this->mutants as $mutant) {
-            $ran[$mutant->id()->value()] = true;
+            $ran[$mutant->id()->value()] = $mutant;
         }
 
         $new = static fn(MutantId $id): bool => ! array_key_exists($id->value(), $ran);

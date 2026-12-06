@@ -176,6 +176,27 @@ it('leaves of a unit whose record says how many mutants it left those and the on
         ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::none())->leaving($b->key(), MutantsLeft::of(3))))->toEqual(Seconds::of(12.0))
         ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::of('native-b', 'native-more'))->leaving($b->key(), MutantsLeft::of(3))))->toEqual(Seconds::of(9.0))
         ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::of('native-b'))))->toEqual(Seconds::of(12.0))
+        ->and($costOfB(Proven::none()->withUnfinished($b, NativeIds::of('native-b'))->leaving($b->key(), MutantsLeft::of(1))))->toEqual(Seconds::of(6.0))
         ->and(Proving::of($makeUnits(), $makeKeys(), Proofs::none(), Proofs::none(), Proofs::of($b), $named)->left()->weighing($weighed('src/C.php'))->cost())
         ->toEqual(Seconds::of(12.0));
+});
+
+it('runs whole a unit whose record names the native ids of some of its mutants and says it left none', function () use ($makeUnits, $makeKeys): void {
+    $record = Proof::of(
+        Digest::of('b'),
+        Path::of('src/B.php'),
+        Mutants::of(Judged::mutant('one', MutantJudgement::Survived)->mutant(), Judged::mutant('two', MutantJudgement::Survived, 'src/Other.php')->mutant()),
+        Run::of('cut', Moment::at('2026-09-29T10:00:00Z'), Digest::of(str_repeat('b', 64))),
+    );
+    $weighed = Weighed::of(Unit::file(Path::of('src/B.php')), Package::at(Path::root()), Estimated::of(Seconds::of(12.0), CostBasis::Learned));
+    $costOfB = static fn(Proven $natives): Seconds => Proving::of($makeUnits(), $makeKeys(), Proofs::none(), Proofs::none(), Proofs::of($record), $natives)
+        ->left()
+        ->weighing($weighed)
+        ->cost();
+    $named = Proven::none()->withUnfinished($record, NativeIds::of('native-one'));
+
+    expect(count($record->ids()))->toBe(2)
+        ->and($costOfB($named))->toEqual(Seconds::of(12.0))
+        ->and($costOfB($named->leaving($record->key(), MutantsLeft::none())))->toEqual(Seconds::of(12.0))
+        ->and($costOfB($named->leaving($record->key(), MutantsLeft::of(1))))->toEqual(Seconds::of(8.0));
 });

@@ -46,6 +46,6 @@ final readonly class LeftToRun
 
         [$run, $all] = $this->shares[$path];
 
-        return $unit->sharedAs((float) $run, (float) $all);
+        return $unit->sharedAs($run, $all);
     }
 }

@@ -51,7 +51,7 @@ final readonly class LedgerJson
     {
         $kept = $retention->proofsOf($ledger);
         $records = $unfinished ? [...$ledger->proven()->unfinished()] : [];
-        $written = $records === [] ? $kept : [...$kept, ...$records];
+        $written = [...$kept, ...$records];
         $killers = $retention->killersOf($ledger);
         $mutators = self::namesOf($written, static fn(Mutant|ProvedKill $killed): array => [$killed->mutator()]);
         $tests = TestsTable::of(

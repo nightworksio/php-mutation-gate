@@ -95,6 +95,58 @@ it('drops the records of units that did not run to the end before any proof wher
         ->and([...$read($roomy)->proven()->unfinished()])->toHaveCount(1);
 });
 
+it('keeps no record of a unit that did not run to the end where the ledger drops proofs to be within its limits', function () use ($makeLedger, $mutant, $base): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $newer = Proof::of(
+        Digest::of(str_repeat('c', 64)),
+        Path::of('src/Price.php'),
+        Mutants::of($mutant(MutantId::hash(Path::of('src/Price.php'), 'Times', "-*\n+/", 0), 'Times', 7, MutantStatus::Survived)),
+        Run::of('github:2/1', Moment::at('2026-09-30T20:48:17Z'), $base()),
+    )->withInputs($proof->inputs());
+    $record = Proof::of(Digest::of(str_repeat('e', 64)), $proof->unit(), $proof->reported(), $proof->run())
+        ->withInputs($proof->inputs());
+    $two = $ledger->withProof($newer);
+    $both = $two->withProven($two->proven()->withUnfinished($record, NativeIds::none()));
+    $encoded = EncodedLedger::within($both, LedgerLimits::of(strlen(LedgerFile::encode($ledger)), 38_000_000, 60.0), LedgerCodec::gzipOnly());
+    $read = $encoded instanceof EncodedLedger ? LedgerFile::decode($encoded->bytes()) : Ledger::empty();
+
+    expect(count($two->proofs()))->toBe(2)
+        ->and(strlen(LedgerFile::encode($two)))->toBeGreaterThan(strlen(LedgerFile::encode($ledger)))
+        ->and(array_map(static fn(Proof $kept): string => $kept->unit()->value(), [...$read->proofs()]))->toBe(['src/Price.php'])
+        ->and([...$read->proven()->unfinished()])->toBe([]);
+});
+
+it('writes the names a record alone holds beside those its proofs hold, and reads each back', function () use ($makeLedger, $mutant, $killedId): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $timesId = MutantId::hash(Path::of('src/Price.php'), 'Times', "-*\n+/", 0);
+    $record = Proof::of(
+        Digest::of(str_repeat('e', 64)),
+        Path::of('src/Price.php'),
+        Mutants::of(
+            $mutant($timesId, 'Times', 7, MutantStatus::Killed)->killedBy(TestIds::of(TestId::of('PriceTest::multiplies'))),
+            $mutant(MutantId::hash(Path::of('src/Price.php'), 'Divide', "-/\n+*", 0), 'Divide', 9, MutantStatus::Survived),
+        ),
+        $proof->run(),
+    )->withInputs(
+        Inputs::of(Digest::of(str_repeat('5', 64)), Digest::of(str_repeat('6', 64)))
+            ->withTest(Path::of('tests/PriceTest.php'), Digest::of(str_repeat('7', 64)))
+            ->takenAt(Revision::ref(str_repeat('8', 40))),
+    );
+    $readBack = LedgerFile::decode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::none()))));
+    $read = [...$readBack->proven()->unfinished()][0];
+    $names = static fn(Proof $of): array => [
+        array_map(static fn(ProvedKill $kill): array => [$kill->id()->value(), $kill->mutator(), array_map(static fn(TestId $test): string => $test->value(), [...$kill->killers()])], [...$of->kills()]),
+        array_map(static fn(Mutant $reported): string => $reported->mutator(), [...$of->reported()]),
+    ];
+
+    expect($names($read))->toBe([[[$timesId->value(), 'Times', ['PriceTest::multiplies']]], ['Divide']])
+        ->and($names([...$readBack->proofs()][0]))->toBe([[[$killedId()->value(), 'Plus', ['MoneyTest::adds']]], ['Minus']])
+        ->and($read->inputs())->toEqual($record->inputs())
+        ->and([...$readBack->proofs()][0]->inputs())->toEqual($proof->inputs());
+});
+
 it('writes the native ids of the mutants each record judged and reads them back, and a unit\'s proof drops them with its record', function () use ($makeLedger): void {
     $ledger = $makeLedger();
     $proof = [...$ledger->proofs()][0];
