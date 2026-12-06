@@ -189,11 +189,16 @@ final readonly class Ledgers
             ->standingFor($kind);
         $own = $this->own->proofs()->before($this->cached->branch())->standingFor($kind);
 
+        $unfinished = $this->defaultBranch->proven()->unfinished()
+            ->before($this->own->proven()->unfinished())
+            ->standingFor($kind);
+
         return Proving::of(
             $units,
             $keys,
             $defaultBranch->provesAt($base) ? $defaultBranch : Proofs::none(),
             $own->provesAt($base) ? $own : Proofs::none(),
+            $unfinished->provesAt($base) ? $unfinished : Proofs::none(),
         );
     }
 

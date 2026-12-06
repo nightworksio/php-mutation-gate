@@ -22,25 +22,38 @@ use NightWorksIO\MutationGate\Core\Verdict\UnitResults;
  * Of the units a run considers, those a proof whose key still matches
  * already covers, and those left to run. The default branch's proof is taken
  * before the run's own scope's, and where the two disagree the unit runs. A
- * unit with no key always runs.
+ * unit with no key always runs. A unit left to run whose key a record of
+ * an earlier run that did not reach its end holds carries that record, whose
+ * mutants it need not run again (ADR-0343).
  *
  * @internal
  */
 final readonly class Proving
 {
-    private function __construct(private UnitResults $proved, private Units $toRun, private Paths $ownScope)
-    {
+    private function __construct(
+        private UnitResults $proved,
+        private Units $toRun,
+        private Paths $ownScope,
+        private Proofs $records,
+    ) {
     }
 
     /**
      * @param Proofs $defaultBranch the proofs of the default branch's ledger
      * @param Proofs $own           the proofs of the run's own scope, where that is not the default branch
+     * @param Proofs $unfinished    the records of units that did not run to the end, the default branch's first
      */
-    public static function of(Units $considered, Keys $keys, Proofs $defaultBranch, Proofs $own): self
-    {
+    public static function of(
+        Units $considered,
+        Keys $keys,
+        Proofs $defaultBranch,
+        Proofs $own,
+        Proofs $unfinished,
+    ): self {
         $proved = [];
         $toRun = [];
         $ownScope = [];
+        $records = [];
 
         foreach ($considered as $unit) {
             $proof = self::proofOf($keys->keyOf($unit->path()), $defaultBranch, $own);
@@ -55,9 +68,15 @@ final readonly class Proving
             }
 
             $toRun[] = $unit;
+            $records = [...$records, ...self::recordOf($keys->keyOf($unit->path()), $unfinished)];
         }
 
-        return new self(UnitResults::of(...$proved), Units::of(...$toRun), Paths::of(...$ownScope));
+        return new self(
+            UnitResults::of(...$proved),
+            Units::of(...$toRun),
+            Paths::of(...$ownScope),
+            Proofs::of(...$records),
+        );
     }
 
     public function proved(): UnitResults
@@ -70,6 +89,12 @@ final readonly class Proving
         return $this->toRun;
     }
 
+    /** The records of the units left to run that an earlier run that did not reach its end left (ADR-0343). */
+    public function records(): Proofs
+    {
+        return $this->records;
+    }
+
     /** How many proofs it takes come from the run's own scope rather than the default branch's. */
     public function ownScopeProofs(): int
     {
@@ -80,6 +105,18 @@ final readonly class Proving
     public function ownScopeUnits(): Paths
     {
         return $this->ownScope;
+    }
+
+    /**
+     * The record under a unit's key, where one holds it; none for a unit with no key.
+     *
+     * @return list<Proof>
+     */
+    private static function recordOf(Digest|Unkeyed $key, Proofs $unfinished): array
+    {
+        $record = $key instanceof Digest ? $unfinished->proofFor($key) : $key;
+
+        return $record instanceof Proof ? [$record] : [];
     }
 
     /**

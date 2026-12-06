@@ -48,6 +48,7 @@ it('takes the proof whose key still matches, and runs the rest, a unit with no k
         $keys,
         Proofs::of($proof('a', 'src/A.php', 'main'), $proof('stale', 'src/B.php', 'main')),
         Proofs::none(),
+        Proofs::none(),
     );
     $proved = [...$proving->proved()];
 
@@ -67,6 +68,7 @@ it('takes the default branch\'s proof before the run\'s own, and says when it to
         $keys,
         Proofs::of($proof('a', 'src/A.php', 'main')),
         Proofs::of($proof('a', 'src/A.php', 'pr'), $proof('b', 'src/B.php', 'pr')),
+        Proofs::none(),
     );
     $proved = [...$proving->proved()];
 
@@ -80,7 +82,7 @@ it('says it took nothing of its own where the default branch proved all it took'
     $units = $makeUnits();
     $keys = $makeKeys();
 
-    $proving = Proving::of($units, $keys, Proofs::of($proof('a', 'src/A.php', 'main')), Proofs::of($proof('a', 'src/A.php', 'pr')));
+    $proving = Proving::of($units, $keys, Proofs::of($proof('a', 'src/A.php', 'main')), Proofs::of($proof('a', 'src/A.php', 'pr')), Proofs::none());
 
     expect($proving->ownScopeProofs())->toBe(0);
 });
@@ -90,7 +92,7 @@ it('counts every proof it took from the run\'s own scope', function () use ($mak
     $keys = $makeKeys();
 
     $own = Proofs::of($proof('a', 'src/A.php', 'pr'), $proof('b', 'src/B.php', 'pr'));
-    $proving = Proving::of($units, $keys, Proofs::none(), $own);
+    $proving = Proving::of($units, $keys, Proofs::none(), $own, Proofs::none());
 
     expect($proving->ownScopeProofs())->toBe(2)
         ->and($proving->proved())->toHaveCount(2)
@@ -119,8 +121,22 @@ it('runs a unit whose default branch and own proofs under its key disagree', fun
         $keys,
         Proofs::of($proofWith(MutantStatus::Killed)),
         Proofs::of($proofWith(MutantStatus::Survived)),
+        Proofs::none(),
     );
 
     expect($proving->proved())->toHaveCount(0)
         ->and($paths($proving->toRun()))->toBe(['src/A.php', 'src/B.php', 'src/C.php']);
+});
+
+it('carries the record of each unit it leaves to run whose key a record holds, and none of a proved or unkeyed unit', function () use ($makeUnits, $makeKeys, $proof): void {
+    $proving = Proving::of(
+        $makeUnits(),
+        $makeKeys(),
+        Proofs::of($proof('a', 'src/A.php', 'main')),
+        Proofs::none(),
+        Proofs::of($proof('a', 'src/A.php', 'cut'), $proof('b', 'src/B.php', 'cut'), $proof('c', 'src/C.php', 'cut')),
+    );
+    $units = array_map(static fn(Proof $record): string => $record->unit()->value(), [...$proving->records()]);
+
+    expect($units)->toBe(['src/B.php']);
 });
