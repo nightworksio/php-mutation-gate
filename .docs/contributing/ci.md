@@ -26,6 +26,8 @@ to run before a push.
 | [`codeql.yml`](../../.github/workflows/codeql.yml), [`scorecard.yml`](../../.github/workflows/scorecard.yml) | CodeQL over the workflows, and OpenSSF Scorecard | pushes to `main`, pull requests for CodeQL, and a schedule |
 | [`bench.yml`](../../.github/workflows/bench.yml) | The benchmark | on demand and monthly |
 | [`release.yml`](../../.github/workflows/release.yml) | Drafting and publishing a release | on demand, and a pushed release tag |
+| [`herald.yml`](../../.github/workflows/herald.yml) | herald's announcements, review reminders and report of the open pull requests ([ADR-0342](../decisions/0342-herald-announces-the-repository-and-runs-its-merge-queue-as-an-app-of-its-own.md)) | hourly, and `release.yml` once a release is published |
+| [`herald-merge.yml`](../../.github/workflows/herald-merge.yml) | herald's merge queue on `main`, which squash-merges each pull request labelled `herald:merge` once its checks pass | every fifteen minutes, and on demand |
 | [`bot-commands.yml`](../../.github/workflows/bot-commands.yml) | `/update`, `/rebase`, `/retest` and `/docs` | a comment |
 
 ## What a pull request runs

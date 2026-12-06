@@ -1,0 +1,96 @@
+#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.1.0/herald.schema.json
+version = 1
+
+[store]
+kind = "actions-cache"
+prefix = "herald"
+key = { secret = "HERALD_STORE_KEY" }
+
+[markers]
+key = { secret = "HERALD_MARKER_SECRET" }
+
+[destinations.discord]
+kind = "discord"
+token = { secret = "HERALD_DISCORD_TOKEN" }
+
+[destinations.owner-mail]
+kind = "email"
+transport = "smtp"
+host = "smtp.gmail.com"
+auth = "xoauth2"
+oauth = "google"
+client_id = "<Google OAuth client id>"
+client_secret = { secret = "HERALD_GOOGLE_CLIENT_SECRET" }
+refresh_token = { secret = "HERALD_GOOGLE_REFRESH_TOKEN" }
+from = "php-mutation-gate <info@nightworks.io>"
+quiet = { between = ["19:00", "08:00"], weekends = true, zone = "Europe/Amsterdam" }
+
+[sources.gate]
+kind = "github"
+repository = "nightworksio/php-mutation-gate"
+token = { secret = "GITHUB_TOKEN" }
+signals = ["release", "run", "alert", "issue"]
+runs = { branches = ["main"], workflows = ["ci", "canary", "claim race"], conclusions = ["failure", "timed_out", "startup_failure"] }
+alerts = { tools = ["code-scanning", "dependency-scanning"] }
+issues = { actions = ["opened"] }
+
+[sources.images]
+kind = "github"
+repository = "nightworksio/php-mutation-gate"
+token = { secret = "HERALD_PACKAGES_TOKEN" }
+signals = ["package"]
+package_types = ["container"]
+packages = ["mutation-gate"]
+
+[[routes]]
+id = "releases"
+sources = ["gate"]
+kinds = ["release"]
+destination = "discord"
+channel = "<PMG announce channel id>"
+template = "herald:release"
+thread = { name = "{{ event.project }} {{ event.attributes.version }}", archive_after = "7d" }
+pin = "markers"
+
+[[routes]]
+id = "release-mail"
+sources = ["gate"]
+kinds = ["release"]
+destination = "owner-mail"
+to = ["info@nightworks.io"]
+template = "herald:release"
+
+[[routes]]
+id = "images"
+sources = ["images"]
+kinds = ["package-version"]
+destination = "discord"
+channel = "<PMG build channel id>"
+template = "herald:package-version"
+versions = "*.*.*"
+
+[[routes]]
+id = "runs"
+sources = ["gate"]
+kinds = ["run"]
+destination = "discord"
+channel = "<maintainers channel id>"
+template = "herald:run"
+private = true
+
+[[routes]]
+id = "alerts"
+sources = ["gate"]
+kinds = ["alert"]
+destination = "discord"
+channel = "<maintainers channel id>"
+template = "herald:alert"
+private = true
+
+[[routes]]
+id = "issues"
+sources = ["gate"]
+kinds = ["issue"]
+destination = "discord"
+channel = "<PMG build channel id>"
+template = "herald:issue"
