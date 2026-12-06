@@ -531,6 +531,11 @@ final readonly class Patch
                             continue;
                         }
 
+                        {MARK} no run of a mutant an earlier run already judged; its verdict is carried.
+                        if (isset($settled[$mutation->id])) {
+                            continue;
+                        }
+
                         {MARK} no mutant of a mutator the gate prunes in a file it prunes it in.
                         if (
                             $pruned !== ''
@@ -555,6 +560,9 @@ final readonly class Patch
     private const string LISTED_BECOMES = <<<'PHP'
                 {MARK} the mutants a run again makes, read once; none for every mutant.
                 $only = class_exists(\%1$s::class) ? \%1$s::in((string) getenv('%2$s')) : [];
+
+                {MARK} the mutants an earlier run already judged, read once; none for every mutant.
+                $settled = class_exists(\%1$s::class) ? \%1$s::in((string) getenv('%9$s')) : [];
 
                 {MARK} the list of mutators pruned in unchanged files; none for every mutant.
                 $pruned = class_exists(\%3$s::class) ? (string) getenv('%4$s') : '';
@@ -882,6 +890,7 @@ final readonly class Patch
                     GateVariable::Results->value,
                     SideBySideMutants::class,
                     PartLines::class,
+                    GateVariable::Settled->value,
                 ),
             ),
             Hunk::in(self::TEST_RUNNER, self::MADE_SHIPS, self::MADE_BECOMES),

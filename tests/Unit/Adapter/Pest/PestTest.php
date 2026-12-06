@@ -10,6 +10,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\CoverageFile;
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Invocation;
 use NightWorksIO\MutationGate\Adapter\Pest\MemoryScan;
+use NightWorksIO\MutationGate\Adapter\Pest\OnlyList;
 use NightWorksIO\MutationGate\Adapter\Pest\Order\Plan;
 use NightWorksIO\MutationGate\Adapter\Pest\Patch;
 use NightWorksIO\MutationGate\Adapter\Pest\Patching;
@@ -435,6 +436,21 @@ it('hands the patched plugin the mutators the request leaves out of its unchange
     expect($shell->commands())->toEqual([
         PestCases::invocation($at)->mutation($request, WholeSuite::tests(), PestCases::results($at))->with(PestCases::driversOff($at))->with([GateVariable::Pruned->value => $list]),
     ])->and(PrunedFile::leavesOut($list, sprintf('%s/src/Money.php', $at->root()), PestCases::RUN_PLUS))->toBeTrue();
+});
+
+it('hands the patched plugin the native ids of the mutants an earlier run already judged, in a list beside the results', function (): void {
+    $at = PestCases::project();
+    $shell = new ShellFake(static fn(Command $command): Ran => PestCases::killed($command, $at));
+    $settled = Pruned::none()->settling('native-1', 'native-2');
+    $request = PestCases::money()->narrowedTo(Paths::of(Path::of('src/Money.php')), Narrowing::none()->pruning($settled));
+    $list = sprintf('%s.settled', PestCases::results($at));
+
+    new Pest($at, $shell, Patching::off(), new CapDirectory(), new PackageDirectory(), Triage::standard()->limits()->bounds())->mutate($request);
+
+    expect($shell->commands())->toEqual([
+        PestCases::invocation($at)->mutation($request, WholeSuite::tests(), PestCases::results($at))->with(PestCases::driversOff($at))->with([GateVariable::Settled->value => $list]),
+    ])->and(OnlyList::in($list))->toBe(['native-1' => 0, 'native-2' => 1])
+        ->and($settled->isNone())->toBeTrue();
 });
 
 it('tells the plugin the part of the test files whose tests judge the request\'s mutants, and nothing of every test file', function (): void {

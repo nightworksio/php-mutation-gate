@@ -87,6 +87,12 @@ enum GateVariable: string
     /** The file listing the native ids of the only mutants a patched run again makes (see OnlyList). */
     case Only = 'MUTATION_GATE_ONLY';
 
+    /**
+     * The file listing the native ids of the mutants an earlier run already
+     * judged, which a patched run makes no run of (ADR-0343).
+     */
+    case Settled = 'MUTATION_GATE_SETTLED';
+
     /** The file listing the mutators a patched run leaves out of the files it prunes them in (see PrunedList). */
     case Pruned = ChildVariable::Pruned->value;
 

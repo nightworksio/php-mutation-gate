@@ -33,6 +33,12 @@ final readonly class OnlyList
         return sprintf('%s.only', $results);
     }
 
+    /** Where a run's list of settled mutants is written, beside its results, in the same form (ADR-0343). */
+    public static function settledBeside(string $results): string
+    {
+        return sprintf('%s.settled', $results);
+    }
+
     /**
      * Writes the ids to the file, one to a line, and names it. Where it
      * cannot be written, the patched run finds no list and makes every mutant

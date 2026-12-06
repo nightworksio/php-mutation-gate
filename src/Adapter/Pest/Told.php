@@ -86,12 +86,20 @@ final readonly class Told
      */
     private function pruning(Pruned $pruned, string $results): array
     {
-        return $pruned->isNone() ? [] : [
-            GateVariable::Pruned->value => PrunedFile::write(
-                PrunedList::beside($results),
-                $pruned,
-                $this->project->root(),
-            ),
+        return [
+            ...$pruned->isNone() ? [] : [
+                GateVariable::Pruned->value => PrunedFile::write(
+                    PrunedList::beside($results),
+                    $pruned,
+                    $this->project->root(),
+                ),
+            ],
+            ...$pruned->settled() === [] ? [] : [
+                GateVariable::Settled->value => OnlyList::write(
+                    OnlyList::settledBeside($results),
+                    ...$pruned->settled(),
+                ),
+            ],
         ];
     }
 }
