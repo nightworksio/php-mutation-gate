@@ -35,8 +35,10 @@ return static function (string $into, string $root): void {
         $test = getenv($naming);
         $json = json_encode(is_string($test) && $test !== '' ? ['test' => $test, 'lines' => $lines] : ['lines' => $lines]);
 
-        if ($lines !== [] && is_string($json)) {
-            file_put_contents(sprintf('%s/%d-%d.json', $into, getmypid(), hrtime(as_number: true)), $json);
+        $file = sprintf('%s/%d-%d', $into, getmypid(), hrtime(as_number: true));
+
+        if ($lines !== [] && is_string($json) && file_put_contents(sprintf('%s.part', $file), $json) !== false) {
+            rename(sprintf('%s.part', $file), sprintf('%s.json', $file));
         }
     };
 
