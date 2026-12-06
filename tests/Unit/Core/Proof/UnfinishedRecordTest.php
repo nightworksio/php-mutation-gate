@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Core\Change\Revision;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Path;
+use NightWorksIO\MutationGate\Core\Format\JsonText;
 use NightWorksIO\MutationGate\Core\Mutant\Location;
 use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\Mutant\MutantId;
@@ -124,3 +125,32 @@ it('writes how many mutants each record left and reads it back, and reads none w
         ->and($leftIn(str_replace(LedgerFile::UNFINISHED_LEFT, 'elsewhere', $written)))->toBe(0)
         ->and(LedgerFile::decode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::none()))))->proven()->leftOf($key)->count())->toBe(0);
 });
+
+it('passes over a record under no key or not in shape, and reads no native id of an entry that lists none', function (string $how, int $records, array $natives) use ($makeLedger): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $key = Digest::of(str_repeat('e', 64));
+    $record = Proof::of($key, $proof->unit(), $proof->reported(), $proof->run())->withInputs($proof->inputs());
+    $written = json_decode((string) gzdecode(LedgerFile::encode(
+        $ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::of('native-a'))->leaving($key, MutantsLeft::of(7))),
+    )), associative: true);
+    $file = is_array($written) ? $written : [];
+    $changed = match ($how) {
+        'native ids that are no list' => [...$file, LedgerFile::UNFINISHED_NATIVES => [$key->value() => 'native-a']],
+        'a key that is no digest' => [...$file, LedgerFile::UNFINISHED => ['no digest' => 'no entry']],
+        'an entry not in shape' => [...$file, LedgerFile::UNFINISHED => [$key->value() => 'no entry']],
+        'a section that is no map' => [...$file, LedgerFile::UNFINISHED => 'no section'],
+        default => $file,
+    };
+    $readBack = LedgerFile::decode((string) gzencode(JsonText::compact($changed)));
+
+    expect($readBack->proofs())->toHaveCount(1)
+        ->and([...$readBack->proven()->unfinished()])->toHaveCount($records)
+        ->and([...$readBack->proven()->nativesOf($key)])->toBe($natives);
+})->with([
+    'as written' => ['as written', 1, ['native-a']],
+    'native ids that are no list' => ['native ids that are no list', 1, []],
+    'a key that is no digest' => ['a key that is no digest', 0, []],
+    'an entry not in shape' => ['an entry not in shape', 0, []],
+    'a section that is no map' => ['a section that is no map', 0, []],
+]);
