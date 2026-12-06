@@ -41,6 +41,7 @@ use NightWorksIO\MutationGate\Core\Runner\Narrowing;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\WholeSuite;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
+use NightWorksIO\MutationGate\Core\Verdict\Warning;
 use NightWorksIO\MutationGate\Tests\Contract\Runner\Library;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
@@ -169,15 +170,21 @@ it('kills in its stream a mutant a test tells apart, or whose test ends its own 
     $listed = sprintf('%s.passes', $beside);
     preg_match_all('~"begun":"([a-z ]+)"~', is_file($listed) ? sprintf('%s', file_get_contents($listed)) : '', $begun);
 
-    expect(array_intersect_key($steps, ['first pass' => 0, 'second pass' => 0, 'own runs' => 0]))->toBe([
-        'first pass' => [7, true],
-        'second pass' => [0, true],
-        'own runs' => [3, true],
-    ])
-        ->and($begun[1])->toBe(['first pass', 'second pass', 'own runs'])
-        ->and(is_file(sprintf('%s.streams', $beside)))->toBeFalse()
-        ->and(glob(sprintf('%s/mutation-gate-split-*', $own)))->toBe([])
-        ->and($judged)->toBe([
+    $warned = array_map(
+        static fn(Warning $warning): string => $warning->text(),
+        $result instanceof MutationResult ? [...$result->warnings()] : [],
+    );
+
+    expect([
+        'steps' => array_intersect_key($steps, ['first pass' => 0, 'second pass' => 0, 'own runs' => 0]),
+        'judged' => $judged,
+    ])->toBe([
+        'steps' => [
+            'first pass' => [7, true],
+            'second pass' => [0, true],
+            'own runs' => [$seesClients ? 3 : 2, true],
+        ],
+        'judged' => [
             [17, MutantStatus::Killed, ['P\\Tests\\StreamedSpec::__pest_evaluable_it_adds'], true],
             [24, MutantStatus::TimedOut, [], true],
             [33, MutantStatus::Killed, ['P\\Tests\\StreamedSpec::__pest_evaluable_it_doubles_while_it_holds_a_socket'], false],
@@ -185,7 +192,11 @@ it('kills in its stream a mutant a test tells apart, or whose test ends its own 
             [43, MutantStatus::Killed, ['P\\Tests\\StreamedSpec::__pest_evaluable_it_quadruples_while_it_holds_a_file_backed_SQLite_database'], ! $seesClients],
             [48, MutantStatus::Killed, ['P\\Tests\\StreamedSpec::__pest_evaluable_it_shifts_while_it_reads_a_file'], true],
             [53, MutantStatus::Killed, ['P\\Tests\\StreamedSpec::__pest_evaluable_it_raises__ending_its_own_process_where_it_raises_wrong'], true],
-        ]);
+        ],
+    ], sprintf('The run judged %s and warned %s', var_export($judged, return: true), var_export($warned, return: true)))
+        ->and($begun[1])->toBe(['first pass', 'second pass', 'own runs'])
+        ->and(is_file(sprintf('%s.streams', $beside)))->toBeFalse()
+        ->and(glob(sprintf('%s/mutation-gate-split-*', $own)))->toBe([]);
 })->skip(
     fn(): bool => ! Library::isInstalled() || ! function_exists('pcntl_fork') || ! function_exists('posix_kill'),
     'the runner contracts job installs the fixture library, and split streams need a PHP that forks',
