@@ -30,7 +30,7 @@ use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Tests\Support\Moment;
 
-$base = str_repeat('e', 64);
+$base = static fn(): Digest => Digest::of(str_repeat('e', 64));
 $killedId = static fn(): MutantId => MutantId::hash(Path::of('src/Money.php'), 'Plus', "-+\n+-", 0);
 $mutant = static fn(MutantId $id, string $mutator, int $line, MutantStatus $status): Mutant => Mutant::of(
     $id,
@@ -49,13 +49,13 @@ $makeLedger = static fn(): Ledger => Ledger::empty()
             $mutant($killedId(), 'Plus', 44, MutantStatus::Killed)->killedBy(TestIds::of(TestId::of('MoneyTest::adds'))),
             $mutant(MutantId::hash(Path::of('src/Money.php'), 'Minus', "-+\n+-", 0), 'Minus', 42, MutantStatus::Survived),
         ),
-        Run::of('github:1/1', Moment::at('2026-09-29T20:48:17Z'), Digest::of($base)),
+        Run::of('github:1/1', Moment::at('2026-09-29T20:48:17Z'), $base()),
     )->withInputs(
         Inputs::of(Digest::of(str_repeat('1', 64)), Digest::of(str_repeat('2', 64)))
             ->withTest(Path::of('tests/MoneyTest.php'), Digest::of(str_repeat('3', 64)))
             ->takenAt(Revision::ref(str_repeat('4', 40))),
     ))
-    ->atBase(Digest::of($base));
+    ->atBase($base());
 
 it('writes the records of units that did not run to the end apart from its proofs, and reads them back as it reads a proof', function () use ($makeLedger, $killedId): void {
     $ledger = $makeLedger();
