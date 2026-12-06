@@ -6,14 +6,16 @@
 # every crate but outbreak-ext, at least one, and fails unless those shards
 # deal out each of them exactly once; `run` tests one shard's, dealt
 # round-robin. `ext` tests outbreak-ext's, the one crate whose build needs
-# PHP's headers and libclang. Each runs in place, since tests read fixtures
-# outside the workspace. `macos` tests those of the code built on macOS alone,
-# as .cargo/mutants-macos.toml names it. A pull request's run takes the
-# mutants of its diff against its base (EVENT, BASE); any other run takes
-# every one.
+# PHP's headers and libclang. `macos` tests those of the code built on macOS
+# alone, as .cargo/mutants-macos.toml names it. Each runs in place, since
+# tests read fixtures outside the workspace, prints every mutant's outcome as
+# it is judged, and times a mutant's build out after BUILD_TIMEOUT seconds. A
+# pull request's run takes the mutants of its diff against its base (EVENT,
+# BASE); any other run takes every one.
 set -euo pipefail
 
 PER_SHARD=170
+BUILD_TIMEOUT=120
 EXT='crates/outbreak-ext/**'
 
 scope=()
@@ -21,6 +23,7 @@ if [[ "${EVENT:-}" == pull_request ]]; then
   git diff "$(git merge-base "${BASE:?}" HEAD)" HEAD -- . > "${RUNNER_TEMP:?}/change.diff"
   scope=(--in-diff "${RUNNER_TEMP}/change.diff")
 fi
+judged=(--workspace --in-place --no-shuffle --build-timeout "${BUILD_TIMEOUT}" --caught --unviable)
 
 case "${1:-}" in
   shards)
@@ -39,14 +42,14 @@ case "${1:-}" in
     echo "${shards}"
     ;;
   run)
-    cargo mutants --workspace --in-place --no-shuffle --exclude "${EXT}" --sharding round-robin \
+    cargo mutants "${judged[@]}" --exclude "${EXT}" --sharding round-robin \
       --shard "${2:?}/${3:?}" ${scope[@]+"${scope[@]}"}
     ;;
   ext)
-    cargo mutants --workspace --in-place --no-shuffle --file "${EXT}" ${scope[@]+"${scope[@]}"}
+    cargo mutants "${judged[@]}" --file "${EXT}" ${scope[@]+"${scope[@]}"}
     ;;
   macos)
-    cargo mutants --workspace --in-place --no-shuffle --config .cargo/mutants-macos.toml \
+    cargo mutants "${judged[@]}" --config .cargo/mutants-macos.toml \
       ${scope[@]+"${scope[@]}"}
     ;;
   *)
