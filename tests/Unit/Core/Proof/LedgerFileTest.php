@@ -1024,3 +1024,17 @@ it('drops the records of units that did not run to the end before any proof wher
         ->and($read($roomy)->proofs())->toHaveCount(count($ledger->proofs()))
         ->and([...$read($roomy)->proven()->unfinished()])->toHaveCount(1);
 });
+
+it('writes the native ids of the mutants each record judged and reads them back, and a unit\'s proof drops them with its record', function () use ($makeLedger): void {
+    $ledger = $makeLedger();
+    $proof = [...$ledger->proofs()][0];
+    $key = Digest::of(str_repeat('e', 64));
+    $record = Proof::of($key, $proof->unit(), $proof->reported(), $proof->run())->withInputs($proof->inputs());
+    $readBack = LedgerFile::decode(LedgerFile::encode(
+        $ledger->withProven($ledger->proven()->withUnfinished($record, 'native-a', 'native-b')),
+    ));
+
+    expect($readBack->proven()->nativesOf($key))->toBe(['native-a', 'native-b'])
+        ->and($readBack->proven()->withProof(Proof::of($key, $proof->unit(), $proof->reported(), $proof->run()))->nativesOf($key))->toBe([])
+        ->and(Ledger::empty()->proven()->nativesOf($key))->toBe([]);
+});

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Cli\Flow;
 
 use function array_all;
+use function array_map;
 use function count;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
@@ -15,6 +16,7 @@ use NightWorksIO\MutationGate\Core\Cost\Untimed;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\NotWritten;
 use NightWorksIO\MutationGate\Core\Plan\Plan;
@@ -218,7 +220,10 @@ final readonly class Recorded
         $record = $notRecorded->record();
 
         return $record instanceof Proof
-            ? $ledger->withProven($ledger->proven()->withUnfinished($record->judgedBy($result->judging())))
+            ? $ledger->withProven($ledger->proven()->withUnfinished(
+                $record->judgedBy($result->judging()),
+                ...array_map(static fn(Mutant $mutant): string => $mutant->nativeId(), [...$record->reported()]),
+            ))
             : $ledger;
     }
 

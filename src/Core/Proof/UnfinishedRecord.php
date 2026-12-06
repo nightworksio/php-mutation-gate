@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Proof;
 
+use function array_map;
+
 use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
@@ -21,8 +23,8 @@ use function sprintf;
  */
 final readonly class UnfinishedRecord
 {
-    /** These, with each record the section holds. */
-    public static function read(Node $section, ProofsRead $read, Proven $proven): Proven
+    /** These, with each record the section holds and the native ids its natives section names for it. */
+    public static function read(Node $section, Node $natives, ProofsRead $read, Proven $proven): Proven
     {
         try {
             $entries = $section->entries();
@@ -32,10 +34,22 @@ final readonly class UnfinishedRecord
 
         foreach ($entries as $key => $entry) {
             $record = self::recordIn(sprintf('%s', $key), $entry, $read);
-            $proven = $record instanceof Proof ? $proven->withUnfinished($record) : $proven;
+            $proven = $record instanceof Proof
+                ? $proven->withUnfinished($record, ...self::nativesIn($natives->field(sprintf('%s', $key))))
+                : $proven;
         }
 
         return $proven;
+    }
+
+    /** @return list<string> the native ids an entry names; none where it names none or is not in shape */
+    private static function nativesIn(Node $entry): array
+    {
+        try {
+            return array_map(static fn(Node $native): string => $native->text(), $entry->items());
+        } catch (NotInShape) {
+            return [];
+        }
     }
 
     private static function recordIn(string $key, Node $entry, ProofsRead $read): Proof|NotGiven

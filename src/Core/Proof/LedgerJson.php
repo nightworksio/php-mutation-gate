@@ -75,6 +75,7 @@ final readonly class LedgerJson
 
         if ($records !== []) {
             yield LedgerFile::UNFINISHED => JsonText::object(self::proofsWritten($records, $shared));
+            yield LedgerFile::UNFINISHED_NATIVES => JsonText::object(self::nativesWritten($records, $ledger->proven()));
         }
 
         yield 'timings' => $timings === [] ? JsonText::object([]) : JsonText::compact($timings);
@@ -145,6 +146,19 @@ final readonly class LedgerJson
 
         if ($judged instanceof Judged) {
             yield JudgedRecord::SECTION => JsonText::compact(JudgedRecord::of($judged));
+        }
+    }
+
+    /**
+     * Each record's mutants' native ids, by its key.
+     *
+     * @param  list<Proof>               $records
+     * @return Generator<string, string>
+     */
+    private static function nativesWritten(array $records, Proven $proven): Generator
+    {
+        foreach ($records as $record) {
+            yield $record->key()->value() => JsonText::compact($proven->nativesOf($record->key()));
         }
     }
 

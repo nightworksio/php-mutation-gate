@@ -88,6 +88,9 @@ final readonly class LedgerFile
     /** The section of the records of units that did not run to the end, read only where a gate knows it (ADR-0343). */
     public const string UNFINISHED = 'unfinished';
 
+    /** The section of the native ids of the mutants each unfinished record judged, by its key (ADR-0343). */
+    public const string UNFINISHED_NATIVES = 'unfinishedNatives';
+
     /** The earlier format a ledger may still be read in, until each scope's next run writes it anew. */
     private const int EARLIER = self::FORMAT - 1;
 
@@ -142,7 +145,12 @@ final readonly class LedgerFile
         $ledger = self::ledgerIn($file);
         $read = self::proofsRead($file, $tests);
         $entries = self::entriesOf($file->field(self::PROOFS));
-        $unfinished = UnfinishedRecord::read($file->field(self::UNFINISHED), $read, Proven::none());
+        $unfinished = UnfinishedRecord::read(
+            $file->field(self::UNFINISHED),
+            $file->field(self::UNFINISHED_NATIVES),
+            $read,
+            Proven::none(),
+        );
         unset($file);
         $proofs = [];
         $records = [];
