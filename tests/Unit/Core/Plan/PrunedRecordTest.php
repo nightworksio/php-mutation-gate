@@ -19,11 +19,20 @@ it('writes the mutators a plan prunes and the units it prunes them in, and reads
         ->and(PrunedRecord::read(Node::decode('{}')->field('pruned')))->toEqual(Pruned::none());
 });
 
-it('refuses a pruned field not shaped as two lists', function (string $field): void {
+it('refuses a pruned field not shaped as two lists and, optionally, a third', function (string $field): void {
     expect(static fn(): Pruned => PrunedRecord::read(Node::decode($field)))->toThrow(NotInShape::class);
 })->with([
     'one list' => ['[["Plus"]]'],
-    'three lists' => ['[["Plus"], ["src/A.php"], []]'],
+    'four lists' => ['[["Plus"], ["src/A.php"], [], []]'],
     'a mutator that is no name' => ['[[1], ["src/A.php"]]'],
     'no list' => ['"Plus"'],
 ]);
+
+it('writes the native ids of the mutants earlier runs already judged as a third list and reads them back, and none where there are none', function (): void {
+    $settled = Pruned::of(MutatorNames::of('Plus'), Paths::of(Path::of('src/A.php')))->settling('native-1', 'native-2');
+    $alone = Pruned::none()->settling('native-3');
+
+    expect(PrunedRecord::read(Node::decode((string) json_encode(PrunedRecord::of($settled))))->settled())->toBe(['native-1', 'native-2'])
+        ->and(PrunedRecord::field($alone))->toBe([PrunedRecord::FIELD => [[], [], ['native-3']]])
+        ->and(PrunedRecord::of(Pruned::of(MutatorNames::of('Plus'), Paths::of(Path::of('src/A.php')))))->toHaveCount(2);
+});

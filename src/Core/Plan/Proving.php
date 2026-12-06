@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Core\Plan;
 
+use function array_map;
+use function array_merge;
 use function count;
 
 use NightWorksIO\MutationGate\Core\File\Digest;
@@ -11,6 +13,7 @@ use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Proof\Keys;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\Unkeyed;
 use NightWorksIO\MutationGate\Core\Proof\Unproved;
 use NightWorksIO\MutationGate\Core\Unit\Units;
@@ -35,6 +38,8 @@ final readonly class Proving
         private Units $toRun,
         private Paths $ownScope,
         private Proofs $records,
+        /** @var list<string> */
+        private array $settled,
     ) {
     }
 
@@ -42,6 +47,7 @@ final readonly class Proving
      * @param Proofs $defaultBranch the proofs of the default branch's ledger
      * @param Proofs $own           the proofs of the run's own scope, where that is not the default branch
      * @param Proofs $unfinished    the records of units that did not run to the end, the default branch's first
+     * @param Proven $natives       what holds the native ids of each record's mutants
      */
     public static function of(
         Units $considered,
@@ -49,6 +55,7 @@ final readonly class Proving
         Proofs $defaultBranch,
         Proofs $own,
         Proofs $unfinished,
+        Proven $natives,
     ): self {
         $proved = [];
         $toRun = [];
@@ -76,6 +83,7 @@ final readonly class Proving
             Units::of(...$toRun),
             Paths::of(...$ownScope),
             Proofs::of(...$records),
+            array_merge(...array_map(static fn(Proof $record): array => $natives->nativesOf($record->key()), $records)),
         );
     }
 
@@ -93,6 +101,12 @@ final readonly class Proving
     public function records(): Proofs
     {
         return $this->records;
+    }
+
+    /** @return list<string> the native ids of the mutants the records of the units left to run already judged */
+    public function settled(): array
+    {
+        return $this->settled;
     }
 
     /** How many proofs it takes come from the run's own scope rather than the default branch's. */

@@ -199,6 +199,7 @@ final readonly class Ledgers
             $defaultBranch->provesAt($base) ? $defaultBranch : Proofs::none(),
             $own->provesAt($base) ? $own : Proofs::none(),
             $unfinished->provesAt($base) ? $unfinished : Proofs::none(),
+            $this->defaultBranch->proven()->and($this->own->proven()),
         );
     }
 

@@ -401,7 +401,7 @@ final readonly class Planning
                 ->proving($this->unitsOf($proving->proved()))
                 ->carrying($carried)
                 ->carryingOwn($carriedOwn)
-                ->pruning($pruned),
+                ->pruning($pruned->settling(...$proving->settled())),
             $changed,
             $auto->said($reasons),
             $map,
