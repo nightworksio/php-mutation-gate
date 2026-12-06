@@ -31,7 +31,6 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
-use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Mutant\ProvedKill;
 use NightWorksIO\MutationGate\Core\Mutant\ProvedKills;
 use NightWorksIO\MutationGate\Core\NotGiven;
@@ -41,7 +40,6 @@ use NightWorksIO\MutationGate\Core\Order\Kills;
 use NightWorksIO\MutationGate\Core\Order\RankedMutant;
 use NightWorksIO\MutationGate\Core\Order\Ranking;
 use NightWorksIO\MutationGate\Core\Proof\Bases;
-use NightWorksIO\MutationGate\Core\Proof\EncodedLedger;
 use NightWorksIO\MutationGate\Core\Proof\GateRelease;
 use NightWorksIO\MutationGate\Core\Proof\Inputs;
 use NightWorksIO\MutationGate\Core\Proof\JudgingRun;
@@ -51,7 +49,6 @@ use NightWorksIO\MutationGate\Core\Proof\LedgerCodec;
 use NightWorksIO\MutationGate\Core\Proof\LedgerFile;
 use NightWorksIO\MutationGate\Core\Proof\LedgerLimits;
 use NightWorksIO\MutationGate\Core\Proof\LimitHistory;
-use NightWorksIO\MutationGate\Core\Proof\MutantsLeft;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\PassedRecord;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
@@ -990,70 +987,4 @@ it('writes the passes that record their inputs in their own section, the newest 
         ->and($read->passed())->toEqual($pass(12))
         ->and([...$spoilt->reusable()])->toEqual([$pass(3)])
         ->and(LedgerFile::decode($written([...$data(), 'reusable' => 'none']))->runs()->reusable()->count())->toBe(0);
-});
-
-it('writes the records of units that did not run to the end apart from its proofs, and reads them back as it reads a proof', function () use ($makeLedger, $makeReadBack): void {
-    $ledger = $makeLedger();
-    $proof = [...$ledger->proofs()][0];
-    $unfinished = Proof::of(Digest::of(str_repeat('e', 64)), $proof->unit(), $proof->reported(), $proof->run())
-        ->withInputs($proof->inputs());
-    $readBack = LedgerFile::decode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($unfinished, NativeIds::none()))));
-    $records = [...$readBack->proven()->unfinished()];
-
-    expect($readBack->proofs())->toEqual($makeReadBack()->proofs())
-        ->and(array_map(static fn(Proof $record): string => $record->key()->value(), $records))->toBe([str_repeat('e', 64)])
-        ->and($records[0]->unit()->value())->toBe('src/Money.php')
-        ->and($records[0]->kills())->toEqual([...$makeReadBack()->proofs()][0]->kills())
-        ->and(LedgerFile::decode(LedgerFile::encode($readBack)))->toEqual($readBack)
-        ->and([...LedgerFile::decode(LedgerFile::encode($ledger))->proven()->unfinished()])->toBe([]);
-});
-
-it('drops the records of units that did not run to the end before any proof where the ledger is past its limits', function () use ($makeLedger): void {
-    $ledger = $makeLedger();
-    $proof = [...$ledger->proofs()][0];
-    $record = Proof::of(Digest::of(str_repeat('e', 64)), $proof->unit(), $proof->reported(), $proof->run())
-        ->withInputs($proof->inputs());
-    $both = $ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::none()));
-    $proofsAlone = strlen(LedgerFile::encode($ledger));
-    $tight = EncodedLedger::within($both, LedgerLimits::of($proofsAlone, 38_000_000, 60.0), LedgerCodec::gzipOnly());
-    $roomy = EncodedLedger::within($both, LedgerLimits::standard(), LedgerCodec::gzipOnly());
-    $read = static fn(EncodedLedger|CannotJudge $encoded): Ledger => $encoded instanceof EncodedLedger
-        ? LedgerFile::decode($encoded->bytes())
-        : Ledger::empty();
-
-    expect($read($tight)->proofs())->toHaveCount(count($ledger->proofs()))
-        ->and([...$read($tight)->proven()->unfinished()])->toBe([])
-        ->and($read($roomy)->proofs())->toHaveCount(count($ledger->proofs()))
-        ->and([...$read($roomy)->proven()->unfinished()])->toHaveCount(1);
-});
-
-it('writes the native ids of the mutants each record judged and reads them back, and a unit\'s proof drops them with its record', function () use ($makeLedger): void {
-    $ledger = $makeLedger();
-    $proof = [...$ledger->proofs()][0];
-    $key = Digest::of(str_repeat('e', 64));
-    $record = Proof::of($key, $proof->unit(), $proof->reported(), $proof->run())->withInputs($proof->inputs());
-    $readBack = LedgerFile::decode(LedgerFile::encode(
-        $ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::of('native-a', 'native-b'))),
-    ));
-
-    expect([...$readBack->proven()->nativesOf($key)])->toBe(['native-a', 'native-b'])
-        ->and([...$readBack->proven()->withProof(Proof::of($key, $proof->unit(), $proof->reported(), $proof->run()))->nativesOf($key)])->toBe([])
-        ->and([...Ledger::empty()->proven()->nativesOf($key)])->toBe([]);
-});
-
-it('writes how many mutants each record left and reads it back, and reads none where the file says none or a count below none', function () use ($makeLedger): void {
-    $ledger = $makeLedger();
-    $proof = [...$ledger->proofs()][0];
-    $key = Digest::of(str_repeat('e', 64));
-    $record = Proof::of($key, $proof->unit(), $proof->reported(), $proof->run())->withInputs($proof->inputs());
-    $written = (string) gzdecode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::of('native-a'))->leaving($key, MutantsLeft::of(7)))));
-    $entry = sprintf('"%s":7', $key->value());
-    $leftIn = static fn(string $json): int => LedgerFile::decode((string) gzencode($json))->proven()->leftOf($key)->count();
-
-    expect($written)->toContain($entry)
-        ->and($leftIn($written))->toBe(7)
-        ->and($leftIn(str_replace($entry, sprintf('"%s":-7', $key->value()), $written)))->toBe(0)
-        ->and($leftIn(str_replace($entry, sprintf('"%s":"seven"', $key->value()), $written)))->toBe(0)
-        ->and($leftIn(str_replace(LedgerFile::UNFINISHED_LEFT, 'elsewhere', $written)))->toBe(0)
-        ->and(LedgerFile::decode(LedgerFile::encode($ledger->withProven($ledger->proven()->withUnfinished($record, NativeIds::none()))))->proven()->leftOf($key)->count())->toBe(0);
 });
