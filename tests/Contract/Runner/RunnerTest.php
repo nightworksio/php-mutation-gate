@@ -29,6 +29,7 @@ use NightWorksIO\MutationGate\Core\Mutant\MutantIds;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Prefix;
+use NightWorksIO\MutationGate\Core\Mutant\ProvedKills;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Plan\Considering;
 use NightWorksIO\MutationGate\Core\Plan\OwnOnly;
@@ -200,6 +201,7 @@ it('leaves a proof of what it judged, which a last-run change carries while its 
             MutantIds::none(),
             Run::of('contract', Moment::at('2026-10-01T10:00:00Z'), Digest::sha256Of('base')),
             $asRun->inputsOf($unit, Paths::none()),
+            ProvedKills::none(),
         )
         : $result;
     $carrying = static fn(Digests $now): Considering => Considering::of(

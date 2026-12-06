@@ -13,6 +13,7 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\Mutant\MutantIds;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
+use NightWorksIO\MutationGate\Core\Mutant\ProvedKills;
 
 use function sprintf;
 
@@ -28,7 +29,10 @@ use function sprintf;
  */
 final readonly class Recording
 {
-    /** @param Mutants $mutants every mutant of the unit, as the runner reported them */
+    /**
+     * @param Mutants     $mutants every mutant of the unit, as the runner reported them
+     * @param ProvedKills $kills   the kills an earlier run's record of the unit holds, judged already (ADR-0343)
+     */
     public static function of(
         Digest|Unkeyed $key,
         Path $unit,
@@ -36,6 +40,7 @@ final readonly class Recording
         MutantIds $flaky,
         Run $run,
         Inputs|Undigested $inputs,
+        ProvedKills $kills,
     ): Proof|NotRecorded {
         if ($key instanceof Unkeyed) {
             return NotRecorded::because($key->why());
@@ -50,9 +55,12 @@ final readonly class Recording
         );
 
         return match (true) {
-            $unfinished === 0 => Proof::of($key, $unit, $mutants, $run)->withInputs($inputs),
+            $unfinished === 0 => Proof::held($key, $unit, $mutants, $kills, $run)->withInputs($inputs),
             count($judged) === 0 => NotRecorded::because($why),
-            default => NotRecorded::unfinished($why, Proof::of($key, $unit, $judged, $run)->withInputs($inputs)),
+            default => NotRecorded::unfinished(
+                $why,
+                Proof::held($key, $unit, $judged, $kills, $run)->withInputs($inputs),
+            ),
         };
     }
 
