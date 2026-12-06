@@ -49,6 +49,7 @@ use NightWorksIO\MutationGate\Core\Proof\LastRun;
 use NightWorksIO\MutationGate\Core\Proof\Ledger;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\ReadsOnly;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\RunProfile;
@@ -653,3 +654,28 @@ it('records nothing it judged where the run read its own scope, drew a sample, o
         fn(): Scope => Scope::branch('main'),
     ],
 ]);
+
+it('keeps of a unit with a flaky mutant the record of what it judged, and every native id an earlier record of it held', function () use ($map, $run, $ledgers): void {
+    $project = Flows::project();
+    $store = new ProofStoreFake();
+    $plan = Planned::twoShards();
+    $key = Digest::sha256Of('money');
+    $earlier = Proof::of($key, Path::of('src/Money.php'), Mutants::none(), $run($plan));
+    $store->write(Scope::branch('main'), Ledger::empty()->withProven(Proven::none()->withUnfinished($earlier, 'native-earlier')));
+
+    new Recorded(adapters: Flows::adapters($project, [], $store), settings: Flows::settings())->write(
+        $plan,
+        RecordedRuns::ran($project, ScriptedRunner::fixture()->killingAgain(), $map()),
+        JudgedMutants::none(),
+        $ledgers($store, $plan),
+        $run($plan),
+        CannotTell::because('It failed.'),
+        RecordedRuns::lastRun(),
+    );
+    $proven = LedgerRead::ledger($store->read(Scope::branch('main')))->proven();
+
+    expect(count($proven->proofs()))->toBe(0)
+        ->and($proven->unfinished()->has($key))->toBeTrue()
+        ->and($proven->nativesOf($key))->toContain('native-earlier')
+        ->and(count($proven->nativesOf($key)))->toBeGreaterThan(1);
+});

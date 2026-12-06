@@ -6,6 +6,8 @@ namespace NightWorksIO\MutationGate\Cli\Flow;
 
 use function array_all;
 use function array_map;
+use function array_unique;
+use function array_values;
 use function count;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
@@ -27,6 +29,7 @@ use NightWorksIO\MutationGate\Core\Proof\Ledger;
 use NightWorksIO\MutationGate\Core\Proof\NotRecorded;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\ReadsOnly;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\Scope;
@@ -82,7 +85,12 @@ final readonly class Recorded
         $written = $written->withLearned($written->learned()->analysers()->plus($results->checks()->histories()));
         $recordings = Recordings::of($plan, $fresh, $run, $this->adapters->project, $map);
         $ledger = new Learning($this->adapters, $this->settings)->learned(
-            $this->proved($written, $plan, $recordings),
+            $this->proved(
+                $written,
+                $plan,
+                $recordings,
+                $ledgers->defaultBranch()->proven()->and($ledgers->own()->proven()),
+            ),
             $fresh,
             $results,
             $judged,
@@ -200,13 +208,18 @@ final readonly class Recorded
      *
      * @param list<array{UnitResult, Proof|NotRecorded}> $recordings
      */
-    private function proved(Ledger $ledger, Plan $plan, array $recordings): Ledger
+    private function proved(Ledger $ledger, Plan $plan, array $recordings, Proven $earlier): Ledger
     {
         foreach ($recordings as [$result, $proof]) {
             $key = $plan->keys()->keyOf($result->unit()->path());
             $ledger = match (true) {
                 $proof instanceof Proof => $ledger->withProof($proof->judgedBy($result->judging())),
-                $key instanceof Digest => self::unfinishedIn($ledger->withoutProof($key), $proof, $result),
+                $key instanceof Digest => self::unfinishedIn(
+                    $ledger->withoutProof($key),
+                    $proof,
+                    $result,
+                    $earlier->nativesOf($key),
+                ),
                 default => $ledger,
             };
         }
@@ -214,15 +227,26 @@ final readonly class Recorded
         return $ledger;
     }
 
-    /** This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0343). */
-    private static function unfinishedIn(Ledger $ledger, NotRecorded $notRecorded, UnitResult $result): Ledger
-    {
+    /**
+     * This ledger, with the record of what a unit that did not run to the end judged, where any (ADR-0343).
+     *
+     * @param list<string> $earlier the native ids an earlier record of the unit holds, which this run left out
+     */
+    private static function unfinishedIn(
+        Ledger $ledger,
+        NotRecorded $notRecorded,
+        UnitResult $result,
+        array $earlier,
+    ): Ledger {
         $record = $notRecorded->record();
 
         return $record instanceof Proof
             ? $ledger->withProven($ledger->proven()->withUnfinished(
                 $record->judgedBy($result->judging()),
-                ...array_map(static fn(Mutant $mutant): string => $mutant->nativeId(), [...$record->reported()]),
+                ...array_values(array_unique([
+                    ...array_map(static fn(Mutant $mutant): string => $mutant->nativeId(), [...$record->reported()]),
+                    ...$earlier,
+                ])),
             ))
             : $ledger;
     }
