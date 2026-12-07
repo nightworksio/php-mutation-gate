@@ -43,9 +43,10 @@ required check. A push to `main` and the nightly run take every job.
 ## The package's own gate
 
 The `mutation` job runs the package's own reusable workflow over itself, with
-the coverage map the `coverage` job joins from the tests' and the runner
+the coverage map the `map` job joins from the tests' and the runner
 contract's reports
-([ADR-0152](../decisions/0152-the-gate-s-own-map-joins-the-runner-contract-s-report.md)), holding each tree to the floor
+([ADR-0152](../decisions/0152-the-gate-s-own-map-joins-the-runner-contract-s-report.md),
+[ADR-0345](../decisions/0345-the-gate-s-own-map-is-a-job-of-its-own.md)), holding each tree to the floor
 `mutation-gate.baseline.json` records for it
 ([ADR-0011](../decisions/0011-the-package-holds-itself-to-the-gate-it-ships.md)).
 Its config is [`mutation-gate.json`](../../mutation-gate.json), and its proofs

@@ -452,13 +452,11 @@ jobs:
   # The gate's own map: the suite's PHP report and Pest's highest runner
   # contract leg's, each with the lines of the processes its tests start as
   # those tests' own, joined and read in this job, which holds no secret and
-  # no token that can write, as the floor below reads the suite's report
-  # (ADR-0006). G7 — every line of src is run: the suite's coverage with the
-  # lines of the processes its tests start, Pest's highest and lowest legs',
-  # and Outbreak's boundary's, merged, with only the files
-  # scripts/coverage-exemptions.php names exempt.
-  coverage:
-    needs: [tests, outbreak]
+  # no token that can write, as the floor reads the suite's report
+  # (ADR-0006, ADR-0152). `mutation` and `replay` wait for this job alone,
+  # and the leg's lines go on to `coverage` for the floor (ADR-0345).
+  map:
+    needs: tests
     if: ${{ !cancelled() && needs.tests.result == 'success' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -477,10 +475,14 @@ jobs:
         env:
           COVERAGE_INTO: ${{ github.workspace }}/.coverage/runner
         run: .github/scripts/leg.sh pest highest
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # The lines the leg ran, for the floor `coverage` holds.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          pattern: coverage-of-*
-          path: .coverage
+          name: coverage-of-runner
+          path: .coverage/runner/collected.php
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: report-of-tests
@@ -497,9 +499,48 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      # Pest's lowest leg, after the map is handed on: the lines that run only
-      # against its releases count toward the floor, and join no map, since
-      # every shard installs the fixture's lock.
+      - name: evidence
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 .github/scripts/evidence.py map
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-map
+          path: evidence/map*
+          if-no-files-found: error
+          retention-days: 7
+      - name: what failed
+        if: failure()
+        run: python3 .github/scripts/gate_summary.py map
+
+  # G7 — every line of src is run: the suite's coverage with the lines of
+  # the processes its tests start, Pest's highest leg's from `map`, its
+  # lowest leg's and Outbreak's boundary's, merged, with only the files
+  # scripts/coverage-exemptions.php names exempt. Nothing waits for it but
+  # `sonarcloud`, which reads the merged report (ADR-0345).
+  coverage:
+    needs: [tests, map, outbreak]
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: pcov
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-of-*
+          path: .coverage
+      # Pest's lowest leg: the lines that run only against its releases
+      # count toward the floor, and join no map, since every shard installs
+      # the fixture's lock.
       - id: lowest
         env:
           COVERAGE_INTO: ${{ github.workspace }}/.coverage/lowest
@@ -509,7 +550,7 @@ jobs:
           mkdir -p coverage
           cp .coverage/coverage-of-tests/junit.xml coverage/junit.xml
           php scripts/process-coverage.php merge .coverage/merged.php coverage/clover.xml \
-            .coverage/coverage-of-tests/tests.php .coverage/runner/collected.php .coverage/lowest/collected.php \
+            .coverage/coverage-of-tests/tests.php .coverage/coverage-of-runner/collected.php .coverage/lowest/collected.php \
             .coverage/coverage-of-boundary/collected.php
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -738,7 +779,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
   mutation:
-    needs: [scope, tests, coverage, checks, rules, scripts, mutation-early]
+    needs: [scope, tests, map, checks, rules, scripts, mutation-early]
     if: ${{ !cancelled() && (needs.mutation-early.result == 'skipped' || needs.mutation-early.outputs.waits == 'true') && needs.tests.result != 'failure' && needs.checks.result != 'failure' && needs.rules.result != 'failure' && needs.scripts.result != 'failure' && needs.scope.outputs.judged != 'true' }}
     permissions:
       contents: write # used only by publish, on the default branch, which writes the badge and the trend
@@ -747,7 +788,7 @@ jobs:
       id-token: write # used only by fetch and deliver, for a store that signs in through OIDC
     uses: ./.github/workflows/mutation-gate.yml # zizmor: ignore[self-repository]
     with:
-      coverage: ${{ needs.coverage.outputs.map == 'success' && 'mutation-gate-map' || '' }}
+      coverage: ${{ needs.map.outputs.map == 'success' && 'mutation-gate-map' || '' }}
       extensions: zstd
       prepare: >-
         composer --working-dir=tests/Contract/Runner/fixture install --no-interaction --no-progress
@@ -800,8 +841,8 @@ jobs:
   # The night runs it, and so does a pull request that changes reach or plans.
   replay:
     name: replay
-    needs: [scope, coverage]
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.coverage.outputs.map == 'success' && (needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'replay')) }}
+    needs: [scope, map]
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.map.outputs.map == 'success' && (needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'replay')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
@@ -925,7 +966,7 @@ jobs:
   # in an attempt run again, a job not run again keeps an earlier one's.
   evidence:
     name: evidence
-    needs: [scope, scripts, alone, hygiene, site, rules, guards, checks, tests, coverage, lowest, tally, phar, image, runner-contract, runner-contracts, end-to-end, outbreak, mutation-early, mutation, mutation-verdict, replay, sonar, gate]
+    needs: [scope, scripts, alone, hygiene, site, rules, guards, checks, tests, map, coverage, lowest, tally, phar, image, runner-contract, runner-contracts, end-to-end, outbreak, mutation-early, mutation, mutation-verdict, replay, sonar, gate]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

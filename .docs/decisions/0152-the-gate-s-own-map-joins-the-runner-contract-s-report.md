@@ -28,6 +28,8 @@ floor (G7).
    `mutation-gate-map`. `mutation` and `replay` wait for `coverage` and take
    the map where that step succeeded; `mutation` runs without it otherwise,
    and its plan runs the suite under coverage itself.
+   ADR-0345 amends this: the map is made in a job of its own, `map`, and
+   `mutation` and `replay` wait for that job alone.
 2. **A test of a later report stands in for the same test of an earlier
    one.** A Contract test skipped in the suite's run and run in the leg's
    is timed as the leg ran it, and its lines are the leg's.
@@ -47,6 +49,8 @@ floor (G7).
    gated on PHPUnit below 13.2, counts as run. It joins no map: every shard
    installs the fixture's lock, so no mutant's tests run against the lowest
    releases.
+   ADR-0345 amends this: `coverage` takes the highest leg's lines from
+   `map`, and nothing waits for the lowest leg but the floor.
 
 ## Why no verdict moves
 
