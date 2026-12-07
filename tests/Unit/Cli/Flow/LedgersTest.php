@@ -30,6 +30,7 @@ use NightWorksIO\MutationGate\Core\Proof\NeverProved;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\ReadsOnly;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\RunProfile;
@@ -375,7 +376,7 @@ it('proves a unit by a proof lent to the default branch where its key matches, a
     $store = new ProofStoreFake();
     $run = Run::of('github:pull', Moment::at('2026-09-30T10:00:00Z'), Digest::sha256Of('now'));
     $lent = Proofs::of(ofItsSource(Proof::of(Digest::of('a'), Path::of('src/A.php'), Mutants::none(), $run)));
-    $store->write(Scope::branch('main'), Ledger::empty()->lending($lent));
+    $store->write(Scope::branch('main'), Ledger::empty()->withProven(Proven::none()->lending($lent)));
     $ledgers = ledgersOn(RunOn::at(Scope::branch('main'), Scope::branch('main')), Writing::Auto, $store);
     $units = Units::of(Unit::file(Path::of('src/A.php')), Unit::file(Path::of('src/B.php')));
     $proving = $ledgers->proving(

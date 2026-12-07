@@ -8,29 +8,32 @@ use function count;
 
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Mutant\RunnerMutatorName;
 
 /**
  * The mutators a run leaves out of the files whose content is unchanged
  * since their newest full result (ADR-0025): the runner
  * makes no mutant of those mutators in those files, and the gate carries
- * their last results instead.
+ * their last results instead. It also names, by the runner's native id, each
+ * mutant an earlier run that did not reach its end already judged, which the
+ * runner makes no run of, as the gate carries that run's verdict (ADR-0344).
  */
 final readonly class Pruned
 {
-    private function __construct(private MutatorNames $mutators, private Paths $files)
+    private function __construct(private MutatorNames $mutators, private Paths $files, private NativeIds $settled)
     {
     }
 
     /** Nothing pruned: every mutator runs on every file. */
     public static function none(): self
     {
-        return new self(MutatorNames::none(), Paths::none());
+        return new self(MutatorNames::none(), Paths::none(), NativeIds::none());
     }
 
     public static function of(MutatorNames $mutators, Paths $files): self
     {
-        return new self($mutators, $files);
+        return new self($mutators, $files, NativeIds::none());
     }
 
     /** Whether the run leaves out this mutator's mutants of this file. */
@@ -39,7 +42,19 @@ final readonly class Pruned
         return $this->files->has($file) && $this->mutators->has($mutator);
     }
 
-    /** Whether it prunes anything at all. */
+    /** These, also leaving out the mutants of these native ids, which an earlier run already judged. */
+    public function settling(NativeIds $natives): self
+    {
+        return new self($this->mutators, $this->files, $this->settled->and($natives));
+    }
+
+    /** The native ids of the mutants an earlier run already judged; none where none is. */
+    public function settled(): NativeIds
+    {
+        return $this->settled;
+    }
+
+    /** Whether it prunes any mutator at all. */
     public function isNone(): bool
     {
         return count($this->mutators) === 0 || count($this->files) === 0;

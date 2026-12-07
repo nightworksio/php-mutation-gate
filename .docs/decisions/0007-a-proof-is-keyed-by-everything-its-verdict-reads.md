@@ -50,6 +50,10 @@ has to bring its result with it.
    - no flaky mutant;
    - no *cannot judge*.
 
+   ADR-0344 amends this: a unit that did not run to the end is recorded as
+   unfinished under the same key, holding each mutant the run judged, and a
+   later run of the same key mutates only the rest.
+
    A proof with survivors is still a proof, because its survivors are its
    result. Floors, the baseline, ignores and the timeout rule of ADR-0008 apply
    at verdict time and are not in the key. A budget decides only whether a unit

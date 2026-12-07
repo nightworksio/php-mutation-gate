@@ -45,7 +45,7 @@ final readonly class MergedLedgers implements ProofStore
             : NotGiven::value();
 
         return $read instanceof Ledger && $merged instanceof MergedRange
-            ? $read->withProofs($merged->carried())->lending($merged->lent())
+            ? $read->withProven($read->proven()->withProofs($merged->carried())->lending($merged->lent()))
             : $read;
     }
 

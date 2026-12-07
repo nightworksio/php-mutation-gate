@@ -68,6 +68,7 @@ final readonly class Recordings
                     $result->flaky(),
                     $run,
                     self::inputsOf($plan, $result, $map),
+                    $result->kills(),
                 );
             $recordings[] = [
                 $result,

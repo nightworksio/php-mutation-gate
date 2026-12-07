@@ -393,7 +393,7 @@ it('drops every proof that points into a list of the ledger\'s inputs whose entr
     $file = $data();
     $file['inputs'] = [...['mutation' => [str_repeat('2', 64)], 'tests' => [['tests/MoneyTest.php', str_repeat('3', 64)]], 'commits' => [str_repeat('4', 40)]], $list => $entries];
 
-    expect(LedgerFile::decode($written($file)))->toEqual($ledger->withoutProof(Digest::of($keyA)));
+    expect(LedgerFile::decode($written($file)))->toEqual($ledger->withProven($ledger->proven()->withoutProof(Digest::of($keyA))));
 })->with([
     'a mutation digest that is not a SHA-256' => ['mutation', fn(): array => [str_repeat('2', 64), 'abc']],
     'a test file with no digest' => ['tests', fn(): array => [['tests/MoneyTest.php', str_repeat('3', 64)], ['tests/TaxTest.php']]],
@@ -408,7 +408,7 @@ it('drops a proof that is not well formed and keeps the rest', function (Closure
     $file['proofs'] = $spoil($file['proofs'], $keyA);
     $read = LedgerFile::decode($written($file));
 
-    expect($read->withLearned(KillHistory::none()))->toEqual($ledger->withoutProof(Digest::of($keyA))->withLearned(KillHistory::none()))
+    expect($read->withLearned(KillHistory::none()))->toEqual($ledger->withProven($ledger->proven()->withoutProof(Digest::of($keyA)))->withLearned(KillHistory::none()))
         ->and($read->proofs()->has(Digest::of($keyB)))->toBeTrue()
         ->and([...$read->learned()->killers()->functions()])->toEqual([...$ledger->learned()->killers()->functions()]);
 })->with([
@@ -441,7 +441,7 @@ it('drops every proof, and the kill history, that point into a list whose names 
     $ledger = $makeLedger();
 
     $file = [...$data(), $list => $names];
-    $dropped = $ledger->withoutProof(Digest::of($keyA));
+    $dropped = $ledger->withProven($ledger->proven()->withoutProof(Digest::of($keyA)));
 
     expect(LedgerFile::decode($written($file)))
         ->toEqual($list === 'tests' ? $dropped->withLearned(KillHistory::none()) : $dropped);

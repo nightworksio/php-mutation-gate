@@ -401,7 +401,7 @@ final readonly class Planning
                 ->proving($this->unitsOf($proving->proved()))
                 ->carrying($carried)
                 ->carryingOwn($carriedOwn)
-                ->pruning($pruned),
+                ->pruning($pruned->settling($proving->settled())),
             $changed,
             $auto->said($reasons),
             $map,
@@ -430,6 +430,7 @@ final readonly class Planning
             $opening,
             $planned->riskOrder($reached, $inventory->trees, $ledgers->newest($kind), $toRun)->saving($saved),
             $map,
+            $proving->left(),
         );
         $this->stopwatch->lap(PlanStep::Cutting);
         $digests = $this->committed($now, $inventory->standing->head());

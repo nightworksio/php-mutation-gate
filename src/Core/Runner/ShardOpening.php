@@ -16,7 +16,9 @@ use NightWorksIO\MutationGate\Core\Test\TestCases;
  * What a runner readies once as the plan is made, for the files of every
  * shard at once: the map a shard opens on where it readies more than the map
  * the plan hands it (ADR-0163), and every mutant of each file, made whole,
- * where a part of a cut run numbers its mutants by them (ADR-0306).
+ * where a part of a cut run numbers its mutants by them (ADR-0306). It also
+ * says whether the runner's runs leave out the mutants the plan names as
+ * judged already, which the plan prices a unit by (ADR-0344).
  */
 interface ShardOpening
 {
@@ -34,4 +36,11 @@ interface ShardOpening
      * whichever of them it makes, or of a file it cannot make.
      */
     public function made(Paths $files, Mutators $mutators, Withheld $withheld): MutantSites|CannotJudge;
+
+    /**
+     * Whether a run of the runner makes no mutant the plan names as judged by
+     * an earlier run that did not reach its end (ADR-0344); a runner that
+     * makes them runs them again.
+     */
+    public function leavesOutJudged(): bool;
 }

@@ -22,6 +22,7 @@ use NightWorksIO\MutationGate\Core\Proof\Ledger;
 use NightWorksIO\MutationGate\Core\Proof\NewestProofs;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\Records;
 use NightWorksIO\MutationGate\Core\Proof\RunProfile;
 use NightWorksIO\MutationGate\Core\Proof\Scope;
@@ -72,8 +73,8 @@ final readonly class Ledgers
             $scope,
             $default,
             Access::of($scope, $default, $writing),
-            $taken === TakenProofs::None ? $defaultBranchRead->withoutProofs() : $defaultBranchRead,
-            $taken === TakenProofs::Every ? $ownRead : $ownRead->withoutProofs(),
+            $taken === TakenProofs::None ? $defaultBranchRead->withProven(Proven::none()) : $defaultBranchRead,
+            $taken === TakenProofs::Every ? $ownRead : $ownRead->withProven(Proven::none()),
             self::unreadIn($defaultBranch, $own),
             CachedProofs::none(),
         );
@@ -183,16 +184,22 @@ final readonly class Ledgers
     public function proving(Units $units, Keys $keys, Digest $base, RunProfile $kind): Proving
     {
         $defaultBranch = $this->defaultBranch->proofs()
-            ->before($this->defaultBranch->lent())
+            ->before($this->defaultBranch->proven()->lent())
             ->before($this->cached->trusted())
             ->standingFor($kind);
         $own = $this->own->proofs()->before($this->cached->branch())->standingFor($kind);
+
+        $unfinished = $this->defaultBranch->proven()->unfinished()
+            ->before($this->own->proven()->unfinished())
+            ->standingFor($kind);
 
         return Proving::of(
             $units,
             $keys,
             $defaultBranch->provesAt($base) ? $defaultBranch : Proofs::none(),
             $own->provesAt($base) ? $own : Proofs::none(),
+            $unfinished->provesAt($base) ? $unfinished : Proofs::none(),
+            $this->defaultBranch->proven()->and($this->own->proven()),
         );
     }
 

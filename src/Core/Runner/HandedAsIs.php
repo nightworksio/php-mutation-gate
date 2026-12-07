@@ -28,4 +28,9 @@ final readonly class HandedAsIs implements ShardOpening
     {
         return MutantSites::none();
     }
+
+    public function leavesOutJudged(): bool
+    {
+        return false;
+    }
 }

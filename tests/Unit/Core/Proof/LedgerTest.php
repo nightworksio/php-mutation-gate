@@ -17,6 +17,7 @@ use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
+use NightWorksIO\MutationGate\Core\Mutant\NativeIds;
 use NightWorksIO\MutationGate\Core\Mutant\RunnerMutatorName;
 use NightWorksIO\MutationGate\Core\Order\Enclosing;
 use NightWorksIO\MutationGate\Core\Order\KillHistory;
@@ -26,9 +27,11 @@ use NightWorksIO\MutationGate\Core\Proof\Bases;
 use NightWorksIO\MutationGate\Core\Proof\LastRun;
 use NightWorksIO\MutationGate\Core\Proof\Ledger;
 use NightWorksIO\MutationGate\Core\Proof\LedgerFile;
+use NightWorksIO\MutationGate\Core\Proof\MutantsLeft;
 use NightWorksIO\MutationGate\Core\Proof\Passed;
 use NightWorksIO\MutationGate\Core\Proof\Proof;
 use NightWorksIO\MutationGate\Core\Proof\Proofs;
+use NightWorksIO\MutationGate\Core\Proof\Proven;
 use NightWorksIO\MutationGate\Core\Proof\Run;
 use NightWorksIO\MutationGate\Core\Proof\RunProfile;
 use NightWorksIO\MutationGate\Core\Proof\ScopeRuns;
@@ -232,8 +235,8 @@ it('holds the newest commit whose run judged every unit it considered, and reads
 
 it('holds the proofs another scope lends it apart from its own, through all it is told, and never writes them', function () use ($proof, $timing): void {
     $lent = Proofs::of($proof(str_repeat('c', 64), 'src/Lent.php'));
-    $ledger = Ledger::empty()->withProof($proof(str_repeat('a', 64), 'src/Money.php'))->lending($lent);
-    $other = Ledger::empty()->lending(Proofs::of($proof(str_repeat('d', 64), 'src/Other.php')));
+    $ledger = Ledger::empty()->withProven(Proven::none()->withProof($proof(str_repeat('a', 64), 'src/Money.php'))->lending($lent));
+    $other = Ledger::empty()->withProven(Proven::none()->lending(Proofs::of($proof(str_repeat('d', 64), 'src/Other.php'))));
     $told = $ledger
         ->withTimings(Timings::of($timing('src/Money.php', 1.0)))
         ->atBase(Digest::of(str_repeat('b', 64)))
@@ -244,10 +247,63 @@ it('holds the proofs another scope lends it apart from its own, through all it i
     $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
 
     expect($units($ledger->proofs()))->toBe(['src/Money.php'])
-        ->and($units($ledger->lent()))->toBe(['src/Lent.php'])
-        ->and($units($told->lent()))->toBe(['src/Lent.php'])
-        ->and($units($ledger->and($other)->lent()))->toBe(['src/Lent.php', 'src/Other.php'])
-        ->and($units($ledger->withoutProofs()->lent()))->toBe([])
-        ->and($units(Ledger::empty()->lent()))->toBe([])
-        ->and($units(LedgerFile::decode(LedgerFile::encode($ledger))->lent()))->toBe([]);
+        ->and($units($ledger->proven()->lent()))->toBe(['src/Lent.php'])
+        ->and($units($told->proven()->lent()))->toBe(['src/Lent.php'])
+        ->and($units($ledger->and($other)->proven()->lent()))->toBe(['src/Lent.php', 'src/Other.php'])
+        ->and($units($ledger->withProven(Proven::none())->proven()->lent()))->toBe([])
+        ->and($units(Ledger::empty()->proven()->lent()))->toBe([])
+        ->and($units(LedgerFile::decode(LedgerFile::encode($ledger))->proven()->lent()))->toBe([]);
+});
+
+it('holds the records of units that did not run to the end apart from its proofs, one under each key, its own first', function () use ($proof, $timing): void {
+    $first = $proof(str_repeat('a', 64), 'src/Money.php');
+    $again = $proof(str_repeat('a', 64), 'src/Wallet.php');
+    $other = $proof(str_repeat('b', 64), 'src/Other.php');
+    $proven = Proven::none()->withUnfinished($first, NativeIds::none())->withUnfinished($again, NativeIds::none());
+    $ledger = Ledger::empty()->withProven($proven);
+    $told = $ledger
+        ->withProof($other)
+        ->withTimings(Timings::of($timing('src/Money.php', 1.0)))
+        ->atBase(Digest::of(str_repeat('c', 64)))
+        ->withRuns(ScopeRuns::none())
+        ->withLearned(Survival::none())
+        ->keepingKillersIn(Paths::none());
+    $theirs = Ledger::empty()->withProven(Proven::none()->withUnfinished($first, NativeIds::none())->withUnfinished($other, NativeIds::none()));
+    $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
+
+    expect($units($proven->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($proven->proofs()))->toBe([])
+        ->and($units($told->proven()->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($told->proofs()))->toBe(['src/Other.php'])
+        ->and($units($ledger->and($theirs)->proven()->unfinished()))->toBe(['src/Wallet.php', 'src/Other.php'])
+        ->and($units(Proven::none()->unfinished()))->toBe([]);
+});
+
+it('lets a unit\'s proof take the place of its record under the same key, and keeps the records of other keys', function () use ($proof): void {
+    $record = $proof(str_repeat('a', 64), 'src/Money.php');
+    $other = $proof(str_repeat('b', 64), 'src/Wallet.php');
+    $proven = Proven::none()->withUnfinished($record, NativeIds::none())->withUnfinished($other, NativeIds::none())->withProof($proof(str_repeat('a', 64), 'src/Money.php'));
+    $units = static fn(Proofs $proofs): array => array_map(static fn(Proof $held): string => $held->unit()->value(), [...$proofs]);
+
+    expect($units($proven->unfinished()))->toBe(['src/Wallet.php'])
+        ->and($units($proven->proofs()))->toBe(['src/Money.php']);
+});
+
+it('holds how many mutants each record left, until a proof or a newer record takes the record\'s place', function () use ($proof): void {
+    $key = Digest::of(str_repeat('a', 64));
+    $other = Digest::of(str_repeat('b', 64));
+    $record = $proof(str_repeat('a', 64), 'src/Money.php');
+    $proven = Proven::none()->withUnfinished($record, NativeIds::none())->leaving($key, MutantsLeft::of(3));
+    $theirs = Proven::none()->withUnfinished($proof(str_repeat('b', 64), 'src/Wallet.php'), NativeIds::none())->leaving($other, MutantsLeft::of(5))->leaving($key, MutantsLeft::of(9));
+
+    expect($proven->leftOf($key)->count())->toBe(3)
+        ->and($proven->leftOf($other)->count())->toBe(0)
+        ->and($proven->leaving($key, MutantsLeft::of(2))->leftOf($key)->count())->toBe(2)
+        ->and($proven->withProofs(Proofs::none())->withoutProof($other)->lending(Proofs::none())->leftOf($key)->count())->toBe(3)
+        ->and($proven->and($theirs)->leftOf($key)->count())->toBe(3)
+        ->and($proven->and($theirs)->leftOf($other)->count())->toBe(5)
+        ->and($proven->leaving($other, MutantsLeft::of(5))->withProof($record)->leftOf($key)->count())->toBe(0)
+        ->and($proven->leaving($other, MutantsLeft::of(5))->withProof($record)->leftOf($other)->count())->toBe(5)
+        ->and($proven->leaving($other, MutantsLeft::of(5))->withUnfinished($record, NativeIds::none())->leftOf($key)->count())->toBe(0)
+        ->and($proven->leaving($other, MutantsLeft::of(5))->withUnfinished($record, NativeIds::none())->leftOf($other)->count())->toBe(5);
 });

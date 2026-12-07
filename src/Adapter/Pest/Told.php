@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use function count;
 use function getmypid;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Verdicts;
@@ -86,12 +87,20 @@ final readonly class Told
      */
     private function pruning(Pruned $pruned, string $results): array
     {
-        return $pruned->isNone() ? [] : [
-            GateVariable::Pruned->value => PrunedFile::write(
-                PrunedList::beside($results),
-                $pruned,
-                $this->project->root(),
-            ),
+        return [
+            ...$pruned->isNone() ? [] : [
+                GateVariable::Pruned->value => PrunedFile::write(
+                    PrunedList::beside($results),
+                    $pruned,
+                    $this->project->root(),
+                ),
+            ],
+            ...count($pruned->settled()) === 0 ? [] : [
+                GateVariable::Settled->value => OnlyList::write(
+                    OnlyList::settledBeside($results),
+                    ...$pruned->settled(),
+                ),
+            ],
         ];
     }
 }

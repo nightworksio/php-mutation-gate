@@ -37,9 +37,9 @@ final readonly class LedgerJson
      * The JSON text of what a ledger keeps under this retention, before it is gzipped; written a section at a
      * time, and its proofs one at a time, so that no more than one proof's record is held beside the text.
      */
-    public static function text(Ledger $ledger, LedgerRetention $retention): string
+    public static function text(Ledger $ledger, LedgerRetention $retention, bool $unfinished = true): string
     {
-        return JsonText::object(self::sections($ledger, $retention));
+        return JsonText::object(self::sections($ledger, $retention, $unfinished));
     }
 
     /**
@@ -47,19 +47,21 @@ final readonly class LedgerJson
      *
      * @return Generator<string, string>
      */
-    private static function sections(Ledger $ledger, LedgerRetention $retention): Generator
+    private static function sections(Ledger $ledger, LedgerRetention $retention, bool $unfinished): Generator
     {
         $kept = $retention->proofsOf($ledger);
+        $records = $unfinished ? [...$ledger->proven()->unfinished()] : [];
+        $written = [...$kept, ...$records];
         $killers = $retention->killersOf($ledger);
-        $mutators = self::namesOf($kept, static fn(Mutant|ProvedKill $killed): array => [$killed->mutator()]);
+        $mutators = self::namesOf($written, static fn(Mutant|ProvedKill $killed): array => [$killed->mutator()]);
         $tests = TestsTable::of(
-            ...self::namesOf($kept, static fn(Mutant|ProvedKill $killed): array => self::idsOf($killed->killers())),
+            ...self::namesOf($written, static fn(Mutant|ProvedKill $killed): array => self::idsOf($killed->killers())),
             ...KillersRecord::testsOf($killers),
-            ...self::judgingOf($kept),
+            ...self::judgingOf($written),
         );
         $testIndex = $tests->indices();
         $bases = array_map(static fn(Digest $base): string => $base->value(), [...$retention->basesOf($ledger)]);
-        $inputs = InputsTable::of(...$kept);
+        $inputs = InputsTable::of(...$written);
         $timings = self::timings($ledger->timings());
         $shared = ProofsShared::of(array_flip($mutators), $testIndex, $inputs, array_flip($bases));
         $proofs = self::proofsWritten($kept, $shared);
@@ -70,6 +72,13 @@ final readonly class LedgerJson
         yield LedgerFile::TESTS => JsonText::object($tests->written());
         yield InputsTable::SECTION => JsonText::compact($inputs->written());
         yield LedgerFile::PROOFS => JsonText::object($proofs);
+
+        if ($records !== []) {
+            yield LedgerFile::UNFINISHED => JsonText::object(self::proofsWritten($records, $shared));
+            yield LedgerFile::UNFINISHED_NATIVES => JsonText::object(self::nativesWritten($records, $ledger->proven()));
+            yield LedgerFile::UNFINISHED_LEFT => JsonText::object(self::leftWritten($records, $ledger->proven()));
+        }
+
         yield 'timings' => $timings === [] ? JsonText::object([]) : JsonText::compact($timings);
         yield KillersRecord::SECTION => JsonText::compact(
             KillersRecord::placing($killers, $testIndex, self::placesOf($kept)),
@@ -138,6 +147,32 @@ final readonly class LedgerJson
 
         if ($judged instanceof Judged) {
             yield JudgedRecord::SECTION => JsonText::compact(JudgedRecord::of($judged));
+        }
+    }
+
+    /**
+     * How many of its unit's mutants each record does not hold, by its key.
+     *
+     * @param  list<Proof>               $records
+     * @return Generator<string, string>
+     */
+    private static function leftWritten(array $records, Proven $proven): Generator
+    {
+        foreach ($records as $record) {
+            yield $record->key()->value() => sprintf('%d', $proven->leftOf($record->key())->count());
+        }
+    }
+
+    /**
+     * Each record's mutants' native ids, by its key.
+     *
+     * @param  list<Proof>               $records
+     * @return Generator<string, string>
+     */
+    private static function nativesWritten(array $records, Proven $proven): Generator
+    {
+        foreach ($records as $record) {
+            yield $record->key()->value() => JsonText::compact([...$proven->nativesOf($record->key())]);
         }
     }
 

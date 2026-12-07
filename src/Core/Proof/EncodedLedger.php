@@ -41,9 +41,14 @@ final readonly class EncodedLedger
         $text = LedgerJson::text($ledger, $retention);
         $bytes = $codec->pack($text);
 
+        if (is_string($bytes) && ! $limits->admitsWritten($text, $bytes)) {
+            $text = LedgerJson::text($ledger, $retention, unfinished: false);
+            $bytes = $codec->pack($text);
+        }
+
         while (is_string($bytes) && $kept > 0 && ! $limits->admitsWritten($text, $bytes)) {
             $kept = $limits->fitting($kept, $text, $bytes);
-            $text = LedgerJson::text($ledger, $retention->keepingAtMost($kept));
+            $text = LedgerJson::text($ledger, $retention->keepingAtMost($kept), unfinished: false);
             $bytes = $codec->pack($text);
         }
 
