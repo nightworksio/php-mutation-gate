@@ -22,6 +22,8 @@ On a pull request they take about seven minutes of a run's wall time.
    `mutation-gate coverage --from` and uploads `mutation-gate-map`. It
    uploads the lines the leg ran as `coverage-of-runner`. `mutation` and
    `replay` wait for `map` and take the map where its step succeeded.
+   ADR-0346 amends this: the highest leg runs in a job of its own, `leg`,
+   beside the suite, and `map` joins the two reports it is handed.
 2. **`coverage` holds the floor.** It waits for `tests and coverage`, `map`
    and Outbreak's boundary, runs Pest's lowest leg under `covered.sh`, and
    merges the suite's lines, the highest leg's from `coverage-of-runner`,
@@ -44,7 +46,6 @@ On a pull request they take about seven minutes of a run's wall time.
 | Alternative | Why not |
 |---|---|
 | Run the lowest leg before the map in `coverage` | The map would wait for it as it does now. |
-| Run the highest leg beside the suite, in a job of its own | The join still waits for the suite's report, so it saves the leg's minutes only where the leg outlasts the suite, and it adds a job's setup. |
 | Let `mutation` wait for `tests and coverage` alone | Its plan would run the suite under coverage itself, without the runner contract's lines (ADR-0152). |
 
 ## Consequences

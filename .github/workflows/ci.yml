@@ -449,19 +449,14 @@ jobs:
         if: failure()
         run: python3 .github/scripts/gate_summary.py tests
 
-  # The gate's own map: the suite's PHP report and Pest's highest runner
-  # contract leg's, each with the lines of the processes its tests start as
-  # those tests' own, joined and read in this job, which holds no secret and
-  # no token that can write, as the floor reads the suite's report
-  # (ADR-0006, ADR-0152). `mutation` and `replay` wait for this job alone,
-  # and the leg's lines go on to `coverage` for the floor (ADR-0345).
-  map:
-    needs: tests
-    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+  # Pest's highest runner contract leg under `covered.sh`, beside the suite:
+  # `map` joins its report with the suite's, and `coverage` merges the lines
+  # it ran into the floor (ADR-0152, ADR-0346).
+  leg:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'leg')) }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    outputs:
-      map: ${{ steps.map.outcome }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -475,22 +470,59 @@ jobs:
         env:
           COVERAGE_INTO: ${{ github.workspace }}/.coverage/runner
         run: .github/scripts/leg.sh pest highest
-      # The lines the leg ran, for the floor `coverage` holds.
+      # Its PHP report, for `map`, and the lines it ran, for `coverage`.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-of-runner
-          path: .coverage/runner/collected.php
+          path: |
+            .coverage/runner/report.php
+            .coverage/runner/collected.php
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - name: evidence
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 .github/scripts/evidence.py leg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-leg
+          path: evidence/leg*
+          if-no-files-found: error
+          retention-days: 7
+      - name: what failed
+        if: failure()
+        run: python3 .github/scripts/gate_summary.py leg
+
+  # The gate's own map: the suite's PHP report and the leg's, joined and read
+  # in this job, which holds no secret and no token that can write (ADR-0006,
+  # ADR-0152). `mutation` and `replay` wait for this job alone (ADR-0345).
+  map:
+    needs: [tests, leg]
+    if: ${{ !cancelled() && needs.tests.result == 'success' && needs.leg.result == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    outputs:
+      map: ${{ steps.map.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: pcov
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: report-of-tests
-          path: .coverage/report-of-tests
+          pattern: '{report-of-tests,coverage-of-runner}'
+          path: .coverage
       - id: map
         run: |
           php scripts/process-coverage.php joined .mutation-gate/ran/coverage.php \
-            .coverage/report-of-tests/coverage.php .coverage/runner/report.php
+            .coverage/report-of-tests/coverage.php .coverage/coverage-of-runner/report.php
           php bin/mutation-gate coverage --from=.mutation-gate/ran --into=.mutation-gate/map
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -499,29 +531,16 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - name: evidence
-        if: ${{ !cancelled() }}
-        env:
-          STEPS: ${{ toJSON(steps) }}
-        run: python3 .github/scripts/evidence.py map
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: evidence-map
-          path: evidence/map*
-          if-no-files-found: error
-          retention-days: 7
       - name: what failed
         if: failure()
         run: python3 .github/scripts/gate_summary.py map
 
-  # G7 — every line of src is run: the suite's coverage with the lines of
-  # the processes its tests start, Pest's highest leg's from `map`, its
-  # lowest leg's and Outbreak's boundary's, merged, with only the files
-  # scripts/coverage-exemptions.php names exempt. Nothing waits for it but
-  # `sonarcloud`, which reads the merged report (ADR-0345).
+  # G7 — every line of src is run: the suite's lines, Pest's highest leg's
+  # from `leg`, its lowest leg's and Outbreak's boundary's, merged, with only
+  # the files scripts/coverage-exemptions.php names exempt. Only `sonarcloud`,
+  # which reads the merged report, waits for it (ADR-0345, ADR-0346).
   coverage:
-    needs: [tests, map, outbreak]
+    needs: [tests, leg, outbreak]
     if: ${{ !cancelled() && needs.tests.result == 'success' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -966,7 +985,7 @@ jobs:
   # in an attempt run again, a job not run again keeps an earlier one's.
   evidence:
     name: evidence
-    needs: [scope, scripts, alone, hygiene, site, rules, guards, checks, tests, map, coverage, lowest, tally, phar, image, runner-contract, runner-contracts, end-to-end, outbreak, mutation-early, mutation, mutation-verdict, replay, sonar, gate]
+    needs: [scope, scripts, alone, hygiene, site, rules, guards, checks, tests, leg, map, coverage, lowest, tally, phar, image, runner-contract, runner-contracts, end-to-end, outbreak, mutation-early, mutation, mutation-verdict, replay, sonar, gate]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
