@@ -39,6 +39,8 @@ What each job reads (INPUTS):
 - `tests` and `alone`: the program and what the suites read beside it, the
   documents CODE_DOCS lists, the action and the reusable workflow. `tests`
   also reads SonarCloud's settings, since `sonarcloud` analyses its coverage.
+- `leg`: what `tests` reads, so that wherever the suite runs, Pest's highest
+  leg runs beside it and `map` has both reports to join.
 - `site`: the docs, the site and what prints a link into it (ADR-0038).
 - `replay`: what decides what a change reaches and how a plan carries and
   cuts (REPLAY), which it plans the newest pull requests again with. A push
@@ -89,7 +91,7 @@ LEG_TABLE = json.loads(Path(__file__).resolve().with_name("legs.json").read_text
 RUNNERS = tuple(LEG_TABLE)
 
 # The jobs of ci.yml this script gates, in the workflow's order.
-GATED = ("site", "alone", "guards", "checks", "tests", "lowest", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
+GATED = ("site", "alone", "guards", "checks", "tests", "leg", "lowest", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
 
 # The job that runs the legs, the end-to-end workflow's jobs by the input that
 # runs each, and the job that decides every output.
@@ -366,6 +368,7 @@ INPUTS: dict[str, Callable[[str], bool]] = {
     "guards": lambda path: is_program(path) or path == "ARCHITECTURE.md",
     "checks": is_program,
     "tests": lambda path: suites_read(path) or under(path, SONAR),
+    "leg": lambda path: suites_read(path) or under(path, SONAR),
     "lowest": is_program,
     "tally": lambda path: is_program(path) or path == TALLY,
     "phar": lambda path: is_program(path) or path == PHAR,

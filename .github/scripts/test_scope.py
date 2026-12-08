@@ -19,7 +19,7 @@ def pull(*paths: str) -> dict[str, str]:
 
 
 # The jobs that judge the program, in ci.yml's order.
-PROGRAM = ["alone", "guards", "checks", "tests", "lowest", "tally", "phar"]
+PROGRAM = ["alone", "guards", "checks", "tests", "leg", "lowest", "tally", "phar"]
 NOTHING = {"jobs": "[]", "runners": "[]", "legs": "[]", "warm": "false", "hooks": "false", "builds": "false"}
 EVERYTHING = {
     "jobs": json.dumps(list(scope.GATED)),
@@ -76,19 +76,19 @@ class Outputs(unittest.TestCase):
 
     def test_runs_the_suites_alone_for_the_documents_they_read(self):
         for path in (".docs/using/config.md", ".docs/using/ci/github.md", ".docs/using/troubleshooting.md"):
-            self.assertEqual([job for job in ran(pull(path)) if job != "site"], ["alone", "tests"], path)
-        self.assertEqual(ran(pull("ARCHITECTURE.md")), ["site", "alone", "guards", "tests"])
+            self.assertEqual([job for job in ran(pull(path)) if job != "site"], ["alone", "tests", "leg"], path)
+        self.assertEqual(ran(pull("ARCHITECTURE.md")), ["site", "alone", "guards", "tests", "leg"])
 
     def test_runs_the_suites_and_the_self_gate_for_the_action_and_the_reusable_workflow(self):
         for path in ("action.yml", ".github/workflows/mutation-gate.yml"):
-            self.assertEqual(pull(path), {**NOTHING, "jobs": '["alone", "tests"]'}, path)
+            self.assertEqual(pull(path), {**NOTHING, "jobs": '["alone", "tests", "leg"]'}, path)
 
     def test_runs_no_php_gate_for_another_gate_s_own_file(self):
         for path in ("typos.toml", "lychee.toml", ".markdownlint.jsonc", "cliff.toml", "bench/jwt.sh"):
             self.assertEqual(pull(path), NOTHING, path)
         for path in ("Dockerfile", ".dockerignore"):
             self.assertEqual(pull(path), {**NOTHING, "jobs": '["image"]'}, path)
-        self.assertEqual(pull("sonar-project.properties"), {**NOTHING, "jobs": '["tests"]'})
+        self.assertEqual(pull("sonar-project.properties"), {**NOTHING, "jobs": '["tests", "leg"]'})
 
     def test_runs_only_outbreak_s_gates_and_builds_for_its_rust_tree_and_its_workflow(self):
         for path in ("outbreak/crates/outbreak-map/src/map.rs", "outbreak/Cargo.lock", "outbreak/fuzz/fuzz_targets/map.rs", ".github/workflows/outbreak.yml"):
@@ -113,7 +113,7 @@ class Outputs(unittest.TestCase):
 
     def test_runs_every_program_job_for_the_program_and_the_hook_managers_outside_the_suites(self):
         found = pull("src/Core/Report/Overview.php")
-        self.assertEqual(ran(found), [*PROGRAM[:7], "end-to-end"])
+        self.assertEqual(ran(found), [*PROGRAM[:8], "end-to-end"])
         self.assertEqual((found["runners"], found["warm"], found["hooks"]), ("[]", "false", "true"))
         for path in ("tests/Unit/Core/Report/OverviewTest.php", "phpstan.neon", "mutation-gate.json"):
             found = pull(path)

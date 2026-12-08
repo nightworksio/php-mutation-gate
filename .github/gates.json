@@ -144,10 +144,10 @@
         "error": "A test threw before it could finish."
       }
     },
-    "map": {
-      "check": "map",
-      "checks": "The gate's own map: the suite's PHP report joined with Pest's highest runner contract leg's, each with the lines of the processes its tests start, read into the map `mutation` and `replay` plan with.",
-      "reproduce": "composer test:report, then .github/scripts/leg.sh pest highest with COVERAGE_INTO set, php scripts/process-coverage.php joined, and bin/mutation-gate coverage --from=.mutation-gate/ran --into=.mutation-gate/map",
+    "leg": {
+      "check": "leg",
+      "checks": "Pest's highest runner contract leg under coverage, every PHP process its tests start recording its lines, run beside the suite for the map and the floor.",
+      "reproduce": ".github/scripts/leg.sh pest highest with COVERAGE_INTO set to a directory",
       "troubleshooting": "no-coverage-driver",
       "evidence": [
         {"step": "runner", "tool": "pest", "raw": "evidence/raw/pest-highest.xml"}
@@ -158,9 +158,16 @@
         "error": "A test threw before it could finish."
       }
     },
+    "map": {
+      "check": "map",
+      "checks": "The gate's own map: the suite's PHP report joined with Pest's highest runner contract leg's, each with the lines of the processes its tests start, read into the map `mutation` and `replay` plan with.",
+      "reproduce": "composer test:report and .github/scripts/leg.sh pest highest with COVERAGE_INTO set, then php scripts/process-coverage.php joined and bin/mutation-gate coverage --from=.mutation-gate/ran --into=.mutation-gate/map",
+      "evidence": "none",
+      "why": "It joins two reports and reads them into a map; the tests that wrote them leave their evidence in `tests and coverage` and `leg`."
+    },
     "coverage": {
       "check": "coverage",
-      "checks": "Every line of src run (G7): the suite's coverage with the lines of the processes its tests start, Pest's highest runner contract leg's from `map`, its lowest leg's and Outbreak's boundary's, merged, with only the files scripts/coverage-exemptions.php names exempt.",
+      "checks": "Every line of src run (G7): the suite's coverage with the lines of the processes its tests start, Pest's highest runner contract leg's from `leg`, its lowest leg's and Outbreak's boundary's, merged, with only the files scripts/coverage-exemptions.php names exempt.",
       "reproduce": "composer test:report, which holds the suite's own coverage to the floor; the runner contract's and the boundary's join it in CI alone",
       "troubleshooting": "no-coverage-driver",
       "evidence": [
