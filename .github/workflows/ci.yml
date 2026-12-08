@@ -752,19 +752,16 @@ jobs:
       builds: ${{ needs.scope.result != 'success' || needs.scope.outputs.builds == 'true' }}
       boundary: ${{ needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'tests') }}
 
-  # G8 — every mutant of src is killed, or its tree holds the floor
-  # mutation-gate.baseline.json records, which only rises (G11), judged by the
-  # reusable workflow and action of this commit with mutation-gate.json, whose
-  # reports are its evidence (.github/gates.json). A called job gets only the
-  # permissions it asks for: `contents: write` only the default-branch publish
-  # job, `id-token: write` only fetch and deliver, whose environments hold the
-  # store's keys (ADR-0029). The plan reads the map `tests` wrote, or measures
-  # its own where `tests` was skipped, and a run whose suite or fast gates fail
-  # spends no mutation. It runs on every pull request, since a called
-  # workflow's required check reports only when its caller runs, on Arm
-  # (ADR-0035). ADR-0135: where the config lets a full split-stream run start
-  # early (`streams`), this caller runs beside the fast gates and its shards
-  # stop once one failed; where it cannot, `mutation` runs with the fresh map.
+  # G8 — every mutant of src is killed, or its tree holds the floor mutation-gate.baseline.json records, which only
+  # rises (G11), judged by the reusable workflow and action of this commit with mutation-gate.json, whose reports are
+  # its evidence (.github/gates.json). A called job gets only the permissions it asks for: `contents: write` only the
+  # default-branch publish job, `id-token: write` only fetch and deliver, whose environments hold the store's keys
+  # (ADR-0029). The plan reads the map `map` wrote, or measures its own where it was skipped, and a run whose suite or
+  # fast gates fail spends no mutation. It runs on every pull request, since a called workflow's required check
+  # reports only when its caller runs, on Arm (ADR-0035). ADR-0135: where the config lets a full split-stream run
+  # start early (`streams`), this caller runs beside the fast gates and its shards stop once one failed; where it
+  # cannot, `mutation` runs with the fresh map. ADR-0347: a shard's job takes 45 minutes on a pull request, an hour
+  # on a push and five and a half on the nightly run, which judges every unit to its end.
   mutation-early:
     needs: [scope]
     if: ${{ !cancelled() && needs.scope.outputs.streams == 'true' && needs.scope.outputs.judged != 'true' }}
@@ -789,6 +786,7 @@ jobs:
         && python3 .github/scripts/servers.py addresses >> "$GITHUB_ENV"
       services: ${{ needs.scope.outputs.services }}
       runs-on: ubuntu-24.04-arm
+      shard-timeout: ${{ github.event_name == 'schedule' && 330 || github.event_name == 'push' && 60 || 360 }}
       mode: ${{ github.event_name == 'schedule' && 'unproven' || 'auto' }}
       merged-records: true
     secrets:
@@ -814,6 +812,7 @@ jobs:
         && python3 .github/scripts/servers.py addresses >> "$GITHUB_ENV"
       services: ${{ needs.scope.outputs.services }}
       runs-on: ubuntu-24.04-arm
+      shard-timeout: ${{ github.event_name == 'schedule' && 330 || github.event_name == 'push' && 60 || 360 }}
       mode: ${{ github.event_name == 'schedule' && 'unproven' || 'auto' }}
       merged-records: true
     secrets:

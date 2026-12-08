@@ -36,7 +36,23 @@
     },
     "proofs": {
         "ignore": [
-            ".docs/decisions/**"
+            ".docs/decisions/**",
+            ".dockerignore",
+            ".github/ISSUE_TEMPLATE/**",
+            ".github/actionlint.yaml",
+            ".github/allowed_signers",
+            ".github/dependabot.yml",
+            ".github/herald/**",
+            ".github/pull_request_template.md",
+            ".github/spec-map.json",
+            ".markdownlint.jsonc",
+            "CODE_OF_CONDUCT.md",
+            "Dockerfile",
+            "box.json.dist",
+            "cliff.toml",
+            "lychee.toml",
+            "scoper.inc.php",
+            "typos.toml"
         ]
     },
     "reach": {
@@ -101,7 +117,6 @@
     "shards": {
         "max": "learned",
         "seconds": 90,
-        "jobLimit": "45m",
         "confirm": 0.2,
         "fill": 0.3
     },
@@ -129,6 +144,9 @@
             }
         },
         "pr": {
+            "shards": {
+                "jobLimit": "45m"
+            },
             "run": {
                 "failFast": "off"
             },
