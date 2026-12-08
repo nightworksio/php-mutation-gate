@@ -13,9 +13,12 @@ $holds = [
     'holds:src/Adapter/Runtime/ChildMemory.php',
 ];
 
+// A child's `ru_maxrss` on Linux starts from what it shared with this process when it forked, so it holds twice this
+// process's own peak, and at least 128 MiB, to count more than this process ever did.
 it('counts the memory of a process it waited for, rather than its own', function (): void {
-    $held = 128 * 1024 * 1024;
     $block = 1024 * 1024;
+    $own = MaxRss::bytes(MaxRss::held(childMemoryOwnUsage()), PHP_OS_FAMILY);
+    $held = max(128 * $block, intdiv(2 * $own, $block) * $block);
     $holding = sprintf('$held = str_repeat(random_bytes(%d), %d);', $block, intdiv($held, $block));
     new Process([PHP_BINARY, '-d', 'memory_limit=-1', '-r', $holding])->mustRun();
     $before = MaxRss::held(childMemoryOwnUsage());
