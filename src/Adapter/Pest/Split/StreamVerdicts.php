@@ -99,9 +99,7 @@ final class StreamVerdicts
      */
     public function decides(string $mutant, array $covering): bool
     {
-        $decided = static fn(ChildEnd $end): bool => $end !== ChildEnd::Passed;
-
-        return $this->firstEnding($mutant, $covering, $decided) !== '';
+        return $this->firstEnding($mutant, $covering, static fn(ChildEnd $end): bool => $end->decides()) !== '';
     }
 
     /**
@@ -165,7 +163,8 @@ final class StreamVerdicts
      * Whether the streams leave a mutant for a run of its own: one whose
      * killer's test touched what a child shares with its parent, or one no
      * child killed or overran in whose covering tests a stream could not
-     * fork (ADR-0117).
+     * fork, or whose child something other than its test killed (ADR-0117,
+     * ADR-0349).
      *
      * @param list<string> $covering the tests that cover it, by their ids
      */
@@ -243,7 +242,9 @@ final class StreamVerdicts
 
         return array_any(
             $covering,
-            fn(string $covered): bool => ! $this->passes($covered) || $this->fallbacks->leaves($mutant, $covered),
+            fn(string $covered): bool => ! $this->passes($covered)
+                || $this->fallbacks->leaves($mutant, $covered)
+                || $this->endOf($mutant, $covered) === ChildEnd::Lost,
         );
     }
 
@@ -283,12 +284,18 @@ final class StreamVerdicts
         }
     }
 
-    /** What a line says of a fork: how a mutant's child came out of a test, what it touched, and the state it left. */
+    /**
+     * What a line says of a fork: how a mutant's child came out of a test,
+     * which a SIGKILL its parent saw after the child's own line does not
+     * undo, what it touched, and the state it left.
+     */
     private function takeFork(StreamRead $read): void
     {
         $end = $read->childEnd();
+        $said = array_key_exists($read->mutant, $this->children)
+            && array_key_exists($read->test, $this->children[$read->mutant]);
 
-        if ($end instanceof ChildEnd) {
+        if ($end instanceof ChildEnd && ($end !== ChildEnd::Lost || ! $said)) {
             $this->children[$read->mutant][$read->test] = $end;
         }
 

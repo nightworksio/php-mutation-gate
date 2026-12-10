@@ -11,6 +11,7 @@ use const FILE_APPEND;
 use function file_put_contents;
 use function hrtime;
 use function is_int;
+use function is_string;
 
 use const LOCK_EX;
 
@@ -251,9 +252,12 @@ final class Children
 
     /**
      * How a child ended: one that failed its test stopped itself by SIGUSR1,
-     * one that passed by SIGKILL, one past its steps by SIGXCPU, a timeout,
-     * and one that did none of these ended in its test, by an exit, another
-     * signal or a crash, which it wrote nothing of.
+     * one that passed by SIGKILL, each once it wrote how; one past its steps
+     * by SIGXCPU, a timeout; and one that did none of these ended in its
+     * test, by an exit, another signal or a crash, which it wrote nothing of.
+     * Each SIGKILL is written down, since the system's kill for memory, or
+     * any other process's, ends a child the same way before it wrote how
+     * its test went (ADR-0349).
      *
      * @return list<array{string, string}>
      */
@@ -268,18 +272,30 @@ final class Children
         $this->gone($pid);
         $signal = pcntl_wifsignaled($status) ? pcntl_wtermsig($status) : false;
         $signal = is_int($signal) ? $signal : 0;
+        $end = $this->endBy($signal);
+        $line = match ($end) {
+            ChildEnd::TimedOut => StreamLine::timedOut($child->mutant, $child->test),
+            ChildEnd::Lost => StreamLine::killed($child->mutant, $child->test),
+            ChildEnd::Ended => StreamLine::endedChild($child->mutant, $child->test, $this->exitCode($status)),
+            ChildEnd::Passed, ChildEnd::Failed => null,
+        };
 
-        if ($this->steps->exceeded($signal)) {
-            $this->write(StreamLine::timedOut($child->mutant, $child->test));
-
-            return [];
+        if (is_string($line)) {
+            $this->write($line);
         }
 
-        if ($signal !== SIGKILL && $signal !== SIGUSR1) {
-            $this->write(StreamLine::endedChild($child->mutant, $child->test, $this->exitCode($status)));
-        }
+        return $end->kills() ? [[$child->mutant, $child->test]] : [];
+    }
 
-        return $signal === SIGKILL ? [] : [[$child->mutant, $child->test]];
+    /** How a child ended, as its parent can tell by the signal that ended it: 0 for none. */
+    private function endBy(int $signal): ChildEnd
+    {
+        return match (true) {
+            $this->steps->exceeded($signal) => ChildEnd::TimedOut,
+            $signal === SIGKILL => ChildEnd::Lost,
+            $signal === SIGUSR1 => ChildEnd::Failed,
+            default => ChildEnd::Ended,
+        };
     }
 
     /** The code a child exited with, or -1 where a signal ended it. */

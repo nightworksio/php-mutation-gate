@@ -5,8 +5,11 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildPlaces;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Children;
+use NightWorksIO\MutationGate\Adapter\Pest\Split\OwnEnd;
+use NightWorksIO\MutationGate\Adapter\Pest\Split\Reconnect\Copies;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamLine;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlan;
+use NightWorksIO\MutationGate\Adapter\Process\LiveProcesses;
 use NightWorksIO\MutationGate\Core\Runner\ProcessListing;
 use NightWorksIO\MutationGate\Tests\Support\FreshProcess;
 use NightWorksIO\MutationGate\Tests\Support\Listed;
@@ -93,7 +96,7 @@ it('stops no child as late while its parent still runs the test, however long th
 
         $children->ended('t1', $since($began));
         echo json_encode([$children->reapedAll(), $written()]);
-        PHP, places: 2, multiple: 1.0))->toBe('[[],""]');
+        PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], StreamLine::killed('m1', 't1')]));
 });
 
 it('times a child out once its parent ended the test in less than the child runs', function (): void {
@@ -129,7 +132,7 @@ it('lets a child past the map\'s time out of its place where its parent needs it
         printf('%s %d %s', json_encode([$failed, $written(), posix_kill($hung, 0)]), $since($began) < 3.0, $since($began));
         PHP, places: 1, multiple: 30.0);
 
-    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], StreamLine::timedOut('m1', 't1'), false])));
+    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], sprintf('%s%s', StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));
 });
 
 it('lets a child out of its place run on where the parent\'s own time of the test, on a loaded machine, turns out longer than the map\'s', function (): void {
@@ -155,8 +158,36 @@ it('lets a child out of its place run on where the parent\'s own time of the tes
 
         $children->ended('t1', $since($began));
         echo json_encode([$children->reapedAll(), $written()]);
-        PHP, places: 1, multiple: 1.0))->toBe('[[],""]');
+        PHP, places: 1, multiple: 1.0))->toBe(json_encode([[], sprintf('%s%s', StreamLine::killed('m2', 't1'), StreamLine::killed('m1', 't1'))]));
 });
+
+/** A child of test t1 forked for this mutant, which ends itself at once by this signal. */
+function forkEndedBy(Children $children, string $mutant, int $signal): void
+{
+    if ($children->forked($mutant, 't1', Copies::none()) === 0) {
+        OwnEnd::by($signal);
+    }
+}
+
+it('writes down each child of this process that SIGKILL or another signal ended, and none that failed its test', function (): void {
+    $results = sprintf('%s/stream.jsonl', Scratch::directory());
+    $children = new Children(
+        new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed(4), new ChildLimit(1.0, 0.2, 30.0)),
+        new LiveProcesses(),
+    );
+
+    forkEndedBy($children, 'm1', SIGKILL);
+    forkEndedBy($children, 'm3', SIGUSR1);
+    forkEndedBy($children, 'm4', SIGABRT);
+
+    $children->ended('t1', 5.0);
+    $failed = $children->reapedAll();
+    $lines = file($results);
+
+    expect($failed)->toEqualCanonicalizing([['m3', 't1'], ['m4', 't1']])
+        ->and($children->areRunning())->toBeFalse()
+        ->and($lines)->toEqualCanonicalizing([StreamLine::killed('m1', 't1'), StreamLine::endedChild('m4', 't1', -1)]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('lists the processes running only once a child is late, never at a look that finds none', function (): void {
     $listings = 0;

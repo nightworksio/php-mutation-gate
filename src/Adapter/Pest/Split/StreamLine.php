@@ -40,6 +40,8 @@ final readonly class StreamLine
 
     public const string TIMEOUT = 'timeout';
 
+    public const string KILLED = 'sigkilled';
+
     public const string FALLBACK = 'fallback';
 
     public const string UNSERVED = 'unserved';
@@ -84,6 +86,15 @@ final readonly class StreamLine
     public static function endedChild(string $mutant, string $test, int $code): string
     {
         return self::line([self::KIND => self::ENDED, 'm' => $mutant, 't' => $test, 'c' => $code]);
+    }
+
+    /**
+     * SIGKILL ended a child in its mutant's test: the child itself, once it
+     * wrote that it passed, or something else before it wrote anything.
+     */
+    public static function killed(string $mutant, string $test): string
+    {
+        return self::line([self::KIND => self::KILLED, 'm' => $mutant, 't' => $test]);
     }
 
     /** The parent stopped a child past its limit in its mutant's test. */

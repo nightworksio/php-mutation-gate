@@ -50,6 +50,7 @@ final readonly class StreamRead
             StreamLine::CHILD => $this->failed ? ChildEnd::Failed : ChildEnd::Passed,
             StreamLine::ENDED => ChildEnd::Ended,
             StreamLine::TIMEOUT => ChildEnd::TimedOut,
+            StreamLine::KILLED => ChildEnd::Lost,
             default => false,
         };
     }

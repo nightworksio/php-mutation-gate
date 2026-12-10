@@ -11,7 +11,7 @@ afterEach(function (): void {
     Scratch::sweep();
 });
 
-it('counts each mutant a child killed, ended or timed out in any stream once, and none a child passed, and names the latest pass and how many of its streams run', function (): void {
+it('counts each mutant a child killed, ended or timed out in any stream once, and none a child passed or lost, and names the latest pass and how many of its streams run', function (): void {
     $results = sprintf('%s/results.jsonl', Scratch::directory());
     $streams = Scratch::directory();
     file_put_contents(sprintf('%s/results-1-0.jsonl', $streams), implode('', [
@@ -19,6 +19,8 @@ it('counts each mutant a child killed, ended or timed out in any stream once, an
         StreamLine::child('a', 'T::one', failed: true, seconds: 0.1),
         StreamLine::child('b', 'T::one', failed: false, seconds: 0.1),
         StreamLine::endedChild('c', 'T::one', 255),
+        StreamLine::killed('e', 'T::one'),
+        StreamLine::fallback('T::one', 'f'),
     ]));
     file_put_contents(sprintf('%s/results-2-1.jsonl', $streams), implode('', [
         StreamLine::timedOut('d', 'T::two'),
@@ -41,10 +43,17 @@ it('counts each mutant a child killed, ended or timed out in any stream once, an
 
 it('counts none where the run names no file, or no stream directory beside its results', function (): void {
     $results = sprintf('%s/results.jsonl', Scratch::directory());
-    StreamProgress::named(results: false, directory: Scratch::directory());
-    StreamProgress::named('', Scratch::directory());
-    StreamProgress::unnamed(results: false);
+    $from = (string) getcwd();
+    chdir(dirname($results));
+
+    try {
+        StreamProgress::named(results: false, directory: Scratch::directory());
+        StreamProgress::named('', Scratch::directory());
+        StreamProgress::unnamed(results: false);
+    } finally {
+        chdir($from);
+    }
 
     expect(StreamProgress::seen($results))->toEqual(StreamsSeen::none())
-        ->and(glob(sprintf('%s/*', dirname($results))))->toBe([]);
+        ->and(glob(sprintf('%s/{,.}*[!.]*', dirname($results)), GLOB_BRACE))->toBe([]);
 });

@@ -6,6 +6,8 @@ namespace NightWorksIO\MutationGate\Tests\Support;
 
 use function array_any;
 use function array_key_exists;
+use function clearstatcache;
+use function fileinode;
 use function getmypid;
 use function glob;
 use function is_file;
@@ -58,6 +60,9 @@ final class OwnFixtures
 
     /** The lock beside a copy that its process holds while it runs. */
     private const string LOCK = '%s.lock';
+
+    /** How often a process tries to hold its copy's lock, which another's sweep may remove. */
+    private const int TRIES = 10;
 
 
     /** @var array<string, string> each copy this process made, by its original */
@@ -123,15 +128,41 @@ final class OwnFixtures
         return $copy;
     }
 
-    /** The lock of a copy, taken by this process, through a descriptor open only for reading. */
+    /**
+     * The lock of a copy, taken by this process, through a descriptor open
+     * only for reading: the file its path names once it is held, as another
+     * process sweeping copies may remove one it locked first.
+     */
     private static function locked(string $copy): SplFileObject
     {
-        touch(sprintf(self::LOCK, $copy));
-        $lock = new SplFileObject(sprintf(self::LOCK, $copy), 'r');
+        $path = sprintf(self::LOCK, $copy);
 
-        return $lock->flock(LOCK_EX)
-            ? $lock
-            : throw new RuntimeException(sprintf('The test cannot lock its copy %s.', $copy));
+        for ($tried = 0; $tried < self::TRIES; $tried++) {
+            $lock = self::held($path);
+
+            if ($lock instanceof SplFileObject) {
+                return $lock;
+            }
+        }
+
+        throw new RuntimeException(sprintf('The test cannot lock its copy %s.', $copy));
+    }
+
+    /** The lock at this path, made where it is not there, where this process holds the file the path still names. */
+    private static function held(string $path): SplFileObject|false
+    {
+        touch($path);
+
+        try {
+            $lock = new SplFileObject($path, 'r');
+        } catch (RuntimeException) {
+            return false;
+        }
+
+        clearstatcache(clear_realpath_cache: true, filename: $path);
+        $named = $lock->flock(LOCK_EX) && is_file($path) && fileinode($path) === $lock->fstat()['ino'];
+
+        return $named ? $lock : false;
     }
 
     /** Every copy of a fixture whose lock no process holds, removed. */

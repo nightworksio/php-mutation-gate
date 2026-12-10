@@ -16,9 +16,18 @@ enum ChildEnd
     case Ended;
     case TimedOut;
 
+    /** SIGKILL ended it before it wrote how its test went: something other than its test killed it. */
+    case Lost;
+
     /** Whether it kills its mutant, where the parent passed the test. */
     public function kills(): bool
     {
         return $this === self::Failed || $this === self::Ended;
+    }
+
+    /** Whether it decides its mutant: killed, ended or timed out. */
+    public function decides(): bool
+    {
+        return $this !== self::Passed && $this !== self::Lost;
     }
 }
