@@ -34,9 +34,7 @@ final readonly class TurboPlatform
     /** This machine's; none where PHPStan ships no build for it. */
     public static function here(): string
     {
-        $system = System::here();
-
-        return self::named(php_uname('m'), $system, $system === System::Linux && self::isMusl());
+        return self::named(php_uname('m'), System::here(), self::linksMusl('/lib'));
     }
 
     /**
@@ -57,21 +55,26 @@ final readonly class TurboPlatform
         return in_array($platform, self::BUILT, strict: true) ? $platform : '';
     }
 
-    /** A machine as PHPStan names it among its builds, by `uname -m`'s name for it; none for any other. */
-    private static function machine(string $uname): string
+    /** Whether a Linux whose loaders lie in this directory links against musl, as Alpine's does. */
+    public static function linksMusl(string $libraries): bool
     {
-        return match (mb_strtolower($uname)) {
-            'x86_64', 'amd64' => 'x86_64',
-            'aarch64', 'arm64' => 'arm64',
-            default => '',
-        };
-    }
-
-    /** Whether this Linux links against musl, as Alpine's does, by its loader. */
-    private static function isMusl(): bool
-    {
-        $loaders = glob('/lib/ld-musl-*');
+        $loaders = glob(sprintf('%s/ld-musl-*', $libraries));
 
         return $loaders !== false && $loaders !== [];
+    }
+
+    /**
+     * A machine as PHPStan names it among its builds, by `uname -m`'s name
+     * for it; that name, lowercased, for any other.
+     */
+    private static function machine(string $uname): string
+    {
+        $machine = mb_strtolower($uname);
+
+        return match ($machine) {
+            'amd64' => 'x86_64',
+            'aarch64' => 'arm64',
+            default => $machine,
+        };
     }
 }

@@ -156,7 +156,7 @@ final readonly class PhpStan implements StaticChecker
                 Root::of($root),
                 $config instanceof NotGiven ? Absent::setting() : $config,
                 $processes,
-                PhpIni::of($ini, $turbo === true),
+                PhpIni::of($ini, $turbo === true, TurboPlatform::here()),
             ),
         };
     }
