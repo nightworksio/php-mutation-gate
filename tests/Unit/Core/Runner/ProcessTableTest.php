@@ -108,7 +108,7 @@ it('stops the lowest id that names one process', function (): void {
 it('leaves every id that names no one process, and every one the caller spares, out of what it kills', function (): void {
     expect(processTableStopped([''], static function (Listed $listed, SparedProcesses $spared): void {
         ProcessTable::stopHeld(101, [1, 0, 2, -1, 10, 20], leads: false, spared: $spared);
-    }))->toBe(['kill -KILL 2', 'kill -KILL 101']);
+    }))->toBe(['kill -STOP 101', 'kill -STOP 2', 'kill -KILL 2', 'kill -KILL 101']);
 });
 
 it('kills, after the tree of a process that leads its session, the whole session at once', function (): void {
@@ -131,11 +131,11 @@ it('never stops the caller, a process above it, nor one of them found under the 
     }))->toBe($pid === 100 ? ['kill -STOP 100', 'listing', 'kill -STOP 101', 'listing', 'kill -KILL 101', 'kill -KILL 100'] : []);
 })->with([10, 20, 100]);
 
-it('kills every process a cgroup holds, the process last, and then its session, without a listing', function (bool $leads): void {
+it('freezes every process a cgroup holds, the process first, then kills them, the process last, and then its session, without a listing', function (bool $leads): void {
     $ran = processTableStopped([''], static function (Listed $listed, SparedProcesses $spared) use ($leads): void {
         ProcessTable::stopHeld(100, [100, 300, 101, 10], leads: $leads, spared: $spared);
     });
-    $killed = ['kill -KILL 300', 'kill -KILL 101', 'kill -KILL 100'];
+    $killed = ['kill -STOP 100', 'kill -STOP 300', 'kill -STOP 101', 'kill -KILL 300', 'kill -KILL 101', 'kill -KILL 100'];
 
     expect($ran)->toBe($leads ? [...$killed, 'kill -KILL -- -100'] : $killed);
 })->with(['a session leader' => [true], 'a process' => [false]]);
@@ -143,7 +143,7 @@ it('kills every process a cgroup holds, the process last, and then its session, 
 it('kills the process a cgroup was made for where the cgroup holds nothing', function (): void {
     expect(processTableStopped([''], static function (Listed $listed, SparedProcesses $spared): void {
         ProcessTable::stopHeld(100, [], leads: false, spared: $spared);
-    }))->toBe(['kill -KILL 100']);
+    }))->toBe(['kill -STOP 100', 'kill -KILL 100']);
 });
 
 it('stops nothing a cgroup holds where the process it was made for is one the caller spares', function (int $pid): void {
