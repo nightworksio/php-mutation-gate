@@ -16,6 +16,7 @@ given, and `main` runs the suite.
 """
 import ast
 import json
+import os
 import re
 import sys
 import unittest
@@ -25,6 +26,10 @@ HERE = Path(__file__).resolve().parent
 
 # The scripts held to every line covered: the bot's, which hold a write token.
 COVERED = ("bot_*.py", "github_api.py")
+
+# Git as the tests run it reads no global or system config, so a developer's own, as one that signs every commit
+# through an agent that can prompt or be away, decides nothing of what a test's repository does. CI's runners have none.
+HERMETIC_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def where(file: Path, trace: str, root: Path) -> tuple[str, int]:
@@ -88,6 +93,7 @@ def _monitor(files: set[str]) -> dict[str, set[int]]:
 
 def main(argv: list[str]) -> int:
     covered = {path: path.read_text(encoding="utf-8") for pattern in COVERED for path in HERE.glob(pattern)}
+    os.environ.update(HERMETIC_GIT)
     ran = _monitor({str(path) for path in covered})
     suite = unittest.defaultTestLoader.discover(str(HERE))
     result = unittest.TextTestRunner(verbosity=2).run(suite)

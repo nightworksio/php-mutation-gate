@@ -165,19 +165,23 @@ $data = static function () use ($makeLedger): array {
 };
 $written = static fn(array $file): string => Gzip::pack(JsonText::compact($file));
 // The same ledger as format 4 wrote it: its tests listed, each base by its digest, and each mutant's ranking by its id.
-$formatFour = static fn(): array => [
-    ...$data(),
-    'format' => 4,
-    'tests' => ['MoneyTest::adds', 'CartTest::totals', 'TaxTest::rounds'],
-    'proofs' => array_map(
-        static fn(mixed $proof): array => [...is_array($proof) ? $proof : [], 'base' => $base],
-        is_array($data()['proofs']) ? $data()['proofs'] : [],
-    ),
-    'killers' => [
-        'mutants' => [$makeKilledId()->value() => [[0, 3], [2, 1]]],
-        'functions' => ['src/Money.php' => ['add' => [[2, 2]]]],
-    ],
-];
+$formatFour = static function () use ($data, $base, $makeKilledId): array {
+    $proofs = $data()['proofs'];
+
+    return [
+        ...$data(),
+        'format' => 4,
+        'tests' => ['MoneyTest::adds', 'CartTest::totals', 'TaxTest::rounds'],
+        'proofs' => array_map(
+            static fn(mixed $proof): array => [...is_array($proof) ? $proof : [], 'base' => $base],
+            is_array($proofs) ? $proofs : [],
+        ),
+        'killers' => [
+            'mutants' => [$makeKilledId()->value() => [[0, 3], [2, 1]]],
+            'functions' => ['src/Money.php' => ['add' => [[2, 2]]]],
+        ],
+    ];
+};
 
 it('writes compact JSON, gzipped: the newest proofs first, at their base\'s index, killed mutants as tuples with their killers, survivors in full, tests under their classes, and the kill history placed where the proofs record it', function () use ($makeLedger, $keyA, $keyB, $base, $makeKilledId, $makeMinusId, $makeSurvivedId): void {
     $ledger = $makeLedger();
