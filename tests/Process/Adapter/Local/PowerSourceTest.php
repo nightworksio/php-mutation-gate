@@ -6,6 +6,7 @@ use NightWorksIO\MutationGate\Adapter\Local\PowerSource;
 use NightWorksIO\MutationGate\Core\Local\Power;
 use NightWorksIO\MutationGate\Core\Local\System;
 use NightWorksIO\MutationGate\Tests\Support\Environment;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 $holds = ['holds:src/Adapter/Local/PowerSource.php'];
@@ -18,8 +19,7 @@ it('reads Windows\' battery from what the PowerShell on the path prints, as main
     $bin = Scratch::directory();
 
     if ($script !== '') {
-        Scratch::write($bin, 'powershell', $script);
-        chmod(sprintf('%s/powershell', $bin), 0o755);
+        Executables::ready(sprintf('%s/powershell', $bin), $script);
     }
 
     $read = Environment::during(

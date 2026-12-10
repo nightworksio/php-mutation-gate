@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Cli\Command\LspCommand;
 use NightWorksIO\MutationGate\Tests\Fakes\ProofStoreFake;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\FlowCommands;
 use NightWorksIO\MutationGate\Tests\Support\Flows;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
@@ -28,7 +29,7 @@ afterEach(function (): void {
 function lspBinary(int $exit, bool $vanishing = false): string
 {
     $binary = sprintf('%s/outbreak', Scratch::directory());
-    file_put_contents($binary, sprintf(<<<'SH'
+    Executables::ready($binary, sprintf(<<<'SH'
         #!/bin/sh
         if [ "$1" = contract ]; then
           %s
@@ -38,7 +39,6 @@ function lspBinary(int $exit, bool $vanishing = false): string
         printf '%%s\n' "$@" > "$0.arguments"
         exit %d
         SH, $vanishing ? 'rm -f "$0"' : ':', $exit));
-    chmod($binary, 0o755);
 
     return $binary;
 }

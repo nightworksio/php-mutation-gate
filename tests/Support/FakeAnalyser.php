@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Tests\Support;
 
-use function chmod;
 use function glob;
 
 use const PHP_BINARY;
@@ -213,8 +212,7 @@ final readonly class FakeAnalyser
             $version,
         ));
         Scratch::write($project, sprintf('%s/fake.php', $bin), self::SCRIPT);
-        Scratch::write($project, sprintf('%s/mago', $bin), sprintf("#!/bin/sh\nexec %s \"$(dirname \"$0\")/fake.php\" \"$@\"\n", PHP_BINARY));
-        chmod(sprintf('%s/%s/mago', $project, $bin), 0o755);
+        Executables::ready(sprintf('%s/%s/mago', $project, $bin), sprintf("#!/bin/sh\nexec %s \"$(dirname \"$0\")/fake.php\" \"$@\"\n", PHP_BINARY));
         Scratch::write($project, sprintf('%s/version.txt', $bin), sprintf('mago %s', $version));
         Scratch::write($project, sprintf('%s/files.txt', $bin), $files);
         Scratch::write($project, sprintf('%s/files.exit', $bin), '0');

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Tests\Support;
 
-use function chmod;
 use function realpath;
 use function sprintf;
 
@@ -21,14 +20,13 @@ final class FakePhp
     {
         $directory = (string) realpath(Scratch::directory());
         Scratch::write($directory, 'output.txt', $output);
-        Scratch::write($directory, 'php', sprintf(<<<'SH'
+        Executables::ready(sprintf('%s/php', $directory), sprintf(<<<'SH'
             #!/bin/sh
             printf '%%s\n' "$*" >> "%1$s/arguments.txt"
             env > "%1$s/environment.txt"
             cat "%1$s/output.txt"
             exit %2$d
             SH, $directory, $exit));
-        chmod(sprintf('%s/php', $directory), 0o755);
 
         return $directory;
     }

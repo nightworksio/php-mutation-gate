@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Adapter\Opcache\Opcodes;
 use NightWorksIO\MutationGate\Adapter\Opcache\Uncompiled;
 use NightWorksIO\MutationGate\Core\File\Contents;
 use NightWorksIO\MutationGate\Tests\Support\CompilerChildren;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 $holds = [
@@ -75,8 +76,7 @@ it('compiles at most a hundred programs in one child, sharing them out among the
 ): void {
     $log = sprintf('%s/children', Scratch::directory());
     $child = sprintf('%s/counting-php', Scratch::directory());
-    file_put_contents($child, sprintf("#!/bin/sh\necho started >> %s\nexec %s \"$@\"\n", $log, PHP_BINARY));
-    chmod($child, 0o755);
+    Executables::ready($child, sprintf("#!/bin/sh\necho started >> %s\nexec %s \"$@\"\n", $log, PHP_BINARY));
     $listed = [];
 
     foreach (range(1, $programs) as $at) {
