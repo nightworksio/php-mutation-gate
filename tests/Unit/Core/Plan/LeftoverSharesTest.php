@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Core\File\Digest;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Mutant\MutantId;
 use NightWorksIO\MutationGate\Core\Plan\LeftMutant;
+use NightWorksIO\MutationGate\Core\Plan\LeftoverCut;
 use NightWorksIO\MutationGate\Core\Plan\LeftoverShare;
 use NightWorksIO\MutationGate\Core\Plan\LeftoverShares;
 use NightWorksIO\MutationGate\Core\Plan\ShardId;
@@ -72,3 +73,21 @@ it('reads back which shares\' jobs run their own tail, and a share written witho
         ->and($written->encode())->toContain('"ownTail":true')
         ->and(substr_count($written->encode(), '"ownTail"'))->toBe(1);
 });
+
+it('holds shares one matrix of jobs holds, and refuses more, naming how many jobs and shards', function (int $shards, int $each, string|true $held): void {
+    $shares = [];
+
+    foreach (range(1, $shards) as $shard) {
+        foreach (range(1, $each) as $share) {
+            $shares[] = LeftoverShare::of(ShardId::of($shard), $share, leftoverShareMutant($share));
+        }
+    }
+
+    $read = LeftoverShares::cut(Digest::sha256Of('plan'), ...$shares)->heldByOneMatrix();
+
+    expect($read instanceof CannotJudge ? $read->why() : $read->matrix() !== [])->toBe($held);
+})->with([
+    'one matrix' => [LeftoverCut::MATRIX_MOST, 1, true],
+    'a shard more than one matrix' => [LeftoverCut::MATRIX_MOST + 1, 1, "The second wave would be 257 jobs, more than the 256 one matrix of jobs holds.\n257 shards left mutants, and a share never holds two shards' mutants."],
+    'two shards past it' => [2, 129, "The second wave would be 258 jobs, more than the 256 one matrix of jobs holds.\n2 shards left mutants, and a share never holds two shards' mutants."],
+]);

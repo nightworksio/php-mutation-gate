@@ -56,6 +56,9 @@ use function sprintf;
  * where they stop at their target and their shares come to more than the
  * pool, as `shards.tail` and `costs.mode` say, they are folded into at most
  * the pool's jobs that run their own tail to their job's limit (ADR-0303).
+ * Shares that still come to more than one matrix of jobs holds, as where
+ * more shards left mutants than it holds, are refused, and none is written
+ * (ADR-0343).
  *
  * @internal
  */
@@ -81,6 +84,12 @@ final readonly class LeftoverCutting
         $shares = $decided instanceof NotGiven
             ? $this->shares($plan, $results, $coverage, $settings, $wall)
             : LeftoverShares::decided($plan->digest(), $decided);
+        $held = $shares->heldByOneMatrix();
+
+        if ($held instanceof CannotJudge) {
+            return $held;
+        }
+
         $written = $this->adapters->project->write(LeftoverParts::file($results), Contents::of($shares->encode()));
 
         return $written instanceof Written ? $shares : $written;

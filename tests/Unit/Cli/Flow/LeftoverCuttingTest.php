@@ -30,8 +30,10 @@ use NightWorksIO\MutationGate\Core\Mutant\Reason;
 use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Order\KillHistory;
 use NightWorksIO\MutationGate\Core\Order\Ranking;
+use NightWorksIO\MutationGate\Core\Plan\LeftoverCut;
 use NightWorksIO\MutationGate\Core\Plan\LeftoverShare;
 use NightWorksIO\MutationGate\Core\Plan\LeftoverShares;
+use NightWorksIO\MutationGate\Core\Plan\Shard;
 use NightWorksIO\MutationGate\Core\Plan\ShardId;
 use NightWorksIO\MutationGate\Core\Plan\ShardResult;
 use NightWorksIO\MutationGate\Core\Plan\ShardResultFile;
@@ -39,8 +41,11 @@ use NightWorksIO\MutationGate\Core\Plan\StreamWall;
 use NightWorksIO\MutationGate\Core\Proof\KillHistoryFile;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
+use NightWorksIO\MutationGate\Core\Tree\Package;
+use NightWorksIO\MutationGate\Core\Unit\Units;
 use NightWorksIO\MutationGate\Tests\Support\Flows;
 use NightWorksIO\MutationGate\Tests\Support\LeftAtTheDeadline;
+use NightWorksIO\MutationGate\Tests\Support\Planned;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 afterEach(function (): void {
@@ -414,4 +419,31 @@ it('hands on each kill its shard ran out of time to vouch for, which a later job
         ->and(array_intersect_key($statuses, $expected))->toEqual($expected)
         ->and(array_count_values(array_map(static fn(MutantStatus $status): string => $status->value, $expected)))
         ->toMatchArray(['killed' => 1, 'survived' => 1, 'unjudged' => 1]);
+});
+
+it('cuts no share where more shards left mutants than one matrix of jobs holds, saying why, and writes none', function (): void {
+    [$project, , $whole] = LeftAtTheDeadline::run();
+    $shards = array_map(
+        static fn(int $number): Shard => Shard::of(ShardId::of($number), Package::at(Path::root()), Units::of(Planned::money()), Seconds::of(2.0), 'money'),
+        range(1, LeftoverCut::MATRIX_MOST + 1),
+    );
+    $plan = Planned::handedIn($project, Planned::of(...$shards));
+    $stopped = LeftAtTheDeadline::resultOf($whole, static fn(Mutant $mutant): Mutant => in_array($mutant->nativeId(), LeftAtTheDeadline::LEFT, strict: true)
+        ? $mutant->unjudged(OutOfTime::BeforeRunning)
+        : $mutant);
+
+    foreach ($shards as $shard) {
+        Scratch::write($project, Workspace::result(Workspace::results(), $shard->id())->value(), ShardResultFile::encode(
+            ShardResult::of($plan->digest(), $shard->id(), $stopped->units(), $stopped->outcome(), $stopped->measured()),
+        ));
+    }
+
+    $cut = new LeftoverCutting(Flows::adapters($project))->cut($plan, Workspace::results(), Workspace::coverage(), ShardSettings::of(jobLimit: Seconds::of(600.0)), StreamWall::of(1));
+
+    expect($cut instanceof CannotJudge ? $cut->why() : $cut)->toBe(sprintf(
+        "The second wave would be %d jobs, more than the %d one matrix of jobs holds.\n%d shards left mutants, and a share never holds two shards' mutants.",
+        LeftoverCut::MATRIX_MOST + 1,
+        LeftoverCut::MATRIX_MOST,
+        LeftoverCut::MATRIX_MOST + 1,
+    ))->and(is_file(sprintf('%s/%s', $project, LeftoverParts::file(Workspace::results())->value())))->toBeFalse();
 });

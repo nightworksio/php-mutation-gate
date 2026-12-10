@@ -32,7 +32,9 @@ use function usort;
  * quarter or by the root of how many times too many shares there are,
  * whichever is more, and the mutants are cut again, until they fit or each
  * shard has a single share; a share never holds two shards' mutants.
- * Shares cut for jobs that run their own tail say so (ADR-0303).
+ * Shares cut for jobs that run their own tail say so (ADR-0303); their
+ * capacity grows past the job's limit only to fit the most jobs given, and
+ * each such job judges what its limit holds (ADR-0343).
  *
  * @internal
  */
@@ -66,9 +68,7 @@ final readonly class LeftoverCut
      *                                                                               mutants in, by its number
      * @param int                                                          $most     the most shares there may be
      * @param bool                                                         $tails    whether each share's job runs
-     *                                                                               its own tail, so no capacity
-     *                                                                               grows past its job's limit and
-     *                                                                               more shares run in waves
+     *                                                                               its own tail to its limit
      * @param array<int, StreamWall>                                       $walls    the wall each shard's shares are
      *                                                                               priced at, by its number; this
      *                                                                               wall where none is given
@@ -94,7 +94,7 @@ final readonly class LeftoverCut
         do {
             [$shares, $split] = self::cutAt($groups, $timed, $capacity, $grown, $wall, $walls);
             $grown *= max(self::GROWTH, sqrt(count($shares) / $most));
-        } while ($split && count($shares) > $most && ! $tails);
+        } while ($split && count($shares) > $most);
 
         return LeftoverShares::cut(
             $plan,

@@ -10,6 +10,7 @@ use function count;
 use function is_float;
 use function is_int;
 use function max;
+use function min;
 
 use NightWorksIO\MutationGate\Core\Config\Shards;
 use NightWorksIO\MutationGate\Core\Cost\JobsLearned;
@@ -20,11 +21,11 @@ use NightWorksIO\MutationGate\Core\Time\Seconds;
 
 /**
  * The shares a second wave is cut into, as the plan's jobs stop (ADR-0303):
- * where they ran their own tail, at most the pool's shares, each its job's
- * limit, each job running its own tail; where they stopped at their target,
- * shares of that stop, folded, where they come to more than the pool and
- * `shards.tail` runs such a wave under `costs.mode`, into at most the pool's
- * shares whose jobs run their own tail to their limit.
+ * where they ran their own tail, at most the pool's shares and never more
+ * than one matrix of jobs holds, each job running its own tail to its limit
+ * and judging what that holds (ADR-0343); where they stopped at their
+ * target, shares of that stop, folded so where they come to more than the
+ * pool and `shards.tail` runs such a wave under `costs.mode`.
  *
  * @internal
  */
@@ -53,7 +54,7 @@ final readonly class SecondWave
         $walls = self::walls($left, $wall, $jobs);
         $tail = $learned->tail();
         $pool = $tail->pool();
-        $most = is_int($pool) ? $pool : LeftoverCut::MATRIX_MOST;
+        $most = is_int($pool) ? min($pool, LeftoverCut::MATRIX_MOST) : LeftoverCut::MATRIX_MOST;
         $shares = LeftoverCut::of(
             $plan,
             $left,

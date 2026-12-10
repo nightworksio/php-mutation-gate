@@ -31,7 +31,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  * shares a second wave of jobs judges (ADR-0190), writes them beside the
  * results, and prints on standard output the matrix of those jobs, a JSON
  * list of each share's shard and number, `[]` where no shard left any, or
- * where the shards' results alone decide the verdict, saying why (ADR-0301).
+ * where the shards' results alone decide the verdict, saying why (ADR-0301);
+ * it fails, saying why, where one matrix of jobs cannot hold the shares
+ * (ADR-0343).
  *
  * @internal
  */

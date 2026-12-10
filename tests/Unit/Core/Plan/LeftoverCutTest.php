@@ -147,6 +147,24 @@ it('never cuts more shares than one matrix of jobs holds, growing every capacity
         ->and(array_sum(array_map(static fn(LeftoverShare $share): int => count($share->mutants()), $shares)))->toBe(19 * 3200);
 });
 
+it('folds the shares of jobs that run their own tail into the most given, past their limit, each still running its tail', function (bool $tails, int $most, array $expected): void {
+    $left = [1 => [
+        leftoverCutMutant(1, 'src/A.php', ['T1']),
+        leftoverCutMutant(2, 'src/B.php', ['T2']),
+        leftoverCutMutant(3, 'src/C.php', ['T3']),
+        leftoverCutMutant(4, 'src/D.php', ['T4']),
+    ]];
+    $cut = LeftoverCut::of(Digest::sha256Of('plan'), $left, ['T1' => 50.0, 'T2' => 50.0, 'T3' => 50.0, 'T4' => 50.0], [1 => Seconds::of(60.0)], StreamWall::of(1), $most, $tails)
+        ->ofShard(ShardId::of(1));
+
+    expect(leftoverCutShares($cut))->toBe($expected)
+        ->and(array_values(array_unique(array_map(static fn(LeftoverShare $share): bool => $share->runsItsTail(), $cut))))->toBe([$tails]);
+})->with([
+    'running their tail, within the most' => [true, 4, ['1.1: 1', '1.2: 2', '1.3: 3', '1.4: 4']],
+    'running their tail, past the most' => [true, 2, ['1.1: 1 2', '1.2: 3 4']],
+    'stopping, past the most' => [false, 2, ['1.1: 1 2', '1.2: 3 4']],
+]);
+
 it('stops growing at a share for each shard, where the shards alone are more than one matrix holds, from no capacity at all', function (): void {
     $left = [];
 
