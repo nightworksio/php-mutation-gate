@@ -1,5 +1,8 @@
-#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.1.0/herald.schema.json
+#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.2.1/herald.schema.json
 version = 1
+
+[run]
+deadline = "10m"
 
 [store]
 kind = "git-branch"
@@ -20,14 +23,14 @@ repository = "nightworksio/php-mutation-gate"
 token = { secret = "GITHUB_TOKEN" }
 
 [github_apps.merger]
-client_id = "<merge App client id>"
+client_id = { env = "HERALD_MERGE_APP_CLIENT_ID" }
 private_key = { secret = "HERALD_MERGE_APP_KEY" }
 
 [presets.reminders]
 use = "herald:review-reminders"
 destination = "discord"
 sources = ["gate"]
-channel = "<maintainers channel id>"
+channel = { env = "HERALD_MAINTAINERS_CHANNEL_ID" }
 zone = "Europe/Amsterdam"
 
 [presets.main]
@@ -57,7 +60,7 @@ dequeued = true
 id = "ci-report"
 sources = ["ci"]
 destination = "discord"
-channel = "<maintainers channel id>"
+channel = { env = "HERALD_MAINTAINERS_CHANNEL_ID" }
 template = "herald:report"
 private = true
 
@@ -65,6 +68,6 @@ private = true
 id = "left"
 sources = ["left"]
 destination = "discord"
-channel = "<maintainers channel id>"
+channel = { env = "HERALD_MAINTAINERS_CHANNEL_ID" }
 template = "herald:dequeued"
 private = true

@@ -1,0 +1,69 @@
+name: Check herald's secrets and variables are set
+description: >-
+  Whether the job's environment holds each secret and each repository
+  variable a herald job reads (ADR-0350). The job hands each on as an
+  environment variable of its own name. Where any is empty, the step names
+  each secret the environment herald lacks and each repository variable not
+  set, as a notice and in the job's summary, and says the job is not ready.
+inputs:
+  secrets:
+    description: The names of the secrets the job reads from the environment herald, separated by spaces.
+    required: true
+  variables:
+    description: The names of the repository variables the job reads, separated by spaces.
+    required: true
+  idle:
+    description: What the job does not do until each is set, such as "herald merges nothing".
+    required: true
+outputs:
+  ready:
+    description: true where every secret and variable named is set, and false otherwise.
+    value: ${{ steps.check.outputs.ready }}
+runs:
+  using: composite
+  steps:
+    - name: Check herald's secrets and variables are set
+      id: check
+      shell: bash
+      env:
+        SECRETS: ${{ inputs.secrets }}
+        VARIABLES: ${{ inputs.variables }}
+        IDLE: ${{ inputs.idle }}
+      run: |
+        set -euo pipefail
+        read -ra secret_names <<< "${SECRETS}"
+        read -ra variable_names <<< "${VARIABLES}"
+        secrets_lacking=()
+        for name in "${secret_names[@]}"; do
+          [ -n "${!name:-}" ] || secrets_lacking+=("${name}")
+        done
+        variables_unset=()
+        for name in "${variable_names[@]}"; do
+          [ -n "${!name:-}" ] || variables_unset+=("${name}")
+        done
+        if [ "${#secrets_lacking[@]}" -eq 0 ] && [ "${#variables_unset[@]}" -eq 0 ]; then
+          echo "ready=true" >> "${GITHUB_OUTPUT}"
+          exit 0
+        fi
+        echo "ready=false" >> "${GITHUB_OUTPUT}"
+        said=()
+        [ "${#secrets_lacking[@]}" -eq 0 ] || said+=("the environment herald holds the secrets ${secrets_lacking[*]}")
+        [ "${#variables_unset[@]}" -eq 0 ] || said+=("the repository variables ${variables_unset[*]} are set")
+        if [ "${#said[@]}" -eq 2 ]; then
+          wanted="${said[0]} and ${said[1]}"
+        else
+          wanted="${said[0]}"
+        fi
+        echo "::notice::${IDLE} until ${wanted} (ADR-0350); herald doctor, below, names each value still to fill."
+        {
+          echo "### ${IDLE} until each of these is set"
+          echo
+          echo "| Name | Where |"
+          echo "|------|-------|"
+          for name in "${secrets_lacking[@]}"; do
+            echo "| \`${name}\` | a secret of the environment \`herald\` |"
+          done
+          for name in "${variables_unset[@]}"; do
+            echo "| \`${name}\` | a repository variable |"
+          done
+        } >> "${GITHUB_STEP_SUMMARY}"
