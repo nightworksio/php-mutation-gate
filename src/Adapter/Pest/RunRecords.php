@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use function in_array;
 use function is_file;
 use function is_int;
 
@@ -38,6 +39,12 @@ final readonly class RunRecords
     private const string OUT_OF_MEMORY
         = "Pest ran out of the %s memory cap in its own process, so the run did not finish. %s Pest said:\n%s";
 
+    private const string KILLED_FOR_MEMORY = <<<'TEXT'
+        The system killed Pest's mutation run for memory%s, so the run did not finish: its processes
+        together held more than processes.memory lets the runs the gate starts hold. Pest said:
+        %s
+        TEXT;
+
     public function __construct(private MemoryCap $cap, private OpeningIssues|NoRerun $opening)
     {
     }
@@ -63,13 +70,14 @@ final readonly class RunRecords
     }
 
     /**
-     * What a run that crashed said: one that failed, without reaching its
-     * end, after Pest had written every mutant it made, other than by the
-     * issues of its opening run. Nothing of any other run (ADR-0330).
+     * What a run that crashed said: one that failed, or that the system killed
+     * for memory, without reaching its end, after Pest had written every
+     * mutant it made, other than by the issues of its opening run. Nothing of
+     * any other run (ADR-0330).
      */
     public function crashed(Ran $ran, Records $records): string
     {
-        $crashed = $ran->ending() === Ending::Failed
+        $crashed = in_array($ran->ending(), [Ending::Failed, Ending::KilledForMemory], strict: true)
             && ! $records->ended()
             && $records->allMade()
             && (!$this->opening instanceof OpeningIssues || !$this->opening->endedAfterOpening($ran));
@@ -106,25 +114,33 @@ final readonly class RunRecords
     }
 
     /**
-     * Why a run that failed cannot be judged: Pest's own process out of the
-     * memory cap; the issues of an opening run that failed no test, where
-     * the run ended after it (see OpeningIssues); or what Pest said.
+     * Why a run that failed cannot be judged: the system's kill for memory, or
+     * Pest's own process out of the memory cap; the issues of an opening run
+     * that failed no test, where the run ended after it (see OpeningIssues);
+     * or what Pest said.
      */
     private function failed(Ran $ran): CannotJudge
     {
-        return $this->opening instanceof OpeningIssues && $this->opening->endedAfterOpening($ran)
+        return $ran->ending() !== Ending::KilledForMemory
+            && $this->opening instanceof OpeningIssues
+            && $this->opening->endedAfterOpening($ran)
             ? $this->opening->why($ran)
             : CannotJudge::because($this->died($ran));
     }
 
-    /** How a run died: its own process out of the memory cap, or what Pest said and how its process ended. */
+    /**
+     * How a run died: killed by the system for memory, its own process out of
+     * the memory cap, or what Pest said and how its process ended.
+     */
     private function died(Ran $ran): string
     {
         $output = $ran->output();
 
-        return Exhaustion::isOf(Exhaustion::in($output), $this->cap)
-            ? $this->exhausted($output)
-            : sprintf(self::FAILED, $this->ended($ran), $output);
+        return match (true) {
+            $ran->ending() === Ending::KilledForMemory => sprintf(self::KILLED_FOR_MEMORY, $this->ended($ran), $output),
+            Exhaustion::isOf(Exhaustion::in($output), $this->cap) => $this->exhausted($output),
+            default => sprintf(self::FAILED, $this->ended($ran), $output),
+        };
     }
 
     /** That Pest's own process ran out of the memory cap, with what it said. */

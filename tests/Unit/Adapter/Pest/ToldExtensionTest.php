@@ -37,7 +37,7 @@ it('tells a stream to load the extension, what it watches and the steps\' floor,
             GateVariable::Observe->value => 'touches',
         ])
         ->and(ToldExtension::of(NotGiven::value(), LineRecording::forTheMap('/recorded')))->toBe([]);
-})->skip(PHP_ZTS === 1, 'no extension ships for a thread-safe PHP');
+})->skip(ZEND_THREAD_SAFE, 'no extension ships for a thread-safe PHP');
 
 it('records a stream\'s lines with pcov where they stand in for the coverage, or are kept for the map with no extension recording them', function () use ($extension): void {
     $directory = ShippedOutbreak::withExtension();
@@ -51,4 +51,4 @@ it('records a stream\'s lines with pcov where they stand in for the coverage, or
         ToldExtension::recordsWithPcov(NotGiven::value(), LineRecording::forTheMap('/recorded')),
         ToldExtension::recordsWithPcov(NotGiven::value(), LineRecording::none()),
     ])->toBe([true, false, true, true, false]);
-})->skip(PHP_ZTS === 1, 'no extension ships for a thread-safe PHP');
+})->skip(ZEND_THREAD_SAFE, 'no extension ships for a thread-safe PHP');

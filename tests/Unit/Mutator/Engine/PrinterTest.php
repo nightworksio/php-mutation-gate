@@ -125,6 +125,13 @@ it('prints a replacement alone before a word where it ends with no word of its o
         ->toEqual(Edit::spliced(Line::of(2), Line::of(2), $code, 10, 5, '$x[1]'));
 });
 
+it('prints a replacement alone after a word where it starts with no word, though it ends with one', function (): void {
+    $code = "<?php\ninclude\"f\";\n";
+
+    expect(ReadCode::of($code)->edit(String_::class, 0, new UnaryMinus(new ConstFetch(new Name('X')))))
+        ->toEqual(Edit::spliced(Line::of(2), Line::of(2), $code, 13, 3, '-X'));
+});
+
 it('prints the parent of a replacement that would join the word before it, parted by a space', function (): void {
     $code = "<?php\ninclude\"f\";\n";
 

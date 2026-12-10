@@ -51,23 +51,34 @@ final readonly class Ran
 
     /**
      * A process that exited with this code, which succeeded where it is 0; one
-     * whose code the shell could not read did not succeed. A shell that kept
-     * its streams apart says what it printed on its standard output alone.
+     * whose code the shell could not read did not succeed, and one that did
+     * not succeed after the system killed a process of it for memory says so.
+     * A shell that kept its streams apart says what it printed on its
+     * standard output alone.
      */
     public static function exited(
         int|NotGiven $code,
         string $output,
         string|NotGiven $printed = new NotGiven(),
+        bool $killedForMemory = false,
     ): self {
-        $ending = $code === 0 ? Ending::Succeeded : Ending::Failed;
+        $ending = match (true) {
+            $code === 0 => Ending::Succeeded,
+            $killedForMemory => Ending::KilledForMemory,
+            default => Ending::Failed,
+        };
 
         return new self($output, $ending, $code, Unmeasured::duration(), $printed);
     }
 
-    /** A process a signal ended, its exit code the one a shell gives it. */
-    public static function signalled(int $signal, string $output, string|NotGiven $printed = new NotGiven()): self
-    {
-        return self::exited(self::SIGNALLED + $signal, $output, $printed);
+    /** A process a signal ended, its exit code the one a shell gives it; as `exited` of a kill for memory. */
+    public static function signalled(
+        int $signal,
+        string $output,
+        string|NotGiven $printed = new NotGiven(),
+        bool $killedForMemory = false,
+    ): self {
+        return self::exited(self::SIGNALLED + $signal, $output, $printed, $killedForMemory);
     }
 
     public static function stopped(string $output, string|NotGiven $printed = new NotGiven()): self

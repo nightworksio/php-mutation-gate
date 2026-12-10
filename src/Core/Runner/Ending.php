@@ -13,6 +13,9 @@ enum Ending
     /** It finished, and exited otherwise, or could not start. */
     case Failed;
 
+    /** It finished, and exited otherwise, once the system had killed a process of it for memory. */
+    case KilledForMemory;
+
     /** It was stopped at its deadline. */
     case Stopped;
 

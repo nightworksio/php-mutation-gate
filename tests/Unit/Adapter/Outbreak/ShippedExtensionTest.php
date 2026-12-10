@@ -36,7 +36,7 @@ it('loads the shipped extension where a setting asks for it, proving mutants bef
             new OpArrays(PHP_BINARY, ShippedOutbreak::extensionIn($directory), sprintf('%s/outbreak-programs', $results), OutbreakSettings::of()->timeout()->seconds()),
             new PrintedDeclarations(),
         ));
-})->skip(PHP_ZTS === 1, 'no extension ships for a thread-safe PHP');
+})->skip(ZEND_THREAD_SAFE, 'no extension ships for a thread-safe PHP');
 
 it('proves nothing, counts no steps and has a stream watch nothing where each setting is off', function () use ($shipped): void {
     $extension = $shipped(Configs::options('{"outbreak": {"equivalence": true, "recheckTouchedKills": false, "lines": false, "steps": false}}'), ShippedOutbreak::withExtension());
@@ -45,7 +45,7 @@ it('proves nothing, counts no steps and has a stream watch nothing where each se
     expect($extension instanceof ShippedExtension ? [$extension->recordsLines(), $extension->stepFloor(), $extension->forStreams(recording: true)] : [])
         ->toEqual([false, NotGiven::value(), NotGiven::value()])
         ->and($quiet instanceof ShippedExtension ? $quiet->prover(Scratch::directory()) : null)->toEqual(NotGiven::value());
-})->skip(PHP_ZTS === 1, 'no extension ships for a thread-safe PHP');
+})->skip(ZEND_THREAD_SAFE, 'no extension ships for a thread-safe PHP');
 
 it('loads none where Outbreak is off, no setting asks for it, or none ships for this PHP', function () use ($shipped): void {
     expect($shipped(Configs::options('{"outbreak": {"enabled": false}}'), ShippedOutbreak::withExtension()))->toEqual(NotGiven::value())

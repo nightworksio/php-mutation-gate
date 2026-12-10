@@ -351,10 +351,11 @@ final class Running
     private function exited(bool $signalled, int $signal, int $code, float $now, int $pid): Ran
     {
         $this->close();
+        $memory = $this->holding->outOfMemory();
         $this->holding->ended($pid);
         $ran = $signalled
-            ? Ran::signalled($signal, $this->output(), $this->printedOut)
-            : Ran::exited($code, $this->output(), $this->printedOut);
+            ? Ran::signalled($signal, $this->output(), $this->printedOut, $memory)
+            : Ran::exited($code, $this->output(), $this->printedOut, $memory);
 
         return $ran->took($this->since($now));
     }

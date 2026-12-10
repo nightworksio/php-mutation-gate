@@ -82,7 +82,7 @@ final readonly class Bundled
             PHP_OS_FAMILY,
             php_uname('m'),
             sprintf('%d.%d', PHP_MAJOR_VERSION, PHP_MINOR_VERSION),
-            PHP_ZTS === 1,
+            ZEND_THREAD_SAFE,
         );
     }
 

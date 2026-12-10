@@ -39,6 +39,12 @@ final readonly class Holding
         return $this->cgroup instanceof RunCgroup ? [...$this->cgroup->joining(), ...$led] : $led;
     }
 
+    /** Whether the system killed a process of its cgroup for memory; never where it has none. */
+    public function outOfMemory(): bool
+    {
+        return $this->cgroup instanceof RunCgroup && $this->cgroup->outOfMemory();
+    }
+
     /** What it left once it ended killed: the session it led, and its cgroup, which is removed. */
     public function ended(int $pid): void
     {

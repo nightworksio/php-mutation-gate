@@ -12,6 +12,7 @@ use function is_string;
 
 use NightWorksIO\MutationGate\Core\NotGiven;
 
+use function preg_match;
 use function preg_match_all;
 use function sprintf;
 use function str_contains;
@@ -37,6 +38,9 @@ final readonly class RunCgroup
 
     /** How many names a run tries, the first free one taken, before it runs uncontained. */
     private const int NAMES = 512;
+
+    /** A process of the cgroup killed for memory, as its memory events count it. */
+    private const string KILLED_FOR_MEMORY = '/oom_kill [1-9]/';
 
     /** How many times the gate looks, at most, for a killed cgroup to empty before it leaves it. */
     private const int LOOKS = 24;
@@ -89,6 +93,18 @@ final readonly class RunCgroup
         preg_match_all(self::PROCESS, CgroupFile::read($this->path, CgroupKnob::Procs), $held);
 
         return array_map(intval(...), $held[0]);
+    }
+
+    /** Whether the system killed a process of it for memory. */
+    public function outOfMemory(): bool
+    {
+        return self::killedForMemory(CgroupFile::read($this->path, CgroupKnob::MemoryEvents));
+    }
+
+    /** Whether a cgroup whose memory events read so had a process killed for memory. */
+    public static function killedForMemory(string $events): bool
+    {
+        return preg_match(self::KILLED_FOR_MEMORY, $events) === 1;
     }
 
     /** Every process in it killed, and it removed once empty. */

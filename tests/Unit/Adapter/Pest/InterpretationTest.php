@@ -376,6 +376,20 @@ it('leaves what a crashed run had not killed for a later wave, keeps its kills, 
         ->toContain("The mutation run crashed, so the mutants it had not killed run again.\nPest's mutation run failed (ended by signal 9, exit code 137). Pest said:\nx.");
 });
 
+it('warns that the system killed a crashed run for memory, and leaves what it had not killed for a later wave', function () use ($six, $read): void {
+    [$project, $results, $root] = interpretedRun([11 => [0], 21 => [], 40 => [0]], [11 => [1]]);
+    PestRun::write($results, array_slice($six($root), 0, -2));
+    $result = $read($project, Ran::signalled(9, 'x.', killedForMemory: true), $results);
+
+    expect($result instanceof MutationResult && $result->hasCrashed())->toBeTrue()
+        ->and($result instanceof MutationResult ? array_map(static fn(Warning $warning): string => $warning->text(), [...$result->warnings()]) : [])
+        ->toContain(
+            "The mutation run crashed, so the mutants it had not killed run again.\nThe system killed Pest's mutation run for memory "
+            . "(ended by signal 9, exit code 137), so the run did not finish: its processes\ntogether held more than processes.memory "
+            . "lets the runs the gate starts hold. Pest said:\nx.",
+        );
+});
+
 it('reads no run its pool halted as crashed', function () use ($six, $read): void {
     [$project, $results, $root] = interpretedRun([11 => [0], 21 => [], 40 => [0]], [11 => [1]]);
     PestRun::write($results, array_slice($six($root), 0, -2));
@@ -391,7 +405,12 @@ it('cannot judge a run that failed before it made its mutants, saying how its pr
     expect($read($project, Ran::exited(255, 'x.'), $results))
         ->toEqual(CannotJudge::because("Pest's mutation run failed (exit code 255). Pest said:\nx."))
         ->and($read($project, Ran::signalled(11, 'x.'), $results))
-        ->toEqual(CannotJudge::because("Pest's mutation run failed (ended by signal 11, exit code 139). Pest said:\nx."));
+        ->toEqual(CannotJudge::because("Pest's mutation run failed (ended by signal 11, exit code 139). Pest said:\nx."))
+        ->and($read($project, Ran::signalled(9, 'x.', killedForMemory: true), $results))
+        ->toEqual(CannotJudge::because(
+            "The system killed Pest's mutation run for memory (ended by signal 9, exit code 137), so the run did not finish: "
+            . "its processes\ntogether held more than processes.memory lets the runs the gate starts hold. Pest said:\nx.",
+        ));
 });
 
 it('reads a kill whose own process ran out of exactly the gate\'s cap as out of memory, with the cap, and no other', function () use (

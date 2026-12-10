@@ -54,6 +54,10 @@ it('says why the binary could not be started where its working directory is gone
 })->group(...$holds);
 
 it('cannot start the binary where this process can open no file to hand it its input', function (): void {
+    foreach ([BinaryRun::class, Seconds::class, NotWritten::class] as $loaded) {
+        class_exists($loaded);
+    }
+
     $limit = posix_getrlimit();
     $soft = is_array($limit) ? $limit['soft openfiles'] : 'unlimited';
     $hard = is_array($limit) ? $limit['hard openfiles'] : 'unlimited';

@@ -64,5 +64,5 @@ it('finds the extension for a PHP\'s minor on a machine where its checksum is th
 it('finds the extension for the PHP and machine it runs on', function (): void {
     $directory = ShippedOutbreak::withExtension();
 
-    expect(Bundled::extensionIn($directory))->toBe(PHP_ZTS === 1 ? NotGiven::value() : ShippedOutbreak::extensionIn($directory));
+    expect(Bundled::extensionIn($directory))->toBe(ZEND_THREAD_SAFE ? NotGiven::value() : ShippedOutbreak::extensionIn($directory));
 });

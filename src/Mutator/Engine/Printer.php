@@ -58,11 +58,6 @@ final class Printer extends Standard
         $this->initializeNodeListDiffer();
         $this->initializeLabelCharMap();
         $this->initializeFixupMap();
-        $this->initializeRemovalMap();
-        $this->initializeInsertionMap();
-        $this->initializeListInsertionMap();
-        $this->initializeEmptyListInsertionMap();
-        $this->initializeModifierChangeMap();
     }
 
     /**

@@ -28,6 +28,9 @@ it('finds PHPStan restarting where staticCheck.php leaves Xdebug on, its mode ov
     'no mode named, Xdebug\'s default' => [['staticCheck' => ['php' => []]], fn(): RunnerPhp => $xdebug(), 'develop'],
     'the variable over the setting' => [['staticCheck' => ['php' => []]], fn(): RunnerPhp => $xdebug()->setting('xdebug.mode', 'debug')->seeing('XDEBUG_MODE', 'coverage'), 'coverage'],
     'a mode named' => [['staticCheck' => ['tool' => 'phpstan', 'php' => ['xdebug.mode' => 'debug']]], fn(): RunnerPhp => $xdebug()->seeing('XDEBUG_MODE', 'off'), 'debug'],
+    'the setting, no variable seen' => [['staticCheck' => ['php' => []]], fn(): RunnerPhp => $xdebug()->setting('xdebug.mode', 'debug'), 'debug'],
+    'the setting, the variable empty' => [['staticCheck' => ['php' => []]], fn(): RunnerPhp => $xdebug()->setting('xdebug.mode', 'debug')->seeing('XDEBUG_MODE', ''), 'debug'],
+    'Xdebug\'s default, the setting empty' => [['staticCheck' => ['php' => []]], fn(): RunnerPhp => $xdebug()->setting('xdebug.mode', ''), 'develop'],
 ]);
 
 it('finds nothing where PHPStan runs Xdebug off, another analyser checks, or Xdebug is not loaded', function (array $config, RunnerPhp $php): void {
