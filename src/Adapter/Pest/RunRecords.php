@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Runner\Ending;
 use NightWorksIO\MutationGate\Core\Runner\Exhaustion;
 use NightWorksIO\MutationGate\Core\Runner\MemoryCap;
+use NightWorksIO\MutationGate\Core\Runner\Overrun;
 use NightWorksIO\MutationGate\Core\Runner\Ran;
 
 use function sprintf;
@@ -35,6 +36,14 @@ final readonly class RunRecords
     private const string UNCOUNTED = "Pest's records of its mutants do not add up to its summary. Pest said:\n%s";
 
     private const string STOPPED_EARLY = 'Pest was stopped at its deadline before it had made its mutants.';
+
+    /** A run stopped at its silence limit whose records cannot be read: why they cannot. */
+    private const string SILENCED_UNREAD
+        = "No test of Pest's mutation run finished for its silence limit, so the gate stopped it. %s";
+
+    /** A run stopped at a test's own limit whose records cannot be read: the test, its limit, and why they cannot. */
+    private const string OVERRAN_UNREAD
+        = "Pest's test %s ran past %s, its own limit, so the gate stopped its mutation run. %s";
 
     private const string OUT_OF_MEMORY
         = "Pest ran out of the %s memory cap in its own process, so the run did not finish. %s Pest said:\n%s";
@@ -87,13 +96,24 @@ final readonly class RunRecords
 
     /**
      * Why a run whose records cannot be read cannot be judged: the deadline,
-     * where it stopped the run before it wrote any; why they cannot be read,
-     * where the run succeeded or was stopped; and why it failed otherwise.
+     * where it stopped the run before it wrote any; the silence limit or the
+     * test past its own limit, where either stopped it, with why they cannot
+     * be read; why they cannot, where the run succeeded or was stopped
+     * otherwise; and why it failed otherwise.
      */
     private function unread(Ran $ran, CannotJudge $unread, string $results): CannotJudge
     {
+        $overrun = $ran->overrun();
+
         return match (true) {
             $this->atTheDeadline($ran) && ! is_file($results) => CannotJudge::atTheDeadline($unread->why()),
+            $overrun instanceof Overrun => CannotJudge::because(sprintf(
+                self::OVERRAN_UNREAD,
+                $overrun->test()->value(),
+                $overrun->limit()->text(),
+                $unread->why(),
+            )),
+            $ran->wasSilenced() => CannotJudge::because(sprintf(self::SILENCED_UNREAD, $unread->why())),
             $ran->succeeded() || $ran->wasStopped() => $unread,
             default => $this->failed($ran),
         };

@@ -40,6 +40,7 @@ use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\MemoryCap;
 use NightWorksIO\MutationGate\Core\Runner\MemoryUnit;
 use NightWorksIO\MutationGate\Core\Runner\MutationResult;
+use NightWorksIO\MutationGate\Core\Runner\Overrun;
 use NightWorksIO\MutationGate\Core\Runner\Ran;
 use NightWorksIO\MutationGate\Core\Test\Group;
 use NightWorksIO\MutationGate\Core\Test\TestId;
@@ -602,6 +603,22 @@ it('cannot judge a run whose plugin wrote nothing', function () use ($read): voi
             $results,
         )));
 });
+
+it('cannot judge a run stopped before its plugin wrote anything, saying what stopped it', function (Ran $ran, string $stopped) use ($read): void {
+    [$project, $results] = interpretedRun([], []);
+    $unread = sprintf('Pest wrote no results to %s. Is pestphp/pest-plugin allowed to run in composer.json?', $results);
+
+    expect($read($project, $ran, $results))->toEqual(CannotJudge::because(sprintf('%s %s', $stopped, $unread)));
+})->with([
+    'at its silence limit' => [
+        fn(): Ran => Ran::silenced('quiet'),
+        "No test of Pest's mutation run finished for its silence limit, so the gate stopped it.",
+    ],
+    'at a test\'s own limit' => [
+        fn(): Ran => Ran::overran(Overrun::of(TestId::of('Money::adds'), Seconds::of(3.0)), 'quiet'),
+        "Pest's test Money::adds ran past 3s, its own limit, so the gate stopped its mutation run.",
+    ],
+]);
 
 it('cannot judge a finished run that printed no summary', function () use ($six, $read): void {
     [$project, $results, $root] = interpretedRun([], []);
