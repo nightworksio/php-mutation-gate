@@ -60,6 +60,20 @@ it('takes no child it did not fork, and drops each copy a child still running ho
 });
 
 /**
+ * These lines of a stream's results as a program's $lines() gives them: one
+ * each, in sorted order, since children end in whatever order they do.
+ *
+ * @return list<string>
+ */
+function writtenLines(string ...$lines): array
+{
+    $each = array_map(trim(...), $lines);
+    sort($each);
+
+    return $each;
+}
+
+/**
  * What a program that forks children of test t1 under these limits printed,
  * the Split classes it names imported and $results the stream's results.
  */
@@ -76,6 +90,12 @@ function childrenAnswer(string $program, int $places, float $multiple): string
         $children = new Children(new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed(%d), new ChildLimit(%F, 0.2, 30.0)), new \NightWorksIO\MutationGate\Adapter\Process\LiveProcesses());
         $since = static fn(int $from): float => (hrtime(true) - $from) / 1e9;
         $written = static fn(): string => is_file($results) ? (string) file_get_contents($results) : '';
+        $lines = static function () use ($written): array {
+            $each = array_values(array_filter(explode("\n", $written())));
+            sort($each);
+
+            return $each;
+        };
         %s
         PHP, var_export(Scratch::directory(), return: true), $places, $multiple, $program));
 }
@@ -129,10 +149,10 @@ it('lets a child past the map\'s time out of its place where its parent needs it
 
         $children->ended('t1', $since($began));
         $failed = $children->reapedAll();
-        printf('%s %d %s', json_encode([$failed, $written(), posix_kill($hung, 0)]), $since($began) < 3.0, $since($began));
+        printf('%s %d %s', json_encode([$failed, $lines(), posix_kill($hung, 0)]), $since($began) < 3.0, $since($began));
         PHP, places: 1, multiple: 30.0);
 
-    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], sprintf('%s%s', StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));
+    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], writtenLines(StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));
 });
 
 it('lets a child out of its place run on where the parent\'s own time of the test, on a loaded machine, turns out longer than the map\'s', function (): void {
@@ -157,8 +177,8 @@ it('lets a child out of its place run on where the parent\'s own time of the tes
         }
 
         $children->ended('t1', $since($began));
-        echo json_encode([$children->reapedAll(), $written()]);
-        PHP, places: 1, multiple: 1.0))->toBe(json_encode([[], sprintf('%s%s', StreamLine::killed('m2', 't1'), StreamLine::killed('m1', 't1'))]));
+        echo json_encode([$children->reapedAll(), $lines()]);
+        PHP, places: 1, multiple: 1.0))->toBe(json_encode([[], writtenLines(StreamLine::killed('m2', 't1'), StreamLine::killed('m1', 't1'))]));
 });
 
 /** A child of test t1 forked for this mutant, which ends itself at once by this signal. */
