@@ -120,10 +120,13 @@ final readonly class StreamProgress
     {
         $read = str_contains($line, self::MUTANT) ? json_decode($line, associative: true) : null;
         $stream = is_array($read) ? StreamRead::of($read) : NotGiven::value();
-        $end = $stream instanceof StreamRead ? $stream->childEnd() : false;
 
-        return $stream instanceof StreamRead && $end instanceof ChildEnd && $end !== ChildEnd::Passed
-            ? $stream->mutant
-            : false;
+        if (! $stream instanceof StreamRead) {
+            return false;
+        }
+
+        $end = $stream->childEnd();
+
+        return $end instanceof ChildEnd && $end->decides() ? $stream->mutant : false;
     }
 }

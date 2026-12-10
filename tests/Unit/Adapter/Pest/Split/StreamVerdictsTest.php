@@ -116,6 +116,42 @@ it('lets a mutant survive every covering test the parent passed and its children
         ->and($verdicts->decides('m', ['T::one', 'T::two']))->toBeFalse();
 });
 
+it('leaves for its own run a mutant whose child something other than its test killed, though another of its children passed', function (): void {
+    $verdicts = streamResults(
+        StreamLine::parent('T::one', passed: true, seconds: 0.1),
+        StreamLine::parent('T::two', passed: true, seconds: 0.1),
+        StreamLine::child('m', 'T::one', failed: false, seconds: 0.1),
+        StreamLine::killed('m', 'T::two'),
+    );
+
+    expect(streamGiven($verdicts, ['T::one', 'T::two']))->toBe([MutationTestResult::None, ''])
+        ->and($verdicts->runsItsOwn('m', ['T::one', 'T::two']))->toBeTrue()
+        ->and($verdicts->decides('m', ['T::one', 'T::two']))->toBeFalse();
+});
+
+it('lets a mutant survive where its child wrote that it passed before SIGKILL ended it', function (): void {
+    $verdicts = streamResults(
+        StreamLine::parent('T::one', passed: true, seconds: 0.1),
+        StreamLine::child('m', 'T::one', failed: false, seconds: 0.1),
+        StreamLine::killed('m', 'T::one'),
+    );
+
+    expect(streamGiven($verdicts, ['T::one']))->toBe([MutationTestResult::Untested, KillerFile::streamed()])
+        ->and($verdicts->runsItsOwn('m', ['T::one']))->toBeFalse();
+});
+
+it('kills a mutant whose child failed one covering test, though something other than its test killed its child in another', function (): void {
+    $verdicts = streamResults(
+        StreamLine::parent('T::one', passed: true, seconds: 0.1),
+        StreamLine::parent('T::two', passed: true, seconds: 0.1),
+        StreamLine::killed('m', 'T::one'),
+        StreamLine::child('m', 'T::two', failed: true, seconds: 0.1),
+    );
+
+    expect(streamGiven($verdicts, ['T::one', 'T::two'])[0])->toBe(MutationTestResult::Tested)
+        ->and($verdicts->runsItsOwn('m', ['T::one', 'T::two']))->toBeFalse();
+});
+
 it('leaves a mutant for its own run where a covering test forked nothing, or never ran', function (string $other): void {
     $verdicts = streamResults(
         StreamLine::parent('T::one', passed: true, seconds: 0.1),

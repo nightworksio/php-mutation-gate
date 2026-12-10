@@ -669,7 +669,7 @@ it('forks at each site once in a test', function (): void {
         Stream::finished();
         PHP);
 
-    expect(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['child', 'T::twice'], ['parent', 'T::twice']]);
+    expect(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['child', 'T::twice'], ['sigkilled', 'T::twice'], ['parent', 'T::twice']]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('forks a mutant at a later test that reaches it once the stream fell back on its likely killer, and only at that killer before', function (string $fallingBack): void {
@@ -698,6 +698,7 @@ it('forks a mutant at a later test that reaches it once the stream fell back on 
         ['fallback', null, 'T::killer'],
         ['parent', null, 'T::killer'],
         ['child', 'm1', 'T::later'],
+        ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],
     ]);
 })->with([
@@ -737,8 +738,10 @@ it('forks no mutant at a site its likely killer reaches holding a writable file,
     expect(streamFields($results, 'k', 'm', 't'))->toEqualCanonicalizing([
         ['fallback', 'm1', 'T::holds'],
         ['child', 'm2', 'T::holds'],
+        ['sigkilled', 'm2', 'T::holds'],
         ['parent', null, 'T::holds'],
         ['child', 'm1', 'T::later'],
+        ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],
     ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
@@ -787,6 +790,7 @@ it('leaves a mutant to its own run where its child reaches what the test says no
 
     expect(streamFields($results, 'k', 'm', 't'))->toEqualCanonicalizing([
         ['fallback', 'm1', 'T::shares'],
+        ['sigkilled', 'm1', 'T::shares'],
         ['fallback', null, 'T::shares'],
         ['parent', null, 'T::shares'],
     ]);
@@ -815,6 +819,7 @@ it('falls back on the whole test that began holding a writable file where the st
         ['fallback', null, 'T::began'],
         ['parent', null, 'T::began'],
         ['child', 'm1', 'T::later'],
+        ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],
     ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
