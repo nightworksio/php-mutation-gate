@@ -7,7 +7,6 @@ namespace NightWorksIO\MutationGate\Tests\Support;
 use function chmod;
 use function dirname;
 use function file_get_contents;
-use function file_put_contents;
 use function is_string;
 use function sprintf;
 
@@ -45,8 +44,7 @@ final readonly class OutbreakStandIn
         string $contract = self::CONTRACT,
     ): self {
         $binary = sprintf('%s/outbreak', Scratch::directory());
-        file_put_contents($binary, sprintf(self::SCRIPT, $contract, $command, $exit));
-        chmod($binary, 0o755);
+        Executables::ready($binary, sprintf(self::SCRIPT, $contract, $command, $exit));
 
         return new self($binary);
     }

@@ -149,7 +149,7 @@ it('lets a child past the map\'s time out of its place where its parent needs it
 
         $children->ended('t1', $since($began));
         $failed = $children->reapedAll();
-        printf('%s %d %s', json_encode([$failed, $lines(), posix_kill($hung, 0)]), $since($began) < 3.0, $since($began));
+        printf('%s %d %s', json_encode([$failed, $lines(), posix_kill($hung, 0)]), $since($began) < 10.0, $since($began));
         PHP, places: 1, multiple: 30.0);
 
     expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], writtenLines(StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));

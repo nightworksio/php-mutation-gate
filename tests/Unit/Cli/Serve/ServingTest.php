@@ -40,10 +40,14 @@ function standInGate(string $project): string
     return sprintf('%s/gate.php', $project);
 }
 
-/** The serving of a flows project with these settings, changed into, that starts the stand-in gate as its daemon. */
-function standInServing(string $config): Serving
+/**
+ * The serving of a flows project with these local settings and this other config, changed into, that starts the
+ * stand-in gate as its daemon at normal priority.
+ */
+function standInServing(string $local = '', string $config = ''): Serving
 {
-    $project = ServedProjects::enteredAt(FlowCommands::project($config));
+    $settings = sprintf('"local": {"priority": "normal"%s}', $local === '' ? '' : sprintf(', %s', $local));
+    $project = ServedProjects::enteredAt(FlowCommands::project($config === '' ? $settings : sprintf('%s, %s', $config, $settings)));
 
     return ServedCommands::serving($project, standInGate($project));
 }
@@ -92,7 +96,7 @@ it('hands no command a daemon does not serve, none from a daemon\'s own child, a
 });
 
 it('runs a hook on its own where no daemon runs, starting none', function (): void {
-    $serving = standInServing('"local": {"serveStart": "watch"}');
+    $serving = standInServing('"serveStart": "watch"');
 
     expect($serving->forwarded('pre-commit', new ArgvInput(['gate', 'pre-commit']), new BufferedOutput()))->toBeInstanceOf(NotGiven::class)
         ->and(file_exists('.mutation-gate/serve.sock'))->toBeFalse();
@@ -142,32 +146,32 @@ it('hands the daemon git\'s lines a pre-push reads, once the socket and its peer
 });
 
 it('starts a daemon for watch where none runs and local.serveStart lets it, and runs in it; and starts none where it does not', function (): void {
-    $never = standInServing('"local": {"serveStart": "never"}');
+    $never = standInServing('"serveStart": "never"');
 
     expect($never->forwarded('watch', new ArgvInput(['gate', 'watch']), new BufferedOutput()))->toBeInstanceOf(NotGiven::class)
         ->and(file_exists('.mutation-gate/serve.sock'))->toBeFalse();
 
     ServedProjects::left();
-    $unread = standInServing('"local": {"serveStart": "sometimes"}');
+    $unread = standInServing('"serveStart": "sometimes"');
 
     expect($unread->forwarded('watch', new ArgvInput(['gate', 'watch']), new BufferedOutput()))->toBeInstanceOf(NotGiven::class)
         ->and(file_exists('.mutation-gate/serve.sock'))->toBeFalse();
 
     ServedProjects::left();
-    $serving = standInServing('');
+    $serving = standInServing();
 
     expect($serving->forwarded('watch', new ArgvInput(['gate', 'watch']), new BufferedOutput()))->toBe(7);
 });
 
 it('starts the PHP daemon alone for watch where outbreak serve did not listen in time, and runs in it', function (): void {
     $binary = OutbreakStandIn::answering('{"outbreak": 1}')->binary();
-    $serving = standInServing(sprintf('"outbreak": {"enabled": true, "binary": "%s", "serve": {"enabled": true}}, "local": {"serveStartWait": "6s"}', $binary));
+    $serving = standInServing('"serveStartWait": "3s"', sprintf('"outbreak": {"enabled": true, "binary": "%s", "serve": {"enabled": true}}', $binary));
 
     expect($serving->forwarded('watch', new ArgvInput(['gate', 'watch']), new BufferedOutput()))->toBe(7);
 });
 
 it('starts a daemon for watch where the one running refused it, and runs in it', function (): void {
-    $serving = standInServing('');
+    $serving = standInServing();
     $refusing = answeringWith(ServeFrame::refused('The daemon is of another version.'));
 
     $answer = $serving->forwarded('watch', new ArgvInput(['gate', 'watch']), new BufferedOutput());
@@ -177,7 +181,7 @@ it('starts a daemon for watch where the one running refused it, and runs in it',
 });
 
 it('writes what the daemon printed where it printed it, and ends with its exit code', function (): void {
-    $serving = standInServing('');
+    $serving = standInServing();
     $output = new ConsoleOutput();
     $out = fopen('php://memory', 'w+');
     $err = fopen('php://memory', 'w+');
@@ -201,7 +205,7 @@ it('writes what the daemon printed where it printed it, and ends with its exit c
 });
 
 it('fails, saying why, where the daemon\'s answer breaks off', function (): void {
-    $serving = standInServing('');
+    $serving = standInServing();
     $output = new BufferedOutput();
     $answering = answeringWith(ServeFrame::written(ServeStream::Output, "half\n"));
 
@@ -213,7 +217,7 @@ it('fails, saying why, where the daemon\'s answer breaks off', function (): void
 });
 
 it('runs a hook a daemon\'s own child runs on its own, though a daemon runs', function (): void {
-    $serving = standInServing('');
+    $serving = standInServing();
     $answering = answeringWith(ServeFrame::exited(5));
     putenv('MUTATION_GATE_SERVED=1');
 

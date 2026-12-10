@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Core\Local\MacosClass;
 use NightWorksIO\MutationGate\Core\Local\Priority;
 use NightWorksIO\MutationGate\Core\Local\System;
 use NightWorksIO\MutationGate\Core\Local\WindowsClass;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 $holds = ['holds:src/Adapter/Local/OwnPriority.php'];
@@ -84,8 +85,7 @@ it('lowers its own process to the Windows class\'s niceness there', function ():
 
 it('puts a process in macOS\'s background for the background and maintenance classes and takes it out again, by taskpolicy, once each change', function (): void {
     $bin = Scratch::directory();
-    Scratch::write($bin, 'taskpolicy', "#!/bin/sh\necho \"$*\" >> \"$0.asked\"\n");
-    chmod(sprintf('%s/taskpolicy', $bin), 0o755);
+    Executables::ready(sprintf('%s/taskpolicy', $bin), "#!/bin/sh\necho \"$*\" >> \"$0.asked\"\n");
     $priority = OwnPriority::on(System::Darwin, 4242, sprintf('%s/taskpolicy', $bin));
 
     $priority->lowered(MacosClass::Background, 0, WindowsClass::Normal);

@@ -44,6 +44,7 @@ use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Watch\NoticesChanges;
 use NightWorksIO\MutationGate\Core\Written;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\OutbreakStandIn;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
@@ -154,8 +155,7 @@ it('says why the binary wrote no slice: it declined, failed, answered otherwise,
 it('vouches for and splits nothing where the binary runs past its time', function () use ($slices, $whole): void {
     $root = Scratch::directory();
     $slow = sprintf('%s/slow', $root);
-    file_put_contents($slow, "#!/bin/sh\nif [ \"$1\" = contract ]; then echo '{\"outbreak\":1}'; exit 0; fi\nsleep 30\n");
-    chmod($slow, 0o755);
+    Executables::ready($slow, "#!/bin/sh\nif [ \"$1\" = contract ]; then echo '{\"outbreak\":1}'; exit 0; fi\nsleep 30\n");
     $engine = Outbreak::at($slow, $root, OutbreakSettings::of(timeout: Seconds::of(3)));
 
     expect($engine->isInUse())->toBeTrue()
@@ -358,11 +358,10 @@ it('starts the binary on a report\'s outline at once and waits for its answer on
     $root = Scratch::directory();
     $waiting = sprintf('%s/waiting', $root);
     $go = sprintf('%s/go', $root);
-    file_put_contents($waiting, sprintf(
+    Executables::ready($waiting, sprintf(
         "#!/bin/sh\nif [ \"$1\" = contract ]; then echo '{\"outbreak\":1}'; exit 0; fi\nwhile [ ! -f %s ]; do sleep 0.1; done\necho '{\"outbreak\":1,\"outline\":{\"files\":[],\"tests\":[]}}'\n",
         $go,
     ));
-    chmod($waiting, 0o755);
     $pending = Outbreak::at($waiting, $root, OutbreakSettings::of(timeout: Seconds::of(30)))->outlining($report());
     $none = $pending->noneAtOnce();
     touch($go);

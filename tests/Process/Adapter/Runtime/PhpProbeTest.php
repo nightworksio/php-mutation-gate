@@ -10,6 +10,7 @@ use NightWorksIO\MutationGate\Core\Runner\Platform;
 use NightWorksIO\MutationGate\Core\Runner\Withheld;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Tests\Support\Described;
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\FakePhp;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
@@ -108,8 +109,7 @@ it('cannot judge a PHP that fails to describe itself, describes itself in anothe
 it('cannot judge a PHP that takes longer than it is allowed to describe itself', function (): void {
     $directory = FakePhp::printing('');
     $slow = sprintf('%s/slow', $directory);
-    file_put_contents($slow, "#!/bin/sh\nsleep 5\n");
-    chmod($slow, 0o755);
+    Executables::ready($slow, "#!/bin/sh\nsleep 5\n");
     $described = new PhpProbe($slow, [], Seconds::of(0.2))->describe(Withheld::standard());
 
     expect($described instanceof CannotJudge ? $described->why() : '')->toStartWith(sprintf('%s -r could not describe itself: ', $slow));

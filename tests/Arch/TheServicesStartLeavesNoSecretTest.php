@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Tests\Support\Executables;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
 use Symfony\Component\Process\Process;
@@ -41,8 +42,7 @@ function servicesRoot(): string
         mkdir(sprintf('%s/%s', $directory, $made));
     }
 
-    file_put_contents(sprintf('%s/bin/docker', $directory), SERVICES_DOCKER);
-    chmod(sprintf('%s/bin/docker', $directory), 0755);
+    Executables::ready(sprintf('%s/bin/docker', $directory), SERVICES_DOCKER);
 
     return $directory;
 }
