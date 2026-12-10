@@ -8,6 +8,7 @@ use function array_key_exists;
 use function extension_loaded;
 use function is_dir;
 use function is_file;
+use function is_string;
 use function mkdir;
 
 use NightWorksIO\MutationGate\Core\Doctor\Check\Xdebug;
@@ -15,6 +16,7 @@ use NightWorksIO\MutationGate\Core\File\FileMode;
 use NightWorksIO\MutationGate\Core\Format\Kind;
 use NightWorksIO\MutationGate\Core\Format\Lenient;
 use NightWorksIO\MutationGate\Core\Format\Node;
+use NightWorksIO\MutationGate\Core\NotGiven;
 use NightWorksIO\MutationGate\Core\Runner\Opcache;
 
 use const PHP_MAJOR_VERSION;
@@ -51,20 +53,20 @@ final readonly class PhpIni
     private const string BUILDS = '%s/vendor/phpstan/phpstan/turbo-ext/%s/phpstan_turbo-%d.%d%s.%s';
 
     /** @param array<string, string> $settings */
-    private function __construct(private array $settings, private bool $turbo, private string $platform)
+    private function __construct(private array $settings, private string|NotGiven $turbo)
     {
     }
 
     public static function none(): self
     {
-        return new self([], turbo: false, platform: '');
+        return new self([], NotGiven::value());
     }
 
     /**
      * The settings as `staticCheck.php` writes them, with PHPStan's turbo
-     * build for this platform where they ask for it; none for no platform.
+     * build for the platform named, where one is; none for no platform.
      */
-    public static function of(Node $written, bool $turbo, string $platform): self
+    public static function of(Node $written, string|NotGiven $turbo): self
     {
         $settings = [];
 
@@ -72,7 +74,7 @@ final readonly class PhpIni
             $settings[sprintf('%s', $name)] = self::spelt($value);
         }
 
-        return new self($settings, $turbo, $platform);
+        return new self($settings, $turbo);
     }
 
     /**
@@ -83,8 +85,8 @@ final readonly class PhpIni
     public function arguments(string $root, string $cache): array
     {
         $settings = $this->withFileCache($cache);
-        $turbo = $this->turbo && ! extension_loaded(self::TURBO)
-            ? self::build($root, $this->platform, ZEND_THREAD_SAFE)
+        $turbo = is_string($this->turbo) && ! extension_loaded(self::TURBO)
+            ? self::build($root, $this->turbo, ZEND_THREAD_SAFE)
             : '';
         $arguments = [];
 

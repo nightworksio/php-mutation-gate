@@ -217,6 +217,7 @@ services:
         arguments:
             protocols:
                 - src/Adapter/Native/MutantFile.php # PHP hands a stream wrapper resources, which have no native type
+                - tests/Fakes/CgroupTreeFake.php # PHP hands a stream wrapper resources, which have no native type
                 - src/Adapter/Process/Running.php # proc_open answers a process resource, which has no native type
                 - src/Adapter/Serve/Connection.php # PHP's sockets are resources, which have no native type
                 - src/Adapter/Serve/Listener.php # PHP's sockets are resources, which have no native type
@@ -390,6 +391,7 @@ services:
         arguments:
             allowIn:
                 - src/Adapter/Native/MutantFile.php # PHP writes $context from global scope
+                - tests/Fakes/CgroupTreeFake.php # PHP writes $context from global scope
         tags:
             - phpstan.rules.rule
     # H5, one class per node type
