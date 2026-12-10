@@ -81,13 +81,16 @@ build provenance by hand.
 ## The container image
 
 Each release publishes `ghcr.io/nightworksio/mutation-gate`, for `linux/amd64`
-and `linux/arm64`, tagged with the release's version, its minor and its major,
-such as `1.4.2`, `1.4` and `1`. It holds PHP's CLI with pcov, pcntl, git,
-unzip and Composer, and the gate's PHAR on the path as `mutation-gate`, which
-is its entry point. It runs in `/app`:
+and `linux/arm64`, once for each PHP the gate supports: 8.4, 8.5 and 8.6. Each
+is tagged with the release's version, its minor and its major, followed by its
+PHP, such as `1.4.2-php8.6`, `1.4-php8.6` and `1-php8.6`. The PHP 8.5 image
+also carries the plain tags, such as `1.4.2`, `1.4` and `1`. It holds PHP's CLI
+with pcov, pcntl, git, unzip and Composer, and the gate's PHAR on the path as
+`mutation-gate`, which is its entry point. It runs in `/app`:
 
 ```sh
 docker run --rm -v "$PWD":/app ghcr.io/nightworksio/mutation-gate:<version> doctor
+docker run --rm -v "$PWD":/app ghcr.io/nightworksio/mutation-gate:<version>-php8.6 doctor
 ```
 
 The image runs the project's own tests, so a project whose suite needs more

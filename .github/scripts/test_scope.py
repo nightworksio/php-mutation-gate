@@ -19,7 +19,7 @@ def pull(*paths: str) -> dict[str, str]:
 
 
 # The jobs that judge the program, in ci.yml's order.
-PROGRAM = ["alone", "guards", "checks", "tests", "leg", "lowest", "tally", "phar"]
+PROGRAM = ["alone", "guards", "checks", "tests", "leg", "lowest", "newest", "tally", "phar"]
 NOTHING = {"jobs": "[]", "runners": "[]", "legs": "[]", "warm": "false", "hooks": "false", "builds": "false"}
 EVERYTHING = {
     "jobs": json.dumps(list(scope.GATED)),
@@ -113,7 +113,7 @@ class Outputs(unittest.TestCase):
 
     def test_runs_every_program_job_for_the_program_and_the_hook_managers_outside_the_suites(self):
         found = pull("src/Core/Report/Overview.php")
-        self.assertEqual(ran(found), [*PROGRAM[:8], "end-to-end"])
+        self.assertEqual(ran(found), [*PROGRAM, "end-to-end"])
         self.assertEqual((found["runners"], found["warm"], found["hooks"]), ("[]", "false", "true"))
         for path in ("tests/Unit/Core/Report/OverviewTest.php", "phpstan.neon", "mutation-gate.json"):
             found = pull(path)

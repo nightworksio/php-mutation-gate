@@ -32,7 +32,7 @@ Run by `what changed`. It prints the job's outputs, one `name=value` per line:
 
 What each job reads (INPUTS):
 
-- `checks`, `lowest`, `tally` and `phar`: the program, every path that is neither
+- `checks`, `lowest`, `newest`, `tally` and `phar`: the program, every path that is neither
   documentation nor another gate's own file (`is_program`). `tally` and
   `phar` read their own workflow beside it, and `guards` ARCHITECTURE.md,
   whose rule tables the Guards suite plants.
@@ -91,7 +91,7 @@ LEG_TABLE = json.loads(Path(__file__).resolve().with_name("legs.json").read_text
 RUNNERS = tuple(LEG_TABLE)
 
 # The jobs of ci.yml this script gates, in the workflow's order.
-GATED = ("site", "alone", "guards", "checks", "tests", "leg", "lowest", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
+GATED = ("site", "alone", "guards", "checks", "tests", "leg", "lowest", "newest", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
 
 # The job that runs the legs, the end-to-end workflow's jobs by the input that
 # runs each, and the job that decides every output.
@@ -370,6 +370,7 @@ INPUTS: dict[str, Callable[[str], bool]] = {
     "tests": lambda path: suites_read(path) or under(path, SONAR),
     "leg": lambda path: suites_read(path) or under(path, SONAR),
     "lowest": is_program,
+    "newest": is_program,
     "tally": lambda path: is_program(path) or path == TALLY,
     "phar": lambda path: is_program(path) or path == PHAR,
     "image": lambda path: path in IMAGE,

@@ -31,7 +31,7 @@ use function str_starts_with;
  */
 final readonly class GateClasses
 {
-    private const string NAMESPACE = 'NightWorksIO\MutationGate\\';
+    private const string GATE = 'NightWorksIO\MutationGate\\';
 
     private const string FILE = '%s/%s.php';
 
@@ -51,10 +51,10 @@ final readonly class GateClasses
             $file = sprintf(
                 self::FILE,
                 $source,
-                str_replace('\\', '/', mb_substr($class, mb_strlen(self::NAMESPACE))),
+                str_replace('\\', '/', mb_substr($class, mb_strlen(self::GATE))),
             );
 
-            if (str_starts_with($class, self::NAMESPACE) && is_file($file)) {
+            if (str_starts_with($class, self::GATE) && is_file($file)) {
                 require $file;
             }
         });

@@ -123,7 +123,8 @@ updates:
       prefix: build
       include: scope
 
-  # The image's PHP and Composer, pinned by digest in the Dockerfile.
+  # The image's PHP and Composer, pinned by digest in the Dockerfile. Each PHP
+  # stage keeps its minor (ADR-0352): a new minor is a stage added by hand.
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -131,6 +132,9 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: php
+        update-types: [version-update:semver-major, version-update:semver-minor]
     commit-message:
       prefix: build
       include: scope

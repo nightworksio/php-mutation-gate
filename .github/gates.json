@@ -204,6 +204,20 @@
         "error": "A test threw against the lowest dependencies: a lower bound in composer.json no longer works."
       }
     },
+    "newest": {
+      "check": "newest PHP",
+      "checks": "The suite on the newest PHP the gate supports, 8.6, against the locked dependencies.",
+      "reproduce": "on PHP 8.6: composer install && composer test && composer test:network",
+      "evidence": [
+        {"step": "suite", "tool": "pest", "raw": "evidence/raw/newest.xml"},
+        {"step": "network", "tool": "pest", "raw": "evidence/raw/newest-network.xml"}
+      ],
+      "rules": {
+        "pest": "The suite did not run to the end, so it wrote no log of its tests.",
+        "failure": "A test's expectation failed on the newest PHP: the gate no longer works there.",
+        "error": "A test threw on the newest PHP: the gate no longer works there."
+      }
+    },
     "phar/phar": {
       "check": "phar / phar",
       "checks": "The gate's PHAR builds as a release builds it, says its version, prints the committed config schema, judges an Infection project that installs no copy of the gate, and refuses the Pest runner, on the PHP it is built with and on the lowest PHP the package supports.",
@@ -219,11 +233,11 @@
       }
     },
     "image/build": {
-      "check": "image / build (${{ matrix.platform }})",
-      "checks": "The gate's image builds for each platform a release pushes, from a PHAR built as a release builds it, and runs.",
-      "reproduce": "composer phar && docker build --tag mutation-gate:ci . && docker run --rm mutation-gate:ci --version",
+      "check": "image / build (${{ matrix.platform }}, php ${{ matrix.php }})",
+      "checks": "The gate's image builds for each PHP and each platform a release pushes, from a PHAR built as a release builds it, and runs.",
+      "reproduce": "composer phar && docker build --build-arg PHP=<php> --tag mutation-gate:ci . && docker run --rm mutation-gate:ci --version",
       "evidence": "none",
-      "why": "Each platform's leg runs on a runner of its own, and docker's log, which the job shows, names the step of the Dockerfile that failed."
+      "why": "Each PHP and platform's leg runs on a runner of its own, and docker's log, which the job shows, names the step of the Dockerfile that failed."
     },
     "runner-contract/legs": {
       "check": "runner-contract / ${{ matrix.leg.name }}",

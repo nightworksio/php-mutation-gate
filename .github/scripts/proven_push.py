@@ -23,6 +23,7 @@ CHECKS = {
     "guards": ("rules", "the rules refuse violations"),
     "checks": ("checks",),
     "lowest": ("lowest dependencies",),
+    "newest": ("newest PHP",),
     "phar": ("phar / phar",),
 }
 

@@ -1,8 +1,8 @@
-# The gate's image (ADR-0022), built for each platform a release pushes, on a
-# runner of that platform, from a PHAR built as a release builds it, and run
-# once. It pushes nothing. Called by ci.yml on a pull request that changes the
-# Dockerfile or how the PHAR is built, and on the nightly run, so a release
-# never builds an image for the first time.
+# The gate's image (ADR-0022), built for each PHP (ADR-0352) and each platform
+# a release pushes, on a runner of that platform, from a PHAR built as a
+# release builds it, and run once. It pushes nothing. Called by ci.yml on a
+# pull request that changes the Dockerfile or how the PHAR is built, and on the
+# nightly run, so a release never builds an image for the first time.
 name: image
 
 on:
@@ -16,10 +16,12 @@ env:
 
 jobs:
   build:
-    name: build (${{ matrix.platform }})
+    name: build (${{ matrix.platform }}, php ${{ matrix.php }})
     strategy:
       fail-fast: false
       matrix:
+        php: ['8.4', '8.5', '8.6']
+        platform: [linux/amd64, linux/arm64]
         include:
           - platform: linux/amd64
             runner: ubuntu-latest
@@ -40,8 +42,9 @@ jobs:
         run: composer phar
       - id: build
         env:
+          PHP: ${{ matrix.php }}
           PLATFORM: ${{ matrix.platform }}
-        run: docker build --platform "${PLATFORM}" --tag mutation-gate:ci .
+        run: docker build --platform "${PLATFORM}" --build-arg "PHP=${PHP}" --tag mutation-gate:ci .
       - id: run
         run: docker run --rm mutation-gate:ci --version
       - name: what failed

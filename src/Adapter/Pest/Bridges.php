@@ -47,7 +47,7 @@ use function var_export;
 final readonly class Bridges
 {
     /** The namespace each bridge's class is under, followed by its mutator's own. */
-    private const string NAMESPACE = 'NightWorksIO\\MutationGateBridge\\Pest';
+    private const string BRIDGES = 'NightWorksIO\\MutationGateBridge\\Pest';
 
     private const string HEADER = <<<'PHP'
         <?php
@@ -252,6 +252,6 @@ final readonly class Bridges
     /** The class of a mutator's bridge: its own class, under the bridges' namespace. */
     private function bridge(Mutator $mutator): string
     {
-        return sprintf('%s\\%s', self::NAMESPACE, $mutator::class);
+        return sprintf('%s\\%s', self::BRIDGES, $mutator::class);
     }
 }
