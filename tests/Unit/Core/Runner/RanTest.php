@@ -32,6 +32,16 @@ it('is a program that exited with a code, which succeeded where it is 0, and kee
         ->and($failed->took(Seconds::of(1.5))->exitCode())->toBe(3);
 });
 
+it('ended killed for memory where the system killed a process of it and it did not succeed, and succeeded where it exited 0', function (): void {
+    expect([
+        Ran::exited(3, 'x.', killedForMemory: true)->ending(),
+        Ran::signalled(9, 'x.', killedForMemory: true)->ending(),
+        Ran::exited(0, 'x.', killedForMemory: true)->ending(),
+        Ran::signalled(9, 'x.', killedForMemory: true)->took(Seconds::of(1.0))->ending(),
+    ])->toBe([Ending::KilledForMemory, Ending::KilledForMemory, Ending::Succeeded, Ending::KilledForMemory])
+        ->and(Ran::signalled(9, 'x.', killedForMemory: true)->exitCode())->toBe(137);
+});
+
 it('has no exit code where it was stopped, or finished with none read, and did not succeed where none was read', function (): void {
     expect(Ran::stopped('half')->exitCode())->toEqual(NotGiven::value())
         ->and(Ran::finished(succeeded: false, output: '')->exitCode())->toEqual(NotGiven::value())

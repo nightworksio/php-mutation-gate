@@ -37,6 +37,9 @@ enum CgroupKnob: string
     /** Whether an out-of-memory kill takes the whole cgroup. */
     case OomGroup = 'memory.oom.group';
 
+    /** How often the cgroup reached its memory limits, and how many of its processes were killed for memory. */
+    case MemoryEvents = 'memory.events';
+
     /** This file of a cgroup. */
     public function of(string $cgroup): string
     {

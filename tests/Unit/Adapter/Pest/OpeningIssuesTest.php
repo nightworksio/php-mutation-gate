@@ -212,6 +212,19 @@ it('keeps what Pest said of a run whose tests failed, and runs nothing again', f
         ->and($shell->commands())->toBe([]);
 });
 
+it('says the system killed for memory a run whose opening passed, and runs nothing again', function (): void {
+    $shell = openingShell('');
+    $said = sprintf("%s\n  Mutating application files...\n  xxxx", OPENING_PASSED);
+
+    expect(openingRead(openingProject(), $shell, Ran::signalled(9, $said, killedForMemory: true)))
+        ->toEqual(CannotJudge::because(sprintf(
+            "The system killed Pest's mutation run for memory (ended by signal 9, exit code 137), so the run did not finish: "
+            . "its processes\ntogether held more than processes.memory lets the runs the gate starts hold. Pest said:\n%s",
+            $said,
+        )))
+        ->and($shell->commands())->toBe([]);
+});
+
 it('runs nothing again for a run that recorded mutants, summed them up, printed no tests, or was stopped', function (): void {
     $recorded = openingProject();
     Scratch::write($recorded->root(), '.mutation-gate/pest/results.jsonl', sprintf("%s\n", PestRun::made(1)));

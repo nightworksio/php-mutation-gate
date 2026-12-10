@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\Process\CgroupFile;
+use NightWorksIO\MutationGate\Adapter\Process\CgroupKnob;
 use NightWorksIO\MutationGate\Adapter\Process\Cgroups;
 use NightWorksIO\MutationGate\Adapter\Process\RunCgroup;
 use NightWorksIO\MutationGate\Adapter\Process\Running;
@@ -10,6 +12,7 @@ use NightWorksIO\MutationGate\Core\Ci\Variables;
 use NightWorksIO\MutationGate\Core\Config\Processes;
 use NightWorksIO\MutationGate\Core\Config\ProcessHold;
 use NightWorksIO\MutationGate\Core\NotGiven;
+use NightWorksIO\MutationGate\Core\Runner\Ending;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCommand;
 use NightWorksIO\MutationGate\Core\Runner\Ran;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
@@ -57,6 +60,22 @@ it('runs a process in a cgroup of its own under the gate\'s, and removes it once
     $ran = $ended(Started::command(ProcessCommand::of(Scratch::directory(), 'cat', '/proc/self/cgroup')));
 
     expect($ran->output())->toMatch(sprintf('#^0::%s/started-0\n$#', preg_quote(substr((string) getenv(Cgroups::VARIABLE), strlen(Cgroups::MOUNT)), '#')))
+        ->and(runCgroups())->toBe([]);
+})->skip(fn(): bool => ! $contained(), 'no cgroup can be had here')->group(...$holds);
+
+it('ends a run the system killed for memory as killed for memory, and removes its cgroup', function () use ($contained, $ended): void {
+    $contained();
+    CgroupFile::wrote((string) getenv(Cgroups::VARIABLE), CgroupKnob::MemoryMax, '67108864');
+    $ran = $ended(Started::command(ProcessCommand::of(
+        Scratch::directory(),
+        PHP_BINARY,
+        '-d',
+        'memory_limit=-1',
+        '-r',
+        'echo strlen(str_repeat("x", 512 * 1024 * 1024));',
+    )));
+
+    expect($ran->ending())->toBe(Ending::KilledForMemory)
         ->and(runCgroups())->toBe([]);
 })->skip(fn(): bool => ! $contained(), 'no cgroup can be had here')->group(...$holds);
 
