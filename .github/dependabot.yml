@@ -119,11 +119,6 @@ updates:
         patterns: ['*']
         # Majors left out, so each arrives on its own.
         update-types: ['minor', 'patch']
-    # herald moves by hand: its Action's commit, the release its Action runs
-    # and the image herald-merge.yml runs by digest are one release of it
-    # (ADR-0342), and only the commit is one Dependabot moves.
-    ignore:
-      - dependency-name: nightworksio/herald
     commit-message:
       prefix: build
       include: scope

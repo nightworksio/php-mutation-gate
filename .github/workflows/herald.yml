@@ -1,10 +1,11 @@
-# herald (ADR-0342): every hour, at the release's tag through herald's Action,
-# the announcements of .github/herald/herald.toml and the review reminders,
+# herald (ADR-0342, ADR-0350): every hour, through herald's Action at the
+# commit of a herald release, which runs that release's attested binary, the
+# announcements of .github/herald/herald.toml and the review reminders,
 # report and queue leavings of .github/herald/queue.toml. release.yml
 # dispatches it with the release's tag once the release and its image are
 # published, so the release is announced on main, where its record is kept.
-# Until the herald environment holds a job's secrets, the job says which and
-# succeeds.
+# Until a job's secrets and repository variables are set, it names those
+# missing, runs herald doctor on its config, and succeeds.
 name: herald
 
 on:
@@ -22,9 +23,6 @@ permissions: {}
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
-
-env:
-  HERALD_RELEASE: v0.1.0
 
 jobs:
   announce:
@@ -45,20 +43,29 @@ jobs:
       HERALD_PACKAGES_TOKEN: ${{ secrets.HERALD_PACKAGES_TOKEN }}
       HERALD_GOOGLE_CLIENT_SECRET: ${{ secrets.HERALD_GOOGLE_CLIENT_SECRET }}
       HERALD_GOOGLE_REFRESH_TOKEN: ${{ secrets.HERALD_GOOGLE_REFRESH_TOKEN }}
+      HERALD_ANNOUNCE_CHANNEL_ID: ${{ vars.HERALD_ANNOUNCE_CHANNEL_ID }}
+      HERALD_BUILD_CHANNEL_ID: ${{ vars.HERALD_BUILD_CHANNEL_ID }}
+      HERALD_MAINTAINERS_CHANNEL_ID: ${{ vars.HERALD_MAINTAINERS_CHANNEL_ID }}
+      HERALD_GOOGLE_CLIENT_ID: ${{ vars.HERALD_GOOGLE_CLIENT_ID }}
     steps:
-      - name: Check the environment's secrets are set
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/herald-ready # zizmor: ignore[self-repository]
         id: ready
-        run: |
-          missing=()
-          for name in HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_STORE_KEY HERALD_PACKAGES_TOKEN \
-            HERALD_GOOGLE_CLIENT_SECRET HERALD_GOOGLE_REFRESH_TOKEN; do
-            [ -n "${!name}" ] || missing+=("${name}")
-          done
-          if [ "${#missing[@]}" -eq 0 ]; then
-            echo "ready=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "::notice::herald announces nothing until the herald environment holds ${missing[*]} (ADR-0342)."
-          fi
+        with:
+          secrets: >-
+            HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_STORE_KEY HERALD_PACKAGES_TOKEN
+            HERALD_GOOGLE_CLIENT_SECRET HERALD_GOOGLE_REFRESH_TOKEN
+          variables: >-
+            HERALD_ANNOUNCE_CHANNEL_ID HERALD_BUILD_CHANNEL_ID HERALD_MAINTAINERS_CHANNEL_ID
+            HERALD_GOOGLE_CLIENT_ID
+          idle: herald announces nothing
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+        if: steps.ready.outputs.ready != 'true'
+        with:
+          config: .github/herald/herald.toml
+          command: doctor
       - name: Check the release named
         if: steps.ready.outputs.ready == 'true' && inputs.release != ''
         env:
@@ -68,27 +75,20 @@ jobs:
             echo "::error::A release is named by its tag, such as v0.1.0."
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.ready.outputs.ready == 'true'
-        with:
-          persist-credentials: false
-      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
         if: steps.ready.outputs.ready == 'true' && inputs.release != ''
         with:
-          release: ${{ env.HERALD_RELEASE }}
           config: .github/herald/herald.toml
           command: announce
           tag: ${{ inputs.release }}
-      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
         if: steps.ready.outputs.ready == 'true'
         with:
-          release: ${{ env.HERALD_RELEASE }}
           config: .github/herald/herald.toml
           command: poll
-      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
         if: steps.ready.outputs.ready == 'true'
         with:
-          release: ${{ env.HERALD_RELEASE }}
           config: .github/herald/herald.toml
           command: housekeep
 
@@ -110,26 +110,25 @@ jobs:
       HERALD_DISCORD_TOKEN: ${{ secrets.HERALD_DISCORD_TOKEN }}
       HERALD_MARKER_SECRET: ${{ secrets.HERALD_MARKER_SECRET }}
       HERALD_QUEUE_STORE_KEY: ${{ secrets.HERALD_QUEUE_STORE_KEY }}
+      HERALD_MAINTAINERS_CHANNEL_ID: ${{ vars.HERALD_MAINTAINERS_CHANNEL_ID }}
+      HERALD_MERGE_APP_CLIENT_ID: ${{ vars.HERALD_MERGE_APP_CLIENT_ID }}
     steps:
-      - name: Check the environment's secrets are set
-        id: ready
-        run: |
-          missing=()
-          for name in HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_QUEUE_STORE_KEY; do
-            [ -n "${!name}" ] || missing+=("${name}")
-          done
-          if [ "${#missing[@]}" -eq 0 ]; then
-            echo "ready=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "::notice::herald reminds and reports nothing until the herald environment holds ${missing[*]} (ADR-0342)."
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.ready.outputs.ready == 'true'
         with:
           persist-credentials: false
-      - uses: nightworksio/herald@a919fad2548f330b799fa584be11a2eb6a0ecd09 # v0.1.0
+      - uses: ./.github/actions/herald-ready # zizmor: ignore[self-repository]
+        id: ready
+        with:
+          secrets: HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_QUEUE_STORE_KEY
+          variables: HERALD_MAINTAINERS_CHANNEL_ID HERALD_MERGE_APP_CLIENT_ID
+          idle: herald reminds and reports nothing
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+        if: steps.ready.outputs.ready != 'true'
+        with:
+          config: .github/herald/queue.toml
+          command: doctor
+      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
         if: steps.ready.outputs.ready == 'true'
         with:
-          release: ${{ env.HERALD_RELEASE }}
           config: .github/herald/queue.toml
           command: poll
