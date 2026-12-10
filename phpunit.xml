@@ -57,6 +57,7 @@
             <exclude>tests/Contract/Runner/interceptor</exclude>
             <exclude>tests/Contract/Runner/twins</exclude>
             <exclude>tests/Contract/Runner/streamed</exclude>
+            <exclude>tests/Contract/Runner/fresh-order</exclude>
             <exclude>tests/Contract/Runner/spawned</exclude>
             <exclude>tests/Contract/Runner/*.own-*</exclude>
             <exclude>tests/Contract/Runner/phpunit-fixture</exclude>
