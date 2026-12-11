@@ -148,7 +148,7 @@ mod tests {
     fn declines_a_report_it_does_not_read() {
         let scratch = Scratch::new("declines");
         fs::write(scratch.at("coverage.php"), b"<?php return [];").unwrap();
-        let declined = r#"{"outbreak":1,"declined":"expected php-code-coverage's report in serialization format 4 at byte 0"}"#;
+        let declined = r#"{"outbreak":1,"declined":"expected php-code-coverage's report in serialization format 3, 4 or 5 at byte 0"}"#;
 
         assert_eq!(outline(&asked(&scratch, "unused")).unwrap(), declined);
         assert_eq!(

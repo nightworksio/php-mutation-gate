@@ -257,7 +257,7 @@ it('reads the settings beneath a runner\'s options, and the defaults where they 
         ->and(Outbreak::beneath(Options::of(Json::object()), $root, Scratch::directory())->isInUse())->toBeFalse();
 })->group(...$holds);
 
-it('asks the binary for a report\'s outline, handing it the report, its format and the tests timed beside it', function () use ($report): void {
+it('asks the binary for a report\'s outline, handing it the report and the tests timed beside it', function () use ($report): void {
     $outlining = OutbreakStandIn::answering(
         '{"outbreak":1,"outline":{"files":["/project/src/A.php","/project/src/B.php"],"tests":[["T\\\\A::a",[1,0]],["T\\\\B::b",[]]]}}',
     );
@@ -269,7 +269,7 @@ it('asks the binary for a report\'s outline, handing it the report, its format a
         ['T\A::a' => ['src/B.php' => $b, 'src/A.php' => $a], 'T\B::b' => []],
         ['/project/src/A.php' => $a, '/project/src/B.php' => $b],
     ))->and($outlining->arguments())->toBe('report outline')
-        ->and($outlining->read())->toBe('{"report":"/project/coverage.php","format":4,"timed":[["T\\\\A::a",0.5],["T\\\\C::c",2.0]]}');
+        ->and($outlining->read())->toBe('{"report":"/project/coverage.php","timed":[["T\\\\A::a",0.5],["T\\\\C::c",2.0]]}');
 })->group(...$holds);
 
 it('says why the binary outlined no report: it declined, failed, answered otherwise, or there is none', function () use ($report): void {
@@ -307,7 +307,6 @@ it('asks the binary to write a report\'s map as the gate decides it, by paths fr
         ->and($converting->arguments())->toBe('report convert')
         ->and(json_decode($converting->read(), associative: true))->toBe([
             'report' => '/project/coverage.php',
-            'format' => 4,
             'into' => '/project/coverage/map.json.gz',
             'paths' => ['/project/src/A.php' => 'src/A.php'],
             'timed' => [['T\A::a', 0.5], ['T\C::c', 2.0]],
@@ -326,7 +325,6 @@ it('asks for a map admitted whole, unplaced and unkeyed with no such fields, and
     expect($converting->read())->toContain('"paths":{},')
         ->and(json_decode($converting->read(), associative: true))->toBe([
             'report' => '/project/coverage.php',
-            'format' => 4,
             'into' => '/project/map.json.gz',
             'paths' => [],
             'timed' => [['T\A::a', 0.5], ['T\C::c', 2.0]],

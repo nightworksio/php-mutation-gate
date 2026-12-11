@@ -1,6 +1,6 @@
 //! php-code-coverage's PHP report, `coverage.php`, read as data: the PHP its
 //! serializer writes, `return \unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'`,
-//! in serialization format 4, holding `buildInformation`, `basePath`, a
+//! in serialization format 3, 4 or 5, holding `buildInformation`, `basePath`, a
 //! `ProcessedCodeCoverageData` and `testResults`. Nothing in it is run.
 //!
 //! It reads only a report php-code-coverage's reader would read, and reads
