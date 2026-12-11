@@ -8,13 +8,20 @@ use function array_fill_keys;
 use function array_map;
 use function file_put_contents;
 
+use NightWorksIO\MutationGate\Adapter\Pest\CoverageFile;
+use NightWorksIO\MutationGate\Core\CannotJudge;
 use SebastianBergmann\CodeCoverage\Data\ProcessedCodeCoverageData;
+use SebastianBergmann\CodeCoverage\Exception as CoverageFailure;
 use SebastianBergmann\CodeCoverage\Serialization\Serializer;
+use SebastianBergmann\CodeCoverage\Serialization\Unserializer;
 
 use function serialize;
 use function sprintf;
 
-/** Coverage maps written as `--coverage-php` writes them, in the installed php-code-coverage's serialization format. */
+/**
+ * Coverage maps written as `--coverage-php` writes them, in the installed php-code-coverage's serialization format,
+ * and loaded as Pest's process loads them.
+ */
 final readonly class CoverageMaps
 {
     /**
@@ -64,5 +71,19 @@ final readonly class CoverageMaps
             Serializer::SERIALIZATION_FORMAT,
             serialize($coverage),
         ));
+    }
+
+    /**
+     * A map as Pest's process loads one, through the installed php-code-coverage; why not where it reads none.
+     *
+     * @param non-empty-string $file
+     */
+    public static function loaded(string $file): CoverageFile|CannotJudge
+    {
+        try {
+            return CoverageFile::loaded(new Unserializer()->unserialize($file));
+        } catch (CoverageFailure $failure) {
+            return CannotJudge::because($failure->getMessage());
+        }
     }
 }

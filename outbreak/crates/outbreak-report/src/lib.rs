@@ -23,9 +23,9 @@ use crate::request::Asked;
 ///
 /// # Errors
 ///
-/// Refuses a report it does not read, or a request for another format.
+/// Refuses a report it does not read.
 pub fn outline<'a>(report: &'a [u8], asked: &'a Asked<'a>) -> Result<Vec<u8>, Refused> {
-    let report = read(report, asked)?;
+    let report = report::read(report)?;
 
     Ok(Map::of(&report, asked, Ok)?.outline())
 }
@@ -35,27 +35,16 @@ pub fn outline<'a>(report: &'a [u8], asked: &'a Asked<'a>) -> Result<Vec<u8>, Re
 ///
 /// # Errors
 ///
-/// Refuses a report it does not read, a request for another format, or one
-/// that gives a file no path or two files one.
+/// Refuses a report it does not read, or a request that gives a file no
+/// path or two files one.
 pub fn convert<'a>(report: &'a [u8], asked: &'a Asked<'a>) -> Result<Vec<u8>, Refused> {
-    let report = read(report, asked)?;
+    let report = report::read(report)?;
     let map = Map::of(&report, asked, map::paths(asked))?;
 
     Ok(match &asked.leaving {
         Some(leaving) => map.admitted(leaving).written(asked),
         None => map.written(asked),
     })
-}
-
-fn read<'a>(report: &'a [u8], asked: &Asked<'_>) -> Result<report::Report<'a>, Refused> {
-    if asked.format != report::FORMAT {
-        return Err(Refused {
-            at: 0,
-            expected: "the serialization format this reads",
-        });
-    }
-
-    report::read(report)
 }
 
 #[cfg(test)]
@@ -106,7 +95,7 @@ mod tests {
     #[test]
     fn writes_where_the_map_was_measured_and_its_keys_as_the_gate_writes_them() {
         let report = Parts::valid().text();
-        let asked = br#"{"report":"r","format":4,"paths":{"/project/src/Ann.php":"src/Ann.php","/project/src/Zed.php":"src/Zed.php"},"timed":[["T\\D::d",1.5]],"measured":{"commit":"abc","dirty":false},"keys":{"tests/ATest.php":"k"}}"#;
+        let asked = br#"{"report":"r","paths":{"/project/src/Ann.php":"src/Ann.php","/project/src/Zed.php":"src/Zed.php"},"timed":[["T\\D::d",1.5]],"measured":{"commit":"abc","dirty":false},"keys":{"tests/ATest.php":"k"}}"#;
         let asked = request::read(asked).unwrap();
 
         assert_eq!(
@@ -118,10 +107,8 @@ mod tests {
     #[test]
     fn outlines_the_map_each_file_as_the_report_names_it() {
         let report = Parts::valid().text();
-        let asked = request::read(
-            br#"{"report":"r","format":4,"timed":[["T\\D::d",1.5],["T\\A::a",9.0]]}"#,
-        )
-        .unwrap();
+        let asked =
+            request::read(br#"{"report":"r","timed":[["T\\D::d",1.5],["T\\A::a",9.0]]}"#).unwrap();
 
         assert_eq!(
             String::from_utf8(outline(&report, &asked).unwrap()).unwrap(),
@@ -130,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_another_format_and_a_file_given_no_path_or_one_another_is_at() {
+    fn refuses_a_file_given_no_path_or_one_another_is_at() {
         let report = Parts::valid().text();
         let refused = |asked: &[u8]| {
             let asked = request::read(asked).unwrap();
@@ -138,24 +125,15 @@ mod tests {
         };
 
         assert_eq!(
-            outline(
-                &report,
-                &request::read(br#"{"report":"r","format":3}"#).unwrap()
-            )
-            .unwrap_err()
-            .expected,
-            "the serialization format this reads"
-        );
-        assert_eq!(
-            refused(br#"{"report":"r","format":4,"paths":{"/project/src/Ann.php":"src/A.php"}}"#),
+            refused(br#"{"report":"r","paths":{"/project/src/Ann.php":"src/A.php"}}"#),
             "a path for each file"
         );
         assert_eq!(
-            refused(br#"{"report":"r","format":4,"paths":{"/project/src/Ann.php":"src/A.php","/project/src/Zed.php":"src/A.php"}}"#),
+            refused(br#"{"report":"r","paths":{"/project/src/Ann.php":"src/A.php","/project/src/Zed.php":"src/A.php"}}"#),
             "a path no other file is at, PHP keeps as text"
         );
         assert_eq!(
-            refused(br#"{"report":"r","format":4,"paths":{"/project/src/Ann.php":"12","/project/src/Zed.php":"src/Z.php"}}"#),
+            refused(br#"{"report":"r","paths":{"/project/src/Ann.php":"12","/project/src/Zed.php":"src/Z.php"}}"#),
             "a path no other file is at, PHP keeps as text"
         );
     }
@@ -175,7 +153,7 @@ mod tests {
             (s("B.php"), a(&[(i(4), a(&[(i(0), i(1))]))])),
         ]);
         let report = parts.text();
-        let asked = br#"{"report":"r","format":4,"paths":{"/project/src/A.php":"src/A.php","/project/src/B.php":"src/B.php"},"loads":[[["T\\A::a",["p"],true],["T\\Gone::g",[],false]],[]],"leaving":{"T\\A::a":["src/B.php"],"T\\C::c":[]}}"#;
+        let asked = br#"{"report":"r","paths":{"/project/src/A.php":"src/A.php","/project/src/B.php":"src/B.php"},"loads":[[["T\\A::a",["p"],true],["T\\Gone::g",[],false]],[]],"leaving":{"T\\A::a":["src/B.php"],"T\\C::c":[]}}"#;
         let asked = request::read(asked).unwrap();
 
         assert_eq!(

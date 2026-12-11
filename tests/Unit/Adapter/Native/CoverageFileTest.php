@@ -63,8 +63,7 @@ it('cannot judge without a map, or with one cut off, unreadable or not a map', f
         ->and($unreadable)->toEqual($missing)
         ->and($cutOff)->toEqual(CannotJudge::because(sprintf('%s cannot be read as a coverage map: it ends before the map does.', $file)))
         ->and(CoverageFile::read($project, $file))->toEqual(CannotJudge::because(sprintf(
-            '%s cannot be read as a coverage map: File does not contain phpunit/php-code-coverage serialization format information: %s',
-            $file,
+            '%s cannot be read as a coverage map: it is not the PHP php-code-coverage writes',
             $file,
         )));
 });

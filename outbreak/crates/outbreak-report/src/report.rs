@@ -14,11 +14,17 @@ use outbreak_map::json::Refused;
 
 use crate::serial::{Cursor, Key};
 
-/// The serialization format this reads.
-pub const FORMAT: u64 = 4;
+/// The serialization formats this reads: 3 from php-code-coverage 14.3, 4 from 14.4 and 5 from 14.6.
+const FORMATS: [u8; 3] = *b"345";
 
-/// How the report opens: its format, and the start of the text it returns.
-const OPENING: &[u8] = b"<?php // phpunit/php-code-coverage serialization format 4\nreturn \\unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'\n";
+/// How the report opens, before its format.
+const OPENING: &[u8] = b"<?php // phpunit/php-code-coverage serialization format ";
+
+/// The start of the text the report returns, after its format.
+const RETURNS: &[u8] = b"\nreturn \\unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'\n";
+
+/// How far into the report the text it returns starts.
+const START: usize = OPENING.len() + 1 + RETURNS.len();
 
 /// How the report ends.
 const CLOSING: &[u8] = b"\nEND_OF_COVERAGE_SERIALIZATION\n);";
@@ -29,17 +35,25 @@ const LABEL: &[u8] = b"END_OF_COVERAGE_SERIALIZATION";
 /// The class of the report's coverage data.
 const CLASS: &[u8] = b"SebastianBergmann\\CodeCoverage\\Data\\ProcessedCodeCoverageData";
 
-/// The coverage data's properties, each private to its class.
-const PROPERTIES: [&str; 8] = [
+/// The coverage data's properties, each private to its class, in format 3.
+const PROPERTIES: [&str; 7] = [
     "lineCoverage",
     "testIdToIndex",
     "nextTestIndex",
     "functionCoverage",
-    "filesSeededFromStaticAnalysis",
     "collectsHitCounts",
     "lineCoverageSorted",
     "functionCoverageSorted",
 ];
+
+/// The properties each later format adds, from format 4 on and from format 5 on.
+const ADDED: [(u8, &str); 2] = [
+    (b'4', "filesSeededFromStaticAnalysis"),
+    (b'5', "codeUnitsSeededFromStaticAnalysis"),
+];
+
+/// The granularities a driver may say it measured at.
+const GRANULARITIES: [&[u8]; 3] = [b"Line", b"LineAndBranch", b"LineBranchAndPath"];
 
 /// A report, as the gate reads it.
 #[derive(Debug, Clone, PartialEq)]
@@ -90,21 +104,20 @@ struct Data<'a> {
 ///
 /// Refuses any text that is not a whole report this reads.
 pub fn read(text: &[u8]) -> Result<Report<'_>, Refused> {
-    let body = body(text)?;
-    let start = OPENING.len();
+    let (format, body) = body(text)?;
     let mut cursor = Cursor::over(body);
     let refused = |refused: Refused| Refused {
-        at: refused.at + start,
+        at: refused.at + START,
         expected: refused.expected,
     };
-    let (base, data, times) = top(&mut cursor).map_err(refused)?;
+    let (base, data, times) = top(&mut cursor, format).map_err(refused)?;
     cursor.end().map_err(refused)?;
 
     found(base, data, times).map_err(refused)
 }
 
-/// The serialized text the report returns.
-fn body(text: &[u8]) -> Result<&[u8], Refused> {
+/// The report's serialization format, and the serialized text it returns.
+fn body(text: &[u8]) -> Result<(u8, &[u8]), Refused> {
     let ended = text.len()
         - text
             .iter()
@@ -112,17 +125,19 @@ fn body(text: &[u8]) -> Result<&[u8], Refused> {
             .take_while(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r'))
             .count();
     let whole = text.get(..ended).unwrap_or_default();
-
-    if !whole.starts_with(OPENING) {
-        return Err(Refused {
+    let format = whole
+        .strip_prefix(OPENING)
+        .and_then(|rest| rest.split_first())
+        .filter(|(format, rest)| FORMATS.contains(format) && rest.starts_with(RETURNS))
+        .map(|(format, _)| *format)
+        .ok_or(Refused {
             at: 0,
-            expected: "php-code-coverage's report in serialization format 4",
-        });
-    }
+            expected: "php-code-coverage's report in serialization format 3, 4 or 5",
+        })?;
 
     let body = whole
         .strip_suffix(CLOSING)
-        .and_then(|rest| rest.get(OPENING.len()..))
+        .and_then(|rest| rest.get(START..))
         .ok_or(Refused {
             at: ended,
             expected: "the end php-code-coverage writes",
@@ -130,10 +145,10 @@ fn body(text: &[u8]) -> Result<&[u8], Refused> {
 
     match body.windows(LABEL.len()).position(|window| window == LABEL) {
         Some(at) => Err(Refused {
-            at: OPENING.len() + at,
+            at: START + at,
             expected: "no end before the end",
         }),
-        None => Ok(body),
+        None => Ok((format, body)),
     }
 }
 
@@ -141,7 +156,7 @@ fn body(text: &[u8]) -> Result<&[u8], Refused> {
 type Times<'a> = Vec<(&'a str, f64)>;
 
 /// The report's base path, coverage data and results.
-fn top<'a>(cursor: &mut Cursor<'a>) -> Result<(&'a str, Data<'a>, Times<'a>), Refused> {
+fn top<'a>(cursor: &mut Cursor<'a>, format: u8) -> Result<(&'a str, Data<'a>, Times<'a>), Refused> {
     let at = cursor.at();
     let count = cursor.array()?;
     let mut once = Once::default();
@@ -151,7 +166,7 @@ fn top<'a>(cursor: &mut Cursor<'a>) -> Result<(&'a str, Data<'a>, Times<'a>), Re
         match once.text(cursor)? {
             b"buildInformation" => build(cursor)?,
             b"basePath" => base = Some(utf8(cursor.string()?, cursor.at())?),
-            b"codeCoverage" => data = Some(coverage(cursor)?),
+            b"codeCoverage" => data = Some(coverage(cursor, format)?),
             b"testResults" => times = Some(results(cursor)?),
             _ => return Err(once.unknown()),
         }
@@ -185,6 +200,9 @@ fn build(cursor: &mut Cursor<'_>) -> Result<(), Refused> {
                         [&b"name"[..], b"version"]
                             .iter()
                             .all(|key| driver.text(key).is_some_and(|text| !text.is_empty()))
+                            && driver.field(b"granularity").is_none_or(|granularity| {
+                                matches!(granularity, Value::Text(text) if GRANULARITIES.contains(text))
+                            })
                     })
             })
         && information.field(b"git").is_none_or(|git| {
@@ -202,8 +220,8 @@ fn build(cursor: &mut Cursor<'_>) -> Result<(), Refused> {
     }
 }
 
-/// The coverage data: an object of its class, each of its properties once.
-fn coverage<'a>(cursor: &mut Cursor<'a>) -> Result<Data<'a>, Refused> {
+/// The coverage data: an object of its class, each of its format's properties once.
+fn coverage<'a>(cursor: &mut Cursor<'a>, format: u8) -> Result<Data<'a>, Refused> {
     let at = cursor.at();
     let (class, count) = cursor.object()?;
 
@@ -230,7 +248,11 @@ fn coverage<'a>(cursor: &mut Cursor<'a>) -> Result<Data<'a>, Refused> {
             b"testIdToIndex" => data.ids = indices(cursor)?,
             b"nextTestIndex" => drop(cursor.integer()?),
             b"functionCoverage" => none(cursor)?,
-            b"filesSeededFromStaticAnalysis" => {
+            added
+                if ADDED
+                    .iter()
+                    .any(|(from, name)| format >= *from && name.as_bytes() == added) =>
+            {
                 skip_array(cursor)?;
             }
             b"collectsHitCounts" | b"functionCoverageSorted" => drop(cursor.boolean()?),
@@ -241,7 +263,9 @@ fn coverage<'a>(cursor: &mut Cursor<'a>) -> Result<Data<'a>, Refused> {
 
     cursor.close()?;
 
-    if once.count() == PROPERTIES.len() {
+    let properties = PROPERTIES.len() + ADDED.iter().filter(|(from, _)| format >= *from).count();
+
+    if once.count() == properties {
         Ok(data)
     } else {
         Err(Refused {

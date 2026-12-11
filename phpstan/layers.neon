@@ -205,6 +205,9 @@ parameters:
                 # zlib raises a broken stream as a warning as well as answering false; the handler that keeps the
                 # warning from the run's output is restored before inflate_add's answer is returned.
                 - src/Core/Format/Gzip.php
+                # unserialize raises a text that is not one serialized value as a warning as well as answering false;
+                # the handler that keeps the warning from the run's output is restored before the answer is returned.
+                - src/Core/Coverage/SerializedReport.php
                 # A split stream's change check runs a pure expression's mutated code under a handler that keeps its
                 # warnings from the run's output, and counts one as a change; it is restored before the answer is read
                 # (ADR-0117).

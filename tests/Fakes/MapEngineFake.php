@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Tests\Fakes;
 
 use function dirname;
+use function file_get_contents;
 use function file_put_contents;
 use function in_array;
 use function is_dir;
+use function is_file;
+use function is_string;
 use function mkdir;
 
+use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Coverage\Admission;
 use NightWorksIO\MutationGate\Core\Coverage\Conversion;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
@@ -19,7 +23,9 @@ use NightWorksIO\MutationGate\Core\Coverage\MapSlices;
 use NightWorksIO\MutationGate\Core\Coverage\MapText;
 use NightWorksIO\MutationGate\Core\Coverage\MapVouch;
 use NightWorksIO\MutationGate\Core\Coverage\PendingOutline;
+use NightWorksIO\MutationGate\Core\Coverage\PhpReport;
 use NightWorksIO\MutationGate\Core\Coverage\ReportedLines;
+use NightWorksIO\MutationGate\Core\Coverage\SerializedReport;
 use NightWorksIO\MutationGate\Core\Coverage\TimedTest;
 use NightWorksIO\MutationGate\Core\File\Contents;
 use NightWorksIO\MutationGate\Core\File\Path;
@@ -28,8 +34,6 @@ use NightWorksIO\MutationGate\Core\Runner\ConvertsPhpReports;
 use NightWorksIO\MutationGate\Core\Runner\RanReport;
 use NightWorksIO\MutationGate\Core\Written;
 use NightWorksIO\MutationGate\Port\MapEngine;
-use SebastianBergmann\CodeCoverage\Exception as CoverageFailure;
-use SebastianBergmann\CodeCoverage\Serialization\Unserializer;
 
 use function sprintf;
 
@@ -98,25 +102,25 @@ final class MapEngineFake implements ConvertsPhpReports, MapEngine
         return Written::to($file);
     }
 
-    /** The map the gate builds of a report, read by running it. */
+    /** The map the gate builds of a report, read as data. */
     private function mapOf(RanReport $report): CoverageMap|NotWritten
     {
-        try {
-            $coverage = new Unserializer()->unserialize($report->file() === '' ? '.' : $report->file());
-        } catch (CoverageFailure $failure) {
-            return NotWritten::because($failure->getMessage());
+        $file = $report->file();
+        $text = is_file($file) ? file_get_contents($file) : false;
+        $read = is_string($text) ? SerializedReport::read($file, $text) : PhpReport::missingAt($file);
+
+        if ($read instanceof CannotJudge) {
+            return NotWritten::because($read->why());
         }
 
         $timed = [];
 
-        foreach ($coverage['testResults'] as $test => $result) {
-            $timed[] = TimedTest::of($test, $result['time']);
+        foreach ($read->times() as $test => $seconds) {
+            $timed[] = TimedTest::of($test, $seconds);
         }
 
-        $data = $coverage['codeCoverage'];
-
         return $report->recorded()->onto(
-            ReportedLines::of($coverage['basePath'], $data->testIds(), $data->lineCoverage())
+            ReportedLines::of($read->basePath(), $read->testIds(), $read->lineCoverage())
                 ->map($report->relative(...), ...$timed),
         );
     }

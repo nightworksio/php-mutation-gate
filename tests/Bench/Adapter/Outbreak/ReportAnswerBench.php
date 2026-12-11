@@ -34,7 +34,6 @@ final class ReportAnswerBench
                 self::answerOf($tests),
                 RanReport::at(
                     '/p/coverage.php',
-                    4,
                     RecordedBeside::nothing(),
                     static fn(string $file): Path => Path::of(substr($file, strlen('/p/'))),
                 ),

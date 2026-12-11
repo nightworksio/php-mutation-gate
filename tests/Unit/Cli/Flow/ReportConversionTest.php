@@ -62,7 +62,6 @@ function reported(bool $heldRuns = true): array
     );
     $report = RanReport::at(
         sprintf('%s/build/suite/coverage.php', $project),
-        4,
         RecordedBeside::nothing(),
         pestProject($project)->relative(...),
     );

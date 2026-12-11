@@ -124,9 +124,7 @@ it('cannot judge a file that is not a coverage map', function (): void {
     file_put_contents($file, "<?php return [];\nEND_OF_COVERAGE_SERIALIZATION\n);\n");
 
     expect(CoverageFile::at($file))->toEqual(CannotJudge::because(sprintf(
-        '%s cannot be read as a coverage map: '
-        . 'File does not contain phpunit/php-code-coverage serialization format information: %s',
-        $file,
+        '%s cannot be read as a coverage map: it is not the PHP php-code-coverage writes',
         $file,
     )));
 });

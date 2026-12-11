@@ -11,6 +11,12 @@ services:
         arguments:
             # Constants whose value only coincides with another's, meaning something else.
             coincidences:
+                'NightWorksIO\MutationGate\Core\Coverage\SerializedReport':
+                    - FORMATS # php-code-coverage's serialization formats, not an edit's letters, a token's bytes or a ranking's top
+                'NightWorksIO\MutationGate\Adapter\Pest\Unexecutable\TestTimes':
+                    - TIME # a JUnit test case's attribute, not a key of php-code-coverage's report
+                'NightWorksIO\MutationGate\Core\Proof\DigestsRecord':
+                    - COMMIT # where digests keep their commit, not a key of php-code-coverage's report
                 'NightWorksIO\MutationGate\Adapter\Process\Saying':
                     - SHOWN # the characters of a running command a progress line shows, not a cgroup name's most bytes
                 'NightWorksIO\MutationGate\Core\Config\Planning':
@@ -742,6 +748,7 @@ services:
                     - DESCRIBED # where a marker is, then what it says, not a progress line's parts
                 'NightWorksIO\MutationGate\Cli\Flow\PlannedWarmUp':
                     - ANALYSER # a field of the plan's warm-up, not a rejection's
+                    - VERSION # a field of the plan's warm-up, not a key of php-code-coverage's report
                     - SECONDS # a field of the plan's warm-up, not a Pest record's or the start-up's
                 'NightWorksIO\MutationGate\Cli\Flow\PlannedStartUp':
                     - RUNNER # a field of the plan's start-up, not a builder method, a test order or a key

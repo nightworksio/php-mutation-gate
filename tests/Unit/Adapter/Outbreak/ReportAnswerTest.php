@@ -15,7 +15,6 @@ use NightWorksIO\MutationGate\Core\Written;
 
 $report = static fn(): RanReport => RanReport::at(
     '/p/coverage.php',
-    4,
     RecordedBeside::nothing(),
     static fn(string $file): Path => Path::of(substr($file, strlen('/p/'))),
 );

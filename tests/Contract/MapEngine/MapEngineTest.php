@@ -144,7 +144,7 @@ it('writes the map of each report as the gate writes it, admitted, measured and 
 
 it('says why it reads no report where there is none', function (string $name) use ($engineAt): void {
     $root = Scratch::directory();
-    $report = RanReport::at(sprintf('%s/absent.php', $root), 4, RecordedBeside::nothing(), Path::of(...));
+    $report = RanReport::at(sprintf('%s/absent.php', $root), RecordedBeside::nothing(), Path::of(...));
     $outline = MapOutline::listed(TestIds::of(), [], []);
     $engine = $engineAt($name, $root);
     $conversion = Conversion::of($outline, NotGiven::value(), Unplaced::map(), NotGiven::value());

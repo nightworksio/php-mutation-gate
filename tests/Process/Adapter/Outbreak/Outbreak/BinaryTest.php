@@ -82,7 +82,7 @@ it('declines each report of the corpus outside what php-code-coverage writes, sa
     $declined = json_decode((string) file_get_contents(Tree::at('tests/Fixtures/DeclinedReports/declined.json')), associative: true);
 
     foreach ($declined as $name => $why) {
-        $report = RanReport::at(Tree::at(sprintf('tests/Fixtures/DeclinedReports/%s.report', $name)), 4, RecordedBeside::nothing(), Path::of(...));
+        $report = RanReport::at(Tree::at(sprintf('tests/Fixtures/DeclinedReports/%s.report', $name)), RecordedBeside::nothing(), Path::of(...));
 
         expect($engine->outlining($report)->outline())->toEqual(NotWritten::because(sprintf(ReportAnswer::DECLINED, $why)), $name);
     }
@@ -90,15 +90,5 @@ it('declines each report of the corpus outside what php-code-coverage writes, sa
     $reports = glob(Tree::at('tests/Fixtures/DeclinedReports/*.report'));
 
     expect($declined)->toHaveCount(count($reports === false ? [] : $reports));
-})->skip(fn(): bool => ! is_string(getenv('OUTBREAK_BINARY')), 'OUTBREAK_BINARY names no binary; the outbreak / boundary job builds one')
-    ->group(...$holds);
-
-it('declines a report in a format other than the one the runner reads', function () use ($binary): void {
-    $report = RanReport::at(sprintf('%s/coverage.php', CoverageReports::all()['timed']), 3, RecordedBeside::nothing(), Path::of(...));
-
-    expect(Outbreak::at($binary(), Scratch::directory())->outlining($report)->outline())->toEqual(NotWritten::because(sprintf(
-        ReportAnswer::DECLINED,
-        'expected the serialization format this reads at byte 0',
-    )));
 })->skip(fn(): bool => ! is_string(getenv('OUTBREAK_BINARY')), 'OUTBREAK_BINARY names no binary; the outbreak / boundary job builds one')
     ->group(...$holds);

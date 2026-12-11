@@ -110,7 +110,6 @@ use NightWorksIO\MutationGate\Tests\Support\PreCheckerFake;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\ShellFake;
 use NightWorksIO\MutationGate\Tests\Support\Unexecutables;
-use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 
 beforeEach(function (): void {
     GateEnvironment::clear();
@@ -210,14 +209,13 @@ it('reads the map a coverage run this job started itself left in a directory, ru
         ->and(sprintf('%s/build/none', $at->root()))->not->toBeDirectory();
 });
 
-it('names the report a coverage run this job started left in a directory, in the format it reads, with what it timed beside it', function (): void {
+it('names the report a coverage run this job started left in a directory, with what it timed beside it', function (): void {
     $at = PestCases::project();
     Scratch::write($at->root(), 'build/suite/timed-tests.jsonl', '["P\\\\Tests\\\\MoneyTest::adds",0.5,{"process":1,"firstLoaded":[],"startedProcesses":false}]');
     $report = new Pest($at, ShellFake::answering(Ran::finished(succeeded: false, output: 'not run')), Patching::off(), new CapDirectory(), new PackageDirectory(), Triage::standard()->limits()->bounds())
         ->report(CoverageRan::in(Path::of('build/suite')));
 
     expect($report->file())->toBe(sprintf('%s/build/suite/coverage.php', $at->root()))
-        ->and($report->format())->toBe(Serializer::SERIALIZATION_FORMAT)
         ->and($report->recorded()->timed())->toEqual([TimedTest::of('P\Tests\MoneyTest::adds', 0.5)])
         ->and($report->relative(sprintf('%s/src/Money.php', $at->root())))->toEqual(Path::of('src/Money.php'));
 });
@@ -601,7 +599,7 @@ it('opens a patched shard on the canary group, with the planning job\'s map writ
     $written = ShardMap::fileFor(PestCases::results($at), PestCases::money()->files());
     $loaded = null;
     $shell = new ShellFake(static function (Command $command, int $before) use ($at, $written, &$loaded): Ran {
-        $loaded ??= is_file($written) ? CoverageFile::at($written) : null;
+        $loaded ??= is_file($written) ? CoverageMaps::loaded($written) : null;
 
         return $before === 0 ? PestCases::listed($command) : PestCases::killed($command, $at);
     });
@@ -641,7 +639,7 @@ it('opens a patched shard on the map the plan readied, of its own files alone, r
     $written = ShardMap::fileFor(PestCases::results($at), PestCases::money()->files());
     $loaded = null;
     $shell = new ShellFake(static function (Command $command, int $before) use ($at, $written, &$loaded): Ran {
-        $loaded ??= is_file($written) ? CoverageFile::at($written) : null;
+        $loaded ??= is_file($written) ? CoverageMaps::loaded($written) : null;
 
         return $before === 0 ? PestCases::listed($command) : PestCases::killed($command, $at);
     });
@@ -664,7 +662,7 @@ it('readies its own map where the plan left none to open on, and opens on the ha
     $opened = static function (Patching $patching, string $readied) use ($at, $written): array {
         $loaded = null;
         $shell = new ShellFake(static function (Command $command, int $before) use ($at, $written, &$loaded): Ran {
-            $loaded ??= is_file($written) ? CoverageFile::at($written) : null;
+            $loaded ??= is_file($written) ? CoverageMaps::loaded($written) : null;
 
             return $before === 0 ? PestCases::listed($command) : PestCases::killed($command, $at);
         });
@@ -697,7 +695,7 @@ it('covers the line of a constant a shard\'s file declares with the tests that r
     $written = ShardMap::fileFor(PestCases::results($at), PestCases::money()->files());
     $loaded = null;
     $shell = new ShellFake(static function (Command $command, int $before) use ($at, $written, &$loaded): Ran {
-        $loaded ??= is_file($written) ? CoverageFile::at($written) : null;
+        $loaded ??= is_file($written) ? CoverageMaps::loaded($written) : null;
 
         return $before === 0 ? PestCases::listed($command) : PestCases::killed($command, $at);
     });

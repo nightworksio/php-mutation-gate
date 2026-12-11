@@ -62,7 +62,6 @@ $slices = static fn(): MapSlices => MapSlices::of(
 $whole = static fn(): Path => Path::of('.mutation-gate/coverage/map.json.gz');
 $report = static fn(): RanReport => RanReport::at(
     '/project/coverage.php',
-    4,
     RecordedBeside::of(
         LoadedPackages::of(ProcessLoads::of(TestLoad::of('T\A::a', 'vendor/a'), TestLoad::of('T\C::c')->startingProcesses())),
         TimedTest::of('T\A::a', 0.5),

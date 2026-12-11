@@ -19,14 +19,13 @@ use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\Coverage\PhpReport;
 use NightWorksIO\MutationGate\Core\Coverage\ReportedLines;
+use NightWorksIO\MutationGate\Core\Coverage\SerializedReport;
 use NightWorksIO\MutationGate\Core\Coverage\TimedTest;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
 use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use SebastianBergmann\CodeCoverage\Data\ProcessedCodeCoverageData;
-use SebastianBergmann\CodeCoverage\Exception as CoverageFailure;
-use SebastianBergmann\CodeCoverage\Serialization\Unserializer;
 
 use function sprintf;
 
@@ -123,18 +122,19 @@ final readonly class CoverageFile implements Covering
     }
 
     /**
-     * A whole map, which is PHP that reading runs.
+     * A whole map, read as data.
      *
      * @param non-empty-string $file
      */
     private static function unserialized(string $file): self|CannotJudge
     {
-        try {
-            $coverage = new Unserializer()->unserialize($file);
-        } catch (CoverageFailure $failure) {
-            return PhpReport::unreadableAt($file, $failure->getMessage());
-        }
+        $report = SerializedReport::read($file, sprintf('%s', file_get_contents($file)));
 
-        return self::loaded($coverage);
+        return $report instanceof CannotJudge
+            ? $report
+            : new self(
+                ReportedLines::of($report->basePath(), $report->testIds(), $report->lineCoverage()),
+                $report->times(),
+            );
     }
 }

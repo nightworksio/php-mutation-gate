@@ -31,16 +31,21 @@ ADR-0118 already has a native writer for.
 
 1. **The report is data, read natively.** `outbreak report outline` and
    `outbreak report convert` read php-code-coverage's report, serialization
-   format 4, as bytes, never running it. They read exactly what
+   format 3, 4 or 5, as bytes, never running it. They read exactly what
    php-code-coverage writes and decline anything else:
-   - the envelope, `<?php // phpunit/php-code-coverage serialization format 4`,
+   - the envelope, `<?php // phpunit/php-code-coverage serialization format`
+   and its format,
      the nowdoc `END_OF_COVERAGE_SERIALIZATION` and `);`, with only whitespace
      after it, and no line inside the nowdoc that would end it;
    - one array of `buildInformation`, `basePath`, `codeCoverage` and
      `testResults`, each once, the build information holding what
-     php-code-coverage's `Unserializer` asks of it;
-   - `codeCoverage` an object of `ProcessedCodeCoverageData`, its eight
-     private properties each once and no other, its function coverage empty;
+     php-code-coverage's `Unserializer` asks of it, a driver's granularity
+     among those it names where it gives one;
+   - `codeCoverage` an object of `ProcessedCodeCoverageData`, its format's
+     private properties each once and no other (seven in format 3, with
+     `filesSeededFromStaticAnalysis` from format 4 and
+     `codeUnitsSeededFromStaticAnalysis` from format 5), its function coverage
+     empty;
    - lines keyed by positive whole numbers, each once, their tests by index;
      test ids and file names as text, each once, never a key PHP would turn
      into a number, no file name PHP sorts as a number where the report is
@@ -48,9 +53,10 @@ ADR-0118 already has a native writer for.
    - no reference, custom serialization, enum or other object, nothing nested
      deeper than 64 levels, and every number in PHP's grammar.
 
-   The request names the serialization format the runner's php-code-coverage
-   reads, and a report or a request in another format is declined. The
-   parser is fuzzed with the binary's other inputs.
+   A report in another format is declined, so a report one release of
+   php-code-coverage wrote reads the same whichever release the gate has. The
+   gate's own PHP reading of a report reads it as data too, unserialized with
+   no class allowed. The parser is fuzzed with the binary's other inputs.
 2. **The gate decides; the binary reads and writes.** The outline answers the
    map's tests in its order, the files each ran a line of, and each file as
    the report names it: `{"outbreak": 1, "outline": {"files": [<file>, …],
@@ -60,7 +66,7 @@ ADR-0118 already has a native writer for.
    (`MapOutline`). The conversion's request then carries every decision and
    every value the gate encodes:
 
-   `{"report": <file>, "format": 4, "into": <file>, "paths": {<file as the
+   `{"report": <file>, "into": <file>, "paths": {<file as the
    report names it>: <path in the project>, …}, "timed": [[<test>,
    <seconds>], …], "loads": [[[<test>, [<package>, …], <started>], …], …],
    "leaving": {<test>: [<path it stays on>, …], …}, "measured": {"commit":
