@@ -1,7 +1,7 @@
 //! What the gate asks of a report, as compact JSON on the binary's input:
 //!
 //! ```json
-//! {"report": <path>, "format": 4, "into": <path>,
+//! {"report": <path>, "into": <path>,
 //!  "paths": {<file as the report names it>: <its path in the project>, …},
 //!  "timed": [[<test>, <seconds>], …],
 //!  "loads": [[[<test>, [<package>, …], <started a process>], …], …],
@@ -9,8 +9,7 @@
 //!  "measured": {<member>, …}, "keys": {…}}
 //! ```
 //!
-//! `report` and `format`, the serialization format the gate's own
-//! php-code-coverage reads, are always asked for; an outline needs `timed`
+//! `report` is always asked for; an outline needs `timed`
 //! besides, and a map every key but `leaving` and `keys`, which it holds where
 //! they are asked for. The gate decides every one of them: what each file's
 //! path is, which tests the run timed beside the report and what they loaded,
@@ -21,7 +20,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use outbreak_map::json::{Cursor, Key, Number, Refused};
+use outbreak_map::json::{Cursor, Key, Refused};
 
 /// One test's record of what it loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,8 +40,6 @@ pub struct Asked<'r> {
     pub text: &'r [u8],
     /// The report to read.
     pub report: String,
-    /// The serialization format the gate reads.
-    pub format: u64,
     /// Where the map is written.
     pub into: Option<String>,
     /// Each file's path in the project, by its path as the report names it.
@@ -72,7 +69,6 @@ pub fn read(text: &[u8]) -> Result<Asked<'_>, Refused> {
     let mut asked = Asked {
         text,
         report: String::new(),
-        format: 0,
         into: None,
         paths: HashMap::new(),
         timed: Vec::new(),
@@ -95,12 +91,12 @@ pub fn read(text: &[u8]) -> Result<Asked<'_>, Refused> {
         });
     }
 
-    if seen.contains("report") && seen.contains("format") {
+    if seen.contains("report") {
         Ok(asked)
     } else {
         Err(Refused {
             at: 0,
-            expected: "a report and its format",
+            expected: "a report",
         })
     }
 }
@@ -108,7 +104,6 @@ pub fn read(text: &[u8]) -> Result<Asked<'_>, Refused> {
 fn member<'r>(json: &mut Cursor<'r>, key: &str, asked: &mut Asked<'r>) -> Result<(), Refused> {
     match key {
         "report" => asked.report = json.string()?,
-        "format" => asked.format = whole(json)?,
         "into" => asked.into = Some(json.string()?),
         "paths" => asked.paths = paths(json)?,
         "timed" => asked.timed = timed(json)?,
@@ -125,18 +120,6 @@ fn member<'r>(json: &mut Cursor<'r>, key: &str, asked: &mut Asked<'r>) -> Result
     }
 
     Ok(())
-}
-
-fn whole(json: &mut Cursor<'_>) -> Result<u64, Refused> {
-    let at = json.value_start();
-
-    match json.number()? {
-        Number::Whole(value) => Ok(value),
-        Number::Other { .. } => Err(Refused {
-            at,
-            expected: "a whole number",
-        }),
-    }
 }
 
 fn paths(json: &mut Cursor<'_>) -> Result<HashMap<String, String>, Refused> {
@@ -300,12 +283,11 @@ mod tests {
 
     #[test]
     fn reads_every_key_a_request_holds() {
-        let text = br#"{"report":"/r/coverage.php","format":4,"into":"/r/map.json.gz","paths":{"/r/src/A.php":"src/A.php"},"timed":[["T::a",0.5],["T::b",2]],"loads":[[["T::a",["v/p"],true]],[]],"leaving":{"T::a":["src/A.php","src/B.php"],"T::b":[]},"measured":{"commit":"c","dirty":true},"keys":{"t/ATest.php":"k"}}"#;
+        let text = br#"{"report":"/r/coverage.php","into":"/r/map.json.gz","paths":{"/r/src/A.php":"src/A.php"},"timed":[["T::a",0.5],["T::b",2]],"loads":[[["T::a",["v/p"],true]],[]],"leaving":{"T::a":["src/A.php","src/B.php"],"T::b":[]},"measured":{"commit":"c","dirty":true},"keys":{"t/ATest.php":"k"}}"#;
         let asked = read(text).unwrap();
         let raw = |range: std::ops::Range<usize>| std::str::from_utf8(&text[range]).unwrap();
 
         assert_eq!(asked.report, "/r/coverage.php");
-        assert_eq!(asked.format, 4);
         assert_eq!(asked.into.as_deref(), Some("/r/map.json.gz"));
         assert_eq!(asked.paths["/r/src/A.php"], "src/A.php");
         assert_eq!(asked.timed.len(), 2);
@@ -326,7 +308,7 @@ mod tests {
 
     #[test]
     fn asks_for_no_admission_or_keys_where_it_holds_none() {
-        let asked = read(br#"{"report":"r","format":4}"#).unwrap();
+        let asked = read(br#"{"report":"r"}"#).unwrap();
 
         assert!(asked.leaving.is_none() && asked.keys.is_none() && asked.into.is_none());
         assert!(
@@ -340,56 +322,36 @@ mod tests {
     #[test]
     fn refuses_any_other_request() {
         for (text, expected) in [
-            (&br#"{"report":"r"}"#[..], "a report and its format"),
-            (br#"{"format":4}"#, "a report and its format"),
-            (br#"{"report": "r","format":4}"#, "compact JSON"),
+            (&br#"{"into":"m"}"#[..], "a report"),
+            (br#"{"report": "r"}"#, "compact JSON"),
+            (br#"{"report":"r","other":1}"#, "a key a request holds"),
+            (br#"{"report":"r","report":"s"}"#, "each key once"),
             (
-                br#"{"report":"r","format":4,"other":1}"#,
-                "a key a request holds",
-            ),
-            (
-                br#"{"report":"r","report":"s","format":4}"#,
+                br#"{"report":"r","paths":{"a":"b","a":"c"}}"#,
                 "each key once",
             ),
-            (br#"{"report":"r","format":4.5}"#, "a whole number"),
+            (br#"{"report":"r","timed":[["T::a"]]}"#, "another item"),
             (
-                br#"{"report":"r","format":4,"paths":{"a":"b","a":"c"}}"#,
-                "each key once",
-            ),
-            (
-                br#"{"report":"r","format":4,"timed":[["T::a"]]}"#,
-                "another item",
-            ),
-            (
-                br#"{"report":"r","format":4,"timed":[["T::a",1,2]]}"#,
+                br#"{"report":"r","timed":[["T::a",1,2]]}"#,
                 "the list's end",
             ),
+            (br#"{"report":"r","timed":[["T::a","1"]]}"#, "a number"),
+            (br#"{"report":"r","loads":[[["T::a",[1],true]]]}"#, "text"),
             (
-                br#"{"report":"r","format":4,"timed":[["T::a","1"]]}"#,
-                "a number",
-            ),
-            (
-                br#"{"report":"r","format":4,"loads":[[["T::a",[1],true]]]}"#,
-                "text",
-            ),
-            (
-                br#"{"report":"r","format":4,"loads":[[["T::a",[],1]]]}"#,
+                br#"{"report":"r","loads":[[["T::a",[],1]]]}"#,
                 "true or false",
             ),
+            (br#"{"report":"r","leaving":{"T::a":[1]}}"#, "text"),
             (
-                br#"{"report":"r","format":4,"leaving":{"T::a":[1]}}"#,
-                "text",
-            ),
-            (
-                br#"{"report":"r","format":4,"leaving":{"T::a":[],"T::a":[]}}"#,
+                br#"{"report":"r","leaving":{"T::a":[],"T::a":[]}}"#,
                 "each key once",
             ),
             (
-                br#"{"report":"r","format":4,"measured":{"commit":"c","commit":"d"}}"#,
+                br#"{"report":"r","measured":{"commit":"c","commit":"d"}}"#,
                 "each key once",
             ),
-            (br#"{"report":"r","format":4,"keys":[]}"#, "an object"),
-            (br#"{"report":"r","format":4}x"#, "the end of the text"),
+            (br#"{"report":"r","keys":[]}"#, "an object"),
+            (br#"{"report":"r"}x"#, "the end of the text"),
         ] {
             let shown = String::from_utf8_lossy(text);
 

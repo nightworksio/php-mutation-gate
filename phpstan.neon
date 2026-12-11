@@ -227,6 +227,12 @@ services:
                 - src/Adapter/Pest/Split/Unchanged.php # a schema's value site carries whatever its expression evaluates to
             decoders:
                 - src/Core/Format/Node.php
+                - src/Core/Coverage/SerializedReport.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/ReportMembers.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/ReportBuild.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/ReportLines.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/SerializedCoverage.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/ReportTimes.php # php-code-coverage's report, unserialized with no class allowed
                 - src/Core/Format/Json.php
                 - src/Core/Format/JsonText.php
                 - src/Core/Config/Parsed.php

@@ -61,3 +61,12 @@ it('names the killers of the run whose configuration and result it reads, once t
 it('reads the configuration and result of the run it is in, which names none while that run passes', function (): void {
     expect(IssueKillers::ofThisRun()->killers())->toBe([]);
 });
+
+it('tells PHPUnit from 13.5 that no signal ended the run, and an earlier release nothing more', function (string $version, array $told): void {
+    expect(IssueKillers::endedAt($version))->toBe($told);
+})->with([
+    'the last release asking nothing' => ['13.4.99', []],
+    'the first release asking' => ['13.5', [false]],
+    'a release after it' => ['13.5.1', [false]],
+    'an earlier major' => ['12.5.37', []],
+]);

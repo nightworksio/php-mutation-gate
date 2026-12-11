@@ -1,4 +1,4 @@
-use super::{CLASS, FORMAT, File, Line, OPENING, read};
+use super::{CLASS, File, Line, START, read};
 
 pub fn s(text: &str) -> String {
     format!("s:{}:\"{text}\";", text.len())
@@ -29,10 +29,12 @@ pub struct Parts {
     pub ids: String,
     pub functions: String,
     pub seeded: String,
+    pub units: String,
     pub sorted: String,
     pub results: String,
     pub top: Vec<(String, String)>,
     pub properties: Vec<(String, String)>,
+    pub format: u8,
 }
 
 impl Parts {
@@ -78,6 +80,7 @@ impl Parts {
             ids: a(&[(s("T\\B::b"), i(7)), (s("T\\A::a"), i(0))]),
             functions: a(&[]),
             seeded: a(&[(s("Null.php"), "b:1;".into())]),
+            units: a(&[(s("Null.php"), a(&[(i(0), a(&[(i(1), "b:1;".into())]))]))]),
             sorted: "b:0;".into(),
             results: a(&[
                 (
@@ -92,6 +95,7 @@ impl Parts {
             ]),
             top: Vec::new(),
             properties: Vec::new(),
+            format: b'4',
         }
     }
 
@@ -102,14 +106,22 @@ impl Parts {
             (property("testIdToIndex"), self.ids.clone()),
             (property("nextTestIndex"), i(8)),
             (property("functionCoverage"), self.functions.clone()),
-            (
-                property("filesSeededFromStaticAnalysis"),
-                self.seeded.clone(),
-            ),
             (property("collectsHitCounts"), "b:0;".into()),
             (property("lineCoverageSorted"), self.sorted.clone()),
             (property("functionCoverageSorted"), "b:1;".into()),
         ];
+        if self.format >= b'4' {
+            properties.push((
+                property("filesSeededFromStaticAnalysis"),
+                self.seeded.clone(),
+            ));
+        }
+        if self.format >= b'5' {
+            properties.push((
+                property("codeUnitsSeededFromStaticAnalysis"),
+                self.units.clone(),
+            ));
+        }
         properties.extend(self.properties.iter().cloned());
         let inner = properties
             .iter()
@@ -133,13 +145,19 @@ impl Parts {
     }
 
     pub fn text(&self) -> Vec<u8> {
-        wrapped(&self.body())
+        wrapped_in(self.format, &self.body())
     }
 }
 
 pub fn wrapped(body: &str) -> Vec<u8> {
+    wrapped_in(b'4', body)
+}
+
+fn wrapped_in(format: u8, body: &str) -> Vec<u8> {
+    let format = char::from(format);
+
     format!(
-        "<?php // phpunit/php-code-coverage serialization format 4\nreturn \\unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'\n{body}\nEND_OF_COVERAGE_SERIALIZATION\n);"
+        "<?php // phpunit/php-code-coverage serialization format {format}\nreturn \\unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'\n{body}\nEND_OF_COVERAGE_SERIALIZATION\n);"
     )
     .into_bytes()
 }
@@ -153,7 +171,6 @@ fn reads_a_report_as_the_gate_reads_it() {
     let text = Parts::valid().text();
     let report = read(&text).unwrap();
 
-    assert_eq!(FORMAT, 4);
     assert_eq!(report.base, "/project/src/");
     assert_eq!(report.ids, ["T\\B::b", "T\\A::a"]);
     assert_eq!(
@@ -182,6 +199,50 @@ fn reads_a_report_as_the_gate_reads_it() {
         ]
     );
     assert_eq!(report.times, [("T\\A::a", 0.25), ("T\\C::c", 2.0)]);
+}
+
+#[test]
+fn reads_each_format_php_code_coverage_writes_from_14_3() {
+    let text = Parts::valid().text();
+    let four = read(&text).unwrap();
+
+    for format in *b"35" {
+        let mut parts = Parts::valid();
+        parts.format = format;
+        let text = parts.text();
+
+        assert_eq!(read(&text).unwrap(), four, "format {}", char::from(format));
+    }
+}
+
+#[test]
+fn refuses_a_property_its_format_does_not_have_and_one_it_lacks() {
+    let property = |name: &str| s(&format!("\0{}\0{name}", class()));
+    let mut three = Parts::valid();
+    three.format = b'3';
+    three.properties = vec![(property("filesSeededFromStaticAnalysis"), a(&[]))];
+    let mut four = Parts::valid();
+    four.properties = vec![(property("codeUnitsSeededFromStaticAnalysis"), a(&[]))];
+    let mut five = Parts::valid();
+    five.format = b'5';
+    let lacking = five.body().replacen(
+        &format!(
+            "{}{}",
+            property("codeUnitsSeededFromStaticAnalysis"),
+            five.units
+        ),
+        "",
+        1,
+    );
+    let lacking = lacking.replacen(":9:{", ":8:{", 1);
+
+    assert_ne!(lacking, five.body());
+    assert_eq!(refused(&three.text()), refused(&four.text()));
+    assert_eq!(
+        refused(&wrapped_in(b'5', &lacking)),
+        "every property of php-code-coverage's coverage data"
+    );
+    assert!(read(&wrapped_in(b'4', &lacking)).is_ok());
 }
 
 #[test]
@@ -258,10 +319,14 @@ fn refuses_a_report_that_is_not_whole_as_php_code_coverage_writes_it() {
         text
     };
 
+    let opening = "php-code-coverage's report in serialization format 3, 4 or 5";
+
     assert_eq!(whole[56], b'4');
     assert_refused(&[
-        (b"<?php return [];".to_vec(), "php-code-coverage's report in serialization format 4"),
-        (formatted(b'3'), "php-code-coverage's report in serialization format 4"),
+        (b"<?php return [];".to_vec(), opening),
+        (formatted(b'2'), opening),
+        (formatted(b'6'), opening),
+        ([&whole[..57], b"5", &whole[57..]].concat(), opening),
         (whole[..whole.len() - 1].to_vec(), "the end php-code-coverage writes"),
         ([whole.clone(), b"\necho 1;".to_vec()].concat(), "the end php-code-coverage writes"),
         ([whole.clone(), b"\0".to_vec()].concat(), "the end php-code-coverage writes"),
@@ -294,10 +359,10 @@ fn says_where_in_the_file_it_refuses_a_report() {
         "build information, a base path, coverage data and results"
     );
     for (text, at) in [
-        (wrapped(&format!("{body}N;")), OPENING.len() + body.len()),
+        (wrapped(&format!("{body}N;")), START + body.len()),
         (
             wrapped(&format!("{}{body}", s("END_OF_COVERAGE_SERIALIZATION"))),
-            OPENING.len() + 6,
+            START + 6,
         ),
     ] {
         assert_eq!(read(&text).unwrap_err().at, at);
@@ -313,8 +378,8 @@ fn refuses_a_report_whose_parts_it_is_not_sure_of() {
         1,
     );
     let short = Parts::valid().body().replacen(":8:{", ":7:{", 1).replacen(
-        &format!("{}b:1;}}", property("functionCoverageSorted")),
-        "}",
+        &format!("{}b:1;", property("functionCoverageSorted")),
+        "",
         1,
     );
 
@@ -468,15 +533,28 @@ fn runtime() -> (String, String) {
 }
 
 fn coverage(driver: &str, format: &str) -> (String, String) {
+    measured(&[(s("name"), s(driver)), (s("version"), s("1"))], format)
+}
+
+/// The coverage of a driver that says it measured at a granularity.
+fn granular(granularity: &str) -> (String, String) {
+    measured(
+        &[
+            (s("name"), s("Xdebug")),
+            (s("version"), s("3.5.0")),
+            (s("granularity"), granularity.into()),
+        ],
+        "i:5;",
+    )
+}
+
+fn measured(driver: &[(String, String)], format: &str) -> (String, String) {
     (
         s("phpCodeCoverage"),
         a(&[
-            (s("version"), s("14.5.0")),
+            (s("version"), s("14.6.0")),
             (s("serializationFormat"), format.into()),
-            (
-                s("driverInformation"),
-                a(&[(s("name"), s(driver)), (s("version"), s("1"))]),
-            ),
+            (s("driverInformation"), a(driver)),
         ]),
     )
 }
@@ -502,7 +580,21 @@ fn reads_the_build_information_php_code_coverage_asks_for() {
     let timestamp = (s("timestamp"), s("t"));
 
     assert!(build(&[timestamp.clone(), runtime(), coverage("PCOV", "i:4;")]).is_ok());
-    assert!(build(&[timestamp, runtime(), coverage("PCOV", "i:4;"), git("b:1;")]).is_ok());
+    assert!(
+        build(&[
+            timestamp.clone(),
+            runtime(),
+            coverage("PCOV", "i:4;"),
+            git("b:1;")
+        ])
+        .is_ok()
+    );
+    for granularity in ["Line", "LineAndBranch", "LineBranchAndPath"] {
+        assert!(
+            build(&[timestamp.clone(), runtime(), granular(&s(granularity))]).is_ok(),
+            "{granularity}"
+        );
+    }
 }
 
 #[test]
@@ -547,6 +639,10 @@ fn refuses_build_information_php_code_coverage_refuses() {
         vec![timestamp(), runtime(), coverage("PCOV", "d:4.0;")],
         vec![timestamp(), runtime(), coverage("", "i:4;")],
         vec![timestamp(), runtime(), (s("phpCodeCoverage"), "N;".into())],
+        vec![timestamp(), runtime(), granular(&s("line"))],
+        vec![timestamp(), runtime(), granular(&s("Path"))],
+        vec![timestamp(), runtime(), granular(&i(1))],
+        vec![timestamp(), runtime(), granular("N;")],
     ] {
         assert_eq!(build(&entries), Err(refused));
     }

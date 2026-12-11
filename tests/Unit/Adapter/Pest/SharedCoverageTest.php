@@ -16,6 +16,7 @@ use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
+use NightWorksIO\MutationGate\Tests\Support\CoverageMaps;
 use NightWorksIO\MutationGate\Tests\Support\GzipBomb;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
@@ -65,7 +66,7 @@ it('writes a map as --coverage-php writes one, which reads back as the same map,
         ->covered(Path::of('src/Tax.php'), Line::of(3), TestId::of('TaxTest::rates'));
 
     SharedCoverage::write($untimed, $at, $target);
-    $read = CoverageFile::at($target);
+    $read = CoverageMaps::loaded($target);
 
     expect($read instanceof CoverageFile ? $read->map($at) : $read)->toEqual(CoverageMap::of(
         CoveredLine::of(Path::of('src/Money.php'), 1, 'MoneyTest::adds'),
@@ -102,7 +103,7 @@ it('hands each line the tests that cover it, wherever they stand among the map\'
     );
 
     SharedCoverage::write($map, $at, $target);
-    $read = CoverageFile::at($target);
+    $read = CoverageMaps::loaded($target);
 
     expect($read instanceof CoverageFile ? $read->map($at)->testsCovering(Path::of('src/Tax.php'), Line::of(7), Line::of(7)) : $read)
         ->toEqual(TestIds::of(TestId::of('TaxTest::rounds'), TestId::of('TaxTest::rates')));
@@ -132,7 +133,7 @@ it('writes a test name that closes php-code-coverage\'s nowdoc as data, which re
     $map = CoverageMap::of(CoveredLine::of(Path::of('src/Money.php'), 3, $hostile));
 
     SharedCoverage::write($map, $at, $target);
-    $read = CoverageFile::at($target);
+    $read = CoverageMaps::loaded($target);
 
     expect($read instanceof CoverageFile ? $read->map($at)->testsCovering(Path::of('src/Money.php'), Line::of(3), Line::of(3)) : $read)
         ->toEqual(TestIds::of(TestId::of($hostile)))
@@ -148,7 +149,7 @@ it('writes a map in place of a link at the target, dangling or not, and never th
 
     expect(is_link($target))->toBeFalse()
         ->and(file_exists(sprintf('%s/planted.php', $at->root())))->toBeFalse()
-        ->and(CoverageFile::at($target))->toBeInstanceOf(CoverageFile::class);
+        ->and(CoverageMaps::loaded($target))->toBeInstanceOf(CoverageFile::class);
 });
 
 it('writes no map where what is at the target cannot be removed', function (): void {

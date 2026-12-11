@@ -222,7 +222,7 @@ it('writes the map Outbreak converted of a run\'s report where it is told, and k
     $project = FlowCommands::project(sprintf('"outbreak": {"enabled": true, "binary": "%s", "serve": {"enabled": false}}', $binary));
     $converted = CoverageMapFile::in(Workspace::convertedCoverage())->value();
     Scratch::write($project, $converted, 'the converted map');
-    $report = RanReport::at(sprintf('%s/build/suite/coverage.php', $project), 4, RecordedBeside::nothing(), Path::of(...));
+    $report = RanReport::at(sprintf('%s/build/suite/coverage.php', $project), RecordedBeside::nothing(), Path::of(...));
     $runner = new CoverageAsked(ScriptedRunner::fixture(), Flows::map())->reporting($report);
 
     $written = FlowCommands::run(

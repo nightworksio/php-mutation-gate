@@ -32,7 +32,6 @@ use NightWorksIO\MutationGate\Core\Runner\CoverageRead;
 use NightWorksIO\MutationGate\Core\Runner\CoverageRun;
 use NightWorksIO\MutationGate\Core\Runner\Leftover;
 use NightWorksIO\MutationGate\Core\Runner\RanReport;
-use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 
 use function unlink;
 
@@ -69,7 +68,6 @@ final readonly class Coverage
         return $this->framework->report() === CoverageReport::Php
             ? RanReport::at(
                 $this->mapIn($ran->directory()),
-                Serializer::SERIALIZATION_FORMAT,
                 RecordedBeside::nothing(),
                 $this->project->relative(...),
             )

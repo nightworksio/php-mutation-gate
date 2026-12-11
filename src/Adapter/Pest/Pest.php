@@ -57,7 +57,6 @@ use NightWorksIO\MutationGate\Core\Test\TestNames;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Port\MapEngine;
 use NightWorksIO\MutationGate\Port\Runner;
-use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 
 use function sprintf;
 
@@ -206,7 +205,6 @@ final readonly class Pest implements ControlsSideBySide, LeavesPhpReport, ListsS
 
         return RanReport::at(
             sprintf('%s/%s', $directory, Invocation::MAP),
-            Serializer::SERIALIZATION_FORMAT,
             TimedTests::beside(sprintf('%s/%s', $directory, Invocation::TIMED)),
             $this->project->relative(...),
         );

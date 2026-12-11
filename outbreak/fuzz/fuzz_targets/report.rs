@@ -22,7 +22,7 @@ fuzz_target!(|bytes: &[u8]| {
         return;
     };
     let base = read.base.trim_end_matches('/');
-    let mut asked = br#"{"report":"r","format":4,"paths":{"#.to_vec();
+    let mut asked = br#"{"report":"r","paths":{"#.to_vec();
 
     for (at, file) in read.files.iter().enumerate() {
         if at > 0 {

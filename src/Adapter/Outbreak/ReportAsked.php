@@ -19,11 +19,10 @@ use stdClass;
  * What the gate asks `outbreak report outline` and `outbreak report convert`
  * of a run's report (ADR-0119), as compact JSON written as the gate writes
  * its map, so that the binary copies the seconds, packages, where the map was
- * measured and its entries' keys as they stand: the report and the format
- * the runner reads; the tests the run timed beside it and what they loaded;
- * and for a map, where it is written, each file's path in the project, the
- * tests leaving with the files each stays on, where it was measured and its
- * entries' keys.
+ * measured and its entries' keys as they stand: the report; the tests the run
+ * timed beside it and what they loaded; and for a map, where it is written,
+ * each file's path in the project, the tests leaving with the files each
+ * stays on, where it was measured and its entries' keys.
  *
  * @internal
  */
@@ -34,7 +33,6 @@ final readonly class ReportAsked
     {
         return JsonText::compact([
             'report' => $report->file(),
-            'format' => $report->format(),
             'timed' => self::timed($report),
         ]);
     }
@@ -48,7 +46,6 @@ final readonly class ReportAsked
 
         return JsonText::compact([
             'report' => $report->file(),
-            'format' => $report->format(),
             'into' => $into,
             'paths' => self::object(self::paths($conversion)),
             'timed' => self::timed($report),

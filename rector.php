@@ -6,6 +6,7 @@ use Rector\CodeQuality\Rector\Ternary\ArrayKeyExistsTernaryThenValueToCoalescing
 use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
+use Rector\Php71\Rector\FuncCall\RemoveExtraParametersRector;
 
 $phpstanCache = __DIR__ . '/.phpstan-cache';
 
@@ -49,6 +50,8 @@ return RectorConfig::configure()
             __DIR__ . '/tests/Unit/Core/Stub/TestFileTest.php',
             // A warm worker's child reads Laravel's testing by its names, and the gate requires no Laravel (A1).
             __DIR__ . '/src/Adapter/Pest/Warm/Database/Laravel.php',
+            // Core reads php-code-coverage's coverage data by its class's name, and names nothing of php-code-coverage (A1).
+            __DIR__ . '/src/Core/Coverage/SerializedCoverage.php',
             // A runner names a fixture project's test by its class as the runner writes it, a class the package never loads.
             __DIR__ . '/tests/Unit/Adapter/Pest/FreshRunsTest.php',
             __DIR__ . '/tests/Contract/Runner/ControlsTest.php',
@@ -67,6 +70,9 @@ return RectorConfig::configure()
         // Pest binds a closure in a dataset to the test case before calling it,
         // and the closure of a static method cannot be bound.
         ArrowFunctionDelegatingCallToFirstClassCallableRector::class => [__DIR__ . '/tests'],
+        // PHPUnit 13.5's exit code calculation takes a third argument the release Pest pins here does not declare,
+        // and the gate passes it to whichever release the project installed.
+        RemoveExtraParametersRector::class => [__DIR__ . '/src/Adapter/PhpUnit/IssueKillers.php'],
         // It writes `??` on an array subscript, which C9 refuses.
         ArrayKeyExistsTernaryThenValueToCoalescingRector::class,
         // The runner contract suite's fixture is a project of its own, written as a user's library is.
