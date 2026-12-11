@@ -190,8 +190,8 @@
       "evidence": "none",
       "why": "Tally writes its report to the job summary and annotates each slower, faster, new or unmeasured benchmark itself."
     },
-    "lowest": {
-      "check": "lowest dependencies",
+    "range/lowest": {
+      "check": "range / lowest dependencies",
       "checks": "The suite on the lowest PHP composer.json admits, 8.4, against the oldest release of every dependency it admits.",
       "reproduce": "on PHP 8.4: composer update --prefer-lowest --prefer-stable && composer test && composer test:network",
       "evidence": [
@@ -204,8 +204,8 @@
         "error": "A test threw against the lowest dependencies: a lower bound in composer.json no longer works."
       }
     },
-    "newest": {
-      "check": "newest PHP",
+    "range/newest": {
+      "check": "range / newest PHP",
       "checks": "The suite on the newest PHP the gate supports, 8.6, against the locked dependencies.",
       "reproduce": "on PHP 8.6: composer install && composer test && composer test:network",
       "evidence": [

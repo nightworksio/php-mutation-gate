@@ -19,7 +19,7 @@ def pull(*paths: str) -> dict[str, str]:
 
 
 # The jobs that judge the program, in ci.yml's order.
-PROGRAM = ["alone", "guards", "checks", "tests", "leg", "lowest", "newest", "tally", "phar"]
+PROGRAM = ["alone", "guards", "checks", "tests", "leg", "range", "tally", "phar"]
 NOTHING = {"jobs": "[]", "runners": "[]", "legs": "[]", "warm": "false", "hooks": "false", "builds": "false"}
 EVERYTHING = {
     "jobs": json.dumps(list(scope.GATED)),

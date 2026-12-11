@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Core\Migration\Migration;
 use NightWorksIO\MutationGate\Core\Migration\Migrations;
 use NightWorksIO\MutationGate\Core\Migration\Rename;
 use NightWorksIO\MutationGate\Core\NotGiven;
+use NightWorksIO\MutationGate\Tests\Support\JsonSyntax;
 
 function migratingRenames(): Migrations
 {
@@ -43,7 +44,7 @@ it('moves a baseline key by key, leaving any $schema, and says a current file ch
 it('cannot migrate a file that holds no JSON object', function (): void {
     expect(Migrating::json('mutation-gate.json', '[1]', migratingRenames()))
         ->toEqual(CannotJudge::because('mutation-gate.json cannot be migrated: The file holds JSON, but not an object.'))
-        ->and(Migrating::baseline('b.json', '{', migratingRenames()))->toEqual(CannotJudge::because('b.json cannot be migrated: Syntax error.'));
+        ->and(Migrating::baseline('b.json', '{', migratingRenames()))->toEqual(CannotJudge::because(sprintf('b.json cannot be migrated: %s', JsonSyntax::why('{'))));
 });
 
 it('writes a file of another format again only where a change applies, noting that its comments are not kept', function (): void {

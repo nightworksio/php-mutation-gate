@@ -123,6 +123,11 @@ final class CgroupTreeFake
         return strlen($data);
     }
 
+    public function stream_flush(): bool
+    {
+        return true;
+    }
+
     public function stream_eof(): bool
     {
         return $this->at >= strlen(self::$tree[$this->path]);

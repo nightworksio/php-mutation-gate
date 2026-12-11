@@ -32,9 +32,9 @@ Run by `what changed`. It prints the job's outputs, one `name=value` per line:
 
 What each job reads (INPUTS):
 
-- `checks`, `lowest`, `newest`, `tally` and `phar`: the program, every path that is neither
-  documentation nor another gate's own file (`is_program`). `tally` and
-  `phar` read their own workflow beside it, and `guards` ARCHITECTURE.md,
+- `checks`, `range`, `tally` and `phar`: the program, every path that is neither
+  documentation nor another gate's own file (`is_program`). `range`, `tally`
+  and `phar` read their own workflow beside it, and `guards` ARCHITECTURE.md,
   whose rule tables the Guards suite plants.
 - `tests` and `alone`: the program and what the suites read beside it, the
   documents CODE_DOCS lists, the action and the reusable workflow. `tests`
@@ -91,7 +91,7 @@ LEG_TABLE = json.loads(Path(__file__).resolve().with_name("legs.json").read_text
 RUNNERS = tuple(LEG_TABLE)
 
 # The jobs of ci.yml this script gates, in the workflow's order.
-GATED = ("site", "alone", "guards", "checks", "tests", "leg", "lowest", "newest", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
+GATED = ("site", "alone", "guards", "checks", "tests", "leg", "range", "tally", "phar", "image", "runner-contracts", "end-to-end", "outbreak", "replay")
 
 # The job that runs the legs, the end-to-end workflow's jobs by the input that
 # runs each, and the job that decides every output.
@@ -244,6 +244,9 @@ IMAGE = ("Dockerfile", ".dockerignore", "box.json.dist", "scoper.inc.php", "scri
 # The workflow that builds the PHAR and runs its smoke suite.
 PHAR = ".github/workflows/phar.yml"
 
+# The workflow that runs the suite at both ends of the PHP range.
+RANGE = ".github/workflows/range.yml"
+
 # The workflow that counts the gate's hot paths with Tally (ADR-0154).
 TALLY = ".github/workflows/tally.yml"
 
@@ -369,8 +372,7 @@ INPUTS: dict[str, Callable[[str], bool]] = {
     "checks": is_program,
     "tests": lambda path: suites_read(path) or under(path, SONAR),
     "leg": lambda path: suites_read(path) or under(path, SONAR),
-    "lowest": is_program,
-    "newest": is_program,
+    "range": lambda path: is_program(path) or path == RANGE,
     "tally": lambda path: is_program(path) or path == TALLY,
     "phar": lambda path: is_program(path) or path == PHAR,
     "image": lambda path: path in IMAGE,

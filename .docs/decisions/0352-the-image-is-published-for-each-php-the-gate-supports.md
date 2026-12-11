@@ -43,7 +43,10 @@
    It moves to a release once one builds on every PHP the image carries.
 4. **The suite runs on the newest PHP.** A `newest PHP` job runs it on 8.6
    against the locked dependencies, as `lowest dependencies` runs it on 8.4
-   against the oldest. Outbreak's extension is built for 8.6 as well.
+   against the oldest. Both are jobs of `range.yml`, which ci.yml calls, so
+   their checks are `range / newest PHP` and `range / lowest dependencies`.
+   Outbreak's extension is built for 8.6 as well, with ext-php-rs 0.16.5, the
+   first release that accepts PHP 8.6's API.
 5. **The image job of CI builds every PHP on every platform**, so a release
    never builds one for the first time.
 

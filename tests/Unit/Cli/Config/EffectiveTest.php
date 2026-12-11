@@ -45,6 +45,7 @@ use NightWorksIO\MutationGate\Extension\Extensions;
 use NightWorksIO\MutationGate\Port\ConfigLoader;
 use NightWorksIO\MutationGate\Tests\Fakes\ExtensionFake;
 use NightWorksIO\MutationGate\Tests\Support\Configs;
+use NightWorksIO\MutationGate\Tests\Support\JsonSyntax;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\SettingsCases;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
@@ -307,8 +308,9 @@ it('cannot judge a config file it cannot read', function () use ($effective, $no
     Scratch::write($project, 'mutation-gate.json', '{"runner": ');
 
     expect($effective($project)->settings($nothing()))->toEqual(CannotJudge::because(sprintf(
-        '%s/mutation-gate.json is not JSON: Syntax error.',
+        '%s/mutation-gate.json is not JSON: %s',
         $project,
+        JsonSyntax::why('{"runner": '),
     )));
 });
 

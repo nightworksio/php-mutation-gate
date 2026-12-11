@@ -256,7 +256,7 @@ it('reaches a file\'s end only once a read gets nothing, as a loop over its line
     });
 
     expect($served)->toBe($native)
-        ->and($native[0])->toBe([[ "a\n", "b\n", false], false, ["a\n", "b\n", '']]);
+        ->and($native[0])->toBe([[ "a\n", "b\n", false], false, ["a\n", "b\n", PHP_VERSION_ID >= 80600 ? false : '']]);
 });
 
 it('says a file is not yet at its end after a read that asked for more than was left, where PHP\'s own wrapper says it is', function (): void {
