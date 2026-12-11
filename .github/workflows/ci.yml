@@ -593,11 +593,14 @@ jobs:
         if: failure()
         run: python3 .github/scripts/gate_summary.py coverage
 
-  # The suite at both ends of the PHP range the gate supports (range.yml).
+  # The suite at both ends of the PHP range the gate supports (range.yml), called on every run so its required
+  # checks report: a called workflow's checks report only when its caller runs.
   range:
     needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'range')) }}
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/range.yml # zizmor: ignore[self-repository]
+    with:
+      reached: ${{ needs.scope.result != 'success' || contains(fromJSON(needs.scope.outputs.jobs || '[]'), 'range') }}
 
   # The gate's hot paths against tests/Bench's numbers (ADR-0154).
   tally:

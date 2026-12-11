@@ -1,11 +1,17 @@
 # The suite at both ends of the PHP range the gate supports: on the lowest PHP
 # composer.json admits, against the oldest release of every dependency it
 # admits, and on the newest PHP, against the locked dependencies. Called by
-# ci.yml where a change reaches the program, and nightly.
+# ci.yml on every run, so its required checks report; its jobs run where a
+# change reaches the program, and nightly.
 name: range
 
 on:
   workflow_call:
+    inputs:
+      reached:
+        description: Whether the change reaches the program, so both ends of the range run.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ jobs:
   # rather than by whoever installs it.
   lowest:
     name: lowest dependencies
+    if: inputs.reached
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -67,6 +74,7 @@ jobs:
   # whoever runs the gate there.
   newest:
     name: newest PHP
+    if: inputs.reached
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
