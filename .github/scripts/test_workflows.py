@@ -720,7 +720,7 @@ class Shards(unittest.TestCase):
 
 
 # An artifact's name or pattern, cut where the attempt that keys it begins.
-KEYED = re.compile(r"^(mutation-gate-[a-z-]+)-\$\{\{ (github\.run_attempt|needs\.([a-z-]+)\.outputs\.attempt) \}\}")
+KEYED = re.compile(r"^(mutation-gate-[a-z-]+)-\$\{\{ (github\.run_attempt|env\.ARTIFACT_KEY|needs\.([a-z-]+)\.outputs\.attempt) \}\}")
 
 
 def artifacts(lines: list[str], action: str) -> list[str]:
@@ -784,11 +784,20 @@ class Trust(unittest.TestCase):
 
 
 class Attempts(unittest.TestCase):
+    def test_the_early_call_keys_its_artifacts_apart_from_the_full_call_s(self):
+        self.assertIn(
+            "  ARTIFACT_KEY: ${{ github.run_attempt }}${{ inputs.early-only && '-early' || '' }}",
+            lines_of(WORKFLOW),
+        )
+
     def test_every_artifact_one_job_hands_another_is_named_with_the_attempt_its_writer_gives(self):
         # A run whose jobs are all run again keeps the artifacts every earlier
         # attempt wrote, and a name alone finds an earlier attempt's where this
         # one wrote none. The verdict then read results of another plan, or
-        # failed downloading an artifact of a job that was run again.
+        # failed downloading an artifact of a job that was run again. A caller
+        # that runs the early call beside the full one gets two of each name
+        # unless the key tells the calls apart, and a shard of the full call
+        # then reads the early plan, which holds no shard.
         found = jobs(WORKFLOW)
         keyed_by = {}
         for name, lines in found.items():
@@ -799,7 +808,10 @@ class Attempts(unittest.TestCase):
                 with self.subTest(job=name, artifact=written):
                     self.assertIsNotNone(key)
                     by = key.group(3) or name
-                    self.assertIn(f"      attempt: ${{{{ github.run_attempt }}}}", found[by])
+                    keyed = "github.run_attempt" if key.group(1) == "mutation-gate-stopped" else "env.ARTIFACT_KEY"
+                    if key.group(3) is None:
+                        self.assertEqual(keyed, key.group(2))
+                    self.assertIn(f"      attempt: ${{{{ {keyed} }}}}", found[by])
                     keyed_by[key.group(1)] = by
 
         self.assertEqual(keyed_by["mutation-gate-result"], "plan")

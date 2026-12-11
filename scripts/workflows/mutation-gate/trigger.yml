@@ -241,6 +241,12 @@ on:
 permissions: {}
 
 env:
+  # What names every artifact one job of this call hands another: the run's
+  # attempt, which keeps an earlier attempt's apart, and whether the call is
+  # the early one, which keeps its artifacts apart from those of the call a
+  # caller runs beside it in the same run (ADR-0135). Only what tells the
+  # shards to stop is the whole run's.
+  ARTIFACT_KEY: ${{ github.run_attempt }}${{ inputs.early-only && '-early' || '' }}
   # The directory each job checks this workflow's own repository out into, at
   # the commit it was called at: under .mutation-gate, which the gate leaves
   # out of every change and every proof key.

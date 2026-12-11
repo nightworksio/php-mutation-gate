@@ -294,7 +294,7 @@ it('hands each shard the plan\'s whole map beside its own, removing only the oth
     $removing = Lenient::text(Lenient::items($shard)[$touching[0]]->field('run'));
     $plan = $jobs->field('plan')->field('steps');
     $uploads = WorkflowFile::stepsWhere($plan, 'uses', static fn(string $uses): bool => str_starts_with($uses, 'actions/upload-artifact@'));
-    $named = 'mutation-gate-coverage-${{ github.run_attempt }}';
+    $named = 'mutation-gate-coverage-${{ env.ARTIFACT_KEY }}';
     $uploaded = array_values(array_filter(
         $uploads,
         static fn(int $at): bool => Lenient::text(Lenient::items($plan)[$at]->field('with')->field('name')) === $named,
