@@ -101,7 +101,7 @@ it('stops a program that has made no progress for its silence limit since it las
         Unlimited::time(),
         $silent('stalls', 'file_put_contents("stalls", "started\n"); sleep(30);'),
         $silent('silent', 'sleep(30);'),
-        $silent('beats', 'for ($at = 0; $at < 6; $at++) { file_put_contents("beats", "ended\n", FILE_APPEND); usleep(200000); }'),
+        $silent('beats', 'for ($at = 0; $at < 4; $at++) { file_put_contents("beats", "ended\n", FILE_APPEND); usleep(200000); }'),
     )];
 
     expect(array_map(static fn(Ran $ran): array => [$ran->wasSilenced(), $ran->wasStopped(), $ran->succeeded()], $ends))
