@@ -33,8 +33,6 @@ return RectorConfig::configure()
         codeQuality: true,
         typeDeclarations: true,
         privatization: true,
-        instanceOf: true,
-        earlyReturn: true,
     )
     ->withSkip([
         // An architecture rule names namespaces, and a namespace with no class
@@ -51,8 +49,20 @@ return RectorConfig::configure()
             __DIR__ . '/tests/Unit/Core/Stub/TestFileTest.php',
             // A warm worker's child reads Laravel's testing by its names, and the gate requires no Laravel (A1).
             __DIR__ . '/src/Adapter/Pest/Warm/Database/Laravel.php',
-            // A JUnit log names the fixture's test class as Pest writes it, a class the package never loads.
+            // A runner names a fixture project's test by its class as the runner writes it, a class the package never loads.
             __DIR__ . '/tests/Unit/Adapter/Pest/FreshRunsTest.php',
+            __DIR__ . '/tests/Contract/Runner/ControlsTest.php',
+            __DIR__ . '/tests/Contract/Runner/KillsTest.php',
+            __DIR__ . '/tests/Contract/Runner/Library.php',
+            __DIR__ . '/tests/Contract/Runner/PhpUnitRuntimeTest.php',
+            __DIR__ . '/tests/Contract/Runner/PhpUnitWarmTest.php',
+            __DIR__ . '/tests/Contract/Runner/WarmControlsTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Infection/KillingTestsTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Infection/ResultsTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Native/MutantRunTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Native/MutationRunTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Native/Warm/WorkforceTest.php',
+            __DIR__ . '/tests/Unit/Adapter/Pest/SelectionTest.php',
         ],
         // Pest binds a closure in a dataset to the test case before calling it,
         // and the closure of a static method cannot be bound.

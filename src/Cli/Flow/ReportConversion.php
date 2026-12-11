@@ -92,7 +92,7 @@ final readonly class ReportConversion
 
         return match (true) {
             ! $outline instanceof MapOutline => $outline,
-            $admission instanceof CannotJudge, $admission instanceof NotWritten => $admission,
+            $admission instanceof CannotJudge => $admission,
             default => $this->moved($this->convert($this->conversion($outline, $admission, $at, $entries)), $into),
         };
     }

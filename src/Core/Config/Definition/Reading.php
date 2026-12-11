@@ -41,7 +41,10 @@ final readonly class Reading
      */
     public static function of(object|string|int|float|bool $value): self
     {
-        return new self($value, []);
+        /** @var self<U> $reading */
+        $reading = new self($value, []);
+
+        return $reading;
     }
 
     /**
