@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\ConfigFile;
 use NightWorksIO\MutationGate\Core\Config\ConfigReads;
 use NightWorksIO\MutationGate\Core\File\Path;
+use NightWorksIO\MutationGate\Tests\Support\JsonSyntax;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
 afterEach(function (): void {
@@ -19,7 +20,7 @@ it('cannot judge a file that is not JSON, naming it', function (): void {
     $file = sprintf('%s/mutation-gate.json', $project);
 
     expect(new JsonConfig()->load(ConfigFile::at(Path::of($file), Path::of($project))))
-        ->toEqual(CannotJudge::because(sprintf('%s is not JSON: Syntax error.', $file)));
+        ->toEqual(CannotJudge::because(sprintf('%s is not JSON: %s', $file, JsonSyntax::why('{"runner": '))));
 });
 
 it('cannot judge a directory where the file should be', function (): void {

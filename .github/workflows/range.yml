@@ -1,0 +1,105 @@
+# The suite at both ends of the PHP range the gate supports: on the lowest PHP
+# composer.json admits, against the oldest release of every dependency it
+# admits, and on the newest PHP, against the locked dependencies. Called by
+# ci.yml where a change reaches the program, and nightly.
+name: range
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # The lowest PHP composer.json admits, which the lowest dependencies run on.
+  LOWEST_PHP: '8.4'
+  # The newest PHP the gate supports.
+  NEWEST_PHP: '8.6'
+
+jobs:
+  # The suite against the oldest release of every dependency the constraints in
+  # composer.json admit, so a lower bound that no longer works is found here
+  # rather than by whoever installs it.
+  lowest:
+    name: lowest dependencies
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.LOWEST_PHP }}
+          coverage: none
+      # `lowest` is `composer update --prefer-lowest --prefer-stable`.
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          dependency-versions: lowest
+      - id: suite
+        run: |
+          mkdir -p evidence/raw
+          composer test -- --log-junit=evidence/raw/lowest.xml
+      - id: network
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/network-suite # zizmor: ignore[self-repository]
+        with:
+          junit: evidence/raw/lowest-network.xml
+      # The job's evidence, whatever the steps above did (ADR-0019).
+      - name: evidence
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 .github/scripts/evidence.py range/lowest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-range-lowest
+          path: evidence/range-lowest*
+          if-no-files-found: error
+          retention-days: 7
+      - name: what failed
+        if: failure()
+        run: python3 .github/scripts/gate_summary.py range/lowest
+
+  # The suite on the newest PHP the gate supports, against the locked
+  # dependencies, so a change that breaks on it is found here rather than by
+  # whoever runs the gate there.
+  newest:
+    name: newest PHP
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.NEWEST_PHP }}
+          coverage: none
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - id: suite
+        run: |
+          mkdir -p evidence/raw
+          composer test -- --log-junit=evidence/raw/newest.xml
+      - id: network
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/network-suite # zizmor: ignore[self-repository]
+        with:
+          junit: evidence/raw/newest-network.xml
+      # The job's evidence, whatever the steps above did (ADR-0019).
+      - name: evidence
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 .github/scripts/evidence.py range/newest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-range-newest
+          path: evidence/range-newest*
+          if-no-files-found: error
+          retention-days: 7
+      - name: what failed
+        if: failure()
+        run: python3 .github/scripts/gate_summary.py range/newest

@@ -190,8 +190,8 @@
       "evidence": "none",
       "why": "Tally writes its report to the job summary and annotates each slower, faster, new or unmeasured benchmark itself."
     },
-    "lowest": {
-      "check": "lowest dependencies",
+    "range/lowest": {
+      "check": "range / lowest dependencies",
       "checks": "The suite on the lowest PHP composer.json admits, 8.4, against the oldest release of every dependency it admits.",
       "reproduce": "on PHP 8.4: composer update --prefer-lowest --prefer-stable && composer test && composer test:network",
       "evidence": [
@@ -202,6 +202,20 @@
         "pest": "The suite did not run to the end, so it wrote no log of its tests.",
         "failure": "A test's expectation failed against the lowest dependencies: a lower bound in composer.json no longer works.",
         "error": "A test threw against the lowest dependencies: a lower bound in composer.json no longer works."
+      }
+    },
+    "range/newest": {
+      "check": "range / newest PHP",
+      "checks": "The suite on the newest PHP the gate supports, 8.6, against the locked dependencies.",
+      "reproduce": "on PHP 8.6: composer install && composer test && composer test:network",
+      "evidence": [
+        {"step": "suite", "tool": "pest", "raw": "evidence/raw/newest.xml"},
+        {"step": "network", "tool": "pest", "raw": "evidence/raw/newest-network.xml"}
+      ],
+      "rules": {
+        "pest": "The suite did not run to the end, so it wrote no log of its tests.",
+        "failure": "A test's expectation failed on the newest PHP: the gate no longer works there.",
+        "error": "A test threw on the newest PHP: the gate no longer works there."
       }
     },
     "phar/phar": {
@@ -219,11 +233,11 @@
       }
     },
     "image/build": {
-      "check": "image / build (${{ matrix.platform }})",
-      "checks": "The gate's image builds for each platform a release pushes, from a PHAR built as a release builds it, and runs.",
-      "reproduce": "composer phar && docker build --tag mutation-gate:ci . && docker run --rm mutation-gate:ci --version",
+      "check": "image / build (${{ matrix.platform }}, php ${{ matrix.php }})",
+      "checks": "The gate's image builds for each PHP and each platform a release pushes, from a PHAR built as a release builds it, and runs.",
+      "reproduce": "composer phar && docker build --build-arg PHP=<php> --tag mutation-gate:ci . && docker run --rm mutation-gate:ci --version",
       "evidence": "none",
-      "why": "Each platform's leg runs on a runner of its own, and docker's log, which the job shows, names the step of the Dockerfile that failed."
+      "why": "Each PHP and platform's leg runs on a runner of its own, and docker's log, which the job shows, names the step of the Dockerfile that failed."
     },
     "runner-contract/legs": {
       "check": "runner-contract / ${{ matrix.leg.name }}",

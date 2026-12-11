@@ -7,6 +7,7 @@ use NightWorksIO\MutationGate\Core\Format\JsonDocument;
 use NightWorksIO\MutationGate\Core\Format\JsonFragment;
 use NightWorksIO\MutationGate\Core\Migration\KeyPath;
 use NightWorksIO\MutationGate\Core\NotGiven;
+use NightWorksIO\MutationGate\Tests\Support\JsonSyntax;
 
 /** A config as a person lays it out: four spaces, an inline object, a string with an escaped quote and a multibyte character. */
 const JSON_LAID_OUT = <<<'JSON'
@@ -31,7 +32,7 @@ function jsonLaidOut(): JsonDocument
 
 it('reads a JSON object, and refuses text that is not JSON, or JSON that is no object', function (): void {
     expect(jsonLaidOut()->text())->toBe(JSON_LAID_OUT)
-        ->and(JsonDocument::parse('{"a": '))->toEqual(CannotJudge::because('Syntax error.'))
+        ->and(JsonDocument::parse('{"a": '))->toEqual(CannotJudge::because(JsonSyntax::why('{"a": ')))
         ->and(JsonDocument::parse('[1, 2]'))->toEqual(CannotJudge::because('The file holds JSON, but not an object.'));
 });
 

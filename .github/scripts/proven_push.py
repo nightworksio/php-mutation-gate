@@ -22,7 +22,7 @@ CHECKS = {
     "alone": ("test files alone",),
     "guards": ("rules", "the rules refuse violations"),
     "checks": ("checks",),
-    "lowest": ("lowest dependencies",),
+    "range": ("range / lowest dependencies", "range / newest PHP"),
     "phar": ("phar / phar",),
 }
 

@@ -61,7 +61,7 @@ final readonly class Ignores
     private const string KEPT = '%s: %s, so ignores.native: allow keeps it';
 
     /** How a pattern covers every class of a namespace. */
-    private const string NAMESPACE = '\\*';
+    private const string WHOLE_NAMESPACE = '\\*';
 
     public static function of(
         MutatorSettings $mutators,
@@ -111,8 +111,8 @@ final readonly class Ignores
     {
         $class = mb_strstr($pattern, '::', before_needle: true);
         $class = $class === false ? $pattern : $class;
-        $namespace = str_ends_with($class, self::NAMESPACE)
-            ? mb_substr($class, 0, mb_strlen($class) - mb_strlen(self::NAMESPACE))
+        $namespace = str_ends_with($class, self::WHOLE_NAMESPACE)
+            ? mb_substr($class, 0, mb_strlen($class) - mb_strlen(self::WHOLE_NAMESPACE))
             : $class;
 
         if (strpbrk($namespace, ShellPattern::WILDCARDS) !== false) {
