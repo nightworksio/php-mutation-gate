@@ -61,7 +61,7 @@ jobs:
             HERALD_ANNOUNCE_CHANNEL_ID HERALD_BUILD_CHANNEL_ID HERALD_MAINTAINERS_CHANNEL_ID
             HERALD_GOOGLE_CLIENT_ID
           idle: herald announces nothing
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready != 'true'
         with:
           config: .github/herald/herald.toml
@@ -75,18 +75,18 @@ jobs:
             echo "::error::A release is named by its tag, such as v0.1.0."
             exit 1
           fi
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready == 'true' && inputs.release != ''
         with:
           config: .github/herald/herald.toml
           command: announce
           tag: ${{ inputs.release }}
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready == 'true'
         with:
           config: .github/herald/herald.toml
           command: poll
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready == 'true'
         with:
           config: .github/herald/herald.toml
@@ -122,12 +122,12 @@ jobs:
           secrets: HERALD_DISCORD_TOKEN HERALD_MARKER_SECRET HERALD_QUEUE_STORE_KEY
           variables: HERALD_MAINTAINERS_CHANNEL_ID HERALD_MERGE_APP_CLIENT_ID
           idle: herald reminds and reports nothing
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready != 'true'
         with:
           config: .github/herald/queue.toml
           command: doctor
-      - uses: nightworksio/herald@602df2ee9be6ebc16a1854231d449bf511905a78 # v0.2.1
+      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
         if: steps.ready.outputs.ready == 'true'
         with:
           config: .github/herald/queue.toml
