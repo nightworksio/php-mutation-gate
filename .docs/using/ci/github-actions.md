@@ -374,7 +374,9 @@ installation, at the workflow's commit:
   refuses that environment to a run on any other branch, even one whose
   workflow names it.
 
-`<attempt>` is the attempt of the run whose job wrote the artifact, and each
+`<attempt>` is the attempt of the run whose job wrote the artifact, followed
+by `-early` in a call with `early-only`, so the early call's artifacts and
+those of the call that runs beside it in the same run keep apart. Each
 shard's result, `mutation-gate-result-<attempt>-<shard>`, carries its plan's.
 Every job reads the attempt the job that wrote it gives. So *Re-run all jobs*
 judges only what the new attempt wrote, and *Re-run failed jobs* judges what

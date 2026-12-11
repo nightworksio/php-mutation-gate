@@ -19,7 +19,7 @@
       suite: ${{ steps.suite.outcome == 'success' }}
       scores: ${{ steps.outputs.outputs.scores }}
       delivery: ${{ steps.delivery.outputs.left }}
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ env.ARTIFACT_KEY }}
       kept-after-store: ${{ steps.resolve.outputs.save == 'true' && steps.config.outputs.default_store == 'true' && steps.config.outputs.after_store == 'true' && steps.verdict.outputs.code != '' }}
       ledger-dir: ${{ steps.resolve.outputs.own_dir }}
       ledger-prefix: ${{ steps.resolve.outputs.own_prefix }}
@@ -330,7 +330,7 @@
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: mutation-gate-publish-${{ github.run_attempt }}
+          name: mutation-gate-publish-${{ env.ARTIFACT_KEY }}
           path: .mutation-gate/publish
           include-hidden-files: true
           if-no-files-found: ignore
@@ -338,7 +338,7 @@
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.delivery.outputs.left == 'true' }}
         with:
-          name: mutation-gate-delivery-${{ github.run_attempt }}
+          name: mutation-gate-delivery-${{ env.ARTIFACT_KEY }}
           path: ${{ env.DELIVERY }}/verdict
           include-hidden-files: true
           if-no-files-found: error

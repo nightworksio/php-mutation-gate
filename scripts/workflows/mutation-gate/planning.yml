@@ -25,7 +25,7 @@
       actions: read # lists and reads the artifacts of the pull requests merged, under merged-records
       pull-requests: read # names the pull request each commit merged, under merged-records
     outputs:
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ env.ARTIFACT_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +87,7 @@
         run: python3 "${GATE_ACTION}/resources/action/gate_action.py" merged-records
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-gate-fetched-${{ github.run_attempt }}
+          name: mutation-gate-fetched-${{ env.ARTIFACT_KEY }}
           path: ${{ env.FETCHED }}
           include-hidden-files: true
           if-no-files-found: ignore
@@ -107,7 +107,7 @@
     permissions:
       contents: read
     outputs:
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ env.ARTIFACT_KEY }}
       refused: ${{ steps.judge.outputs.refused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,7 +167,7 @@
           mv "${FETCHED}" "${JUDGE}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-gate-judge-${{ github.run_attempt }}
+          name: mutation-gate-judge-${{ env.ARTIFACT_KEY }}
           path: ${{ env.JUDGE }}
           if-no-files-found: error
           retention-days: 1
@@ -195,7 +195,7 @@
       survivor-shares: ${{ steps.survivors.outputs.shares }}
       survivor-minutes: ${{ steps.survivors.outputs.minutes }}
       delivery: ${{ steps.delivery.outputs.left }}
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ env.ARTIFACT_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,7 +386,7 @@
       # plan took.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-gate-plan-${{ github.run_attempt }}
+          name: mutation-gate-plan-${{ env.ARTIFACT_KEY }}
           path: |
             .mutation-gate/plan.json
             .mutation-gate/plan-steps.json
@@ -405,7 +405,7 @@
       # beside them are this job's, and stay here.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-gate-coverage-${{ github.run_attempt }}
+          name: mutation-gate-coverage-${{ env.ARTIFACT_KEY }}
           path: |
             .mutation-gate/coverage/
             !.mutation-gate/coverage/*.php
@@ -416,7 +416,7 @@
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.delivery.outputs.left == 'true'
         with:
-          name: mutation-gate-delivery-plan-${{ github.run_attempt }}
+          name: mutation-gate-delivery-plan-${{ env.ARTIFACT_KEY }}
           path: ${{ env.DELIVERY }}/planned
           include-hidden-files: true
           if-no-files-found: error

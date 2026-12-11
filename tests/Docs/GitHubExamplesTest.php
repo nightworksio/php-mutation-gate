@@ -65,7 +65,7 @@ it('names only artifacts the action and the reusable workflow upload and the env
         $uploaded[] = str_starts_with(Lenient::text($step->field('uses')), 'actions/upload-artifact@')
             ? (string) preg_replace(
                 [
-                    '/\$\{\{ (github\.run_attempt|needs\.[a-z-]+\.outputs\.attempt) \}\}/u',
+                    '/\$\{\{ (github\.run_attempt|env\.ARTIFACT_KEY|needs\.[a-z-]+\.outputs\.attempt) \}\}/u',
                     '/\$\{\{ matrix\.shard\.id \}\}/u',
                     '/\$\{\{ matrix\.share \}\}/u',
                 ],
