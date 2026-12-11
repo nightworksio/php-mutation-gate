@@ -74,7 +74,10 @@ final readonly class Section implements Shape
      */
     public static function of(Closure $build, Field ...$fields): self
     {
-        return new self($build, $fields, [], [], Absent::setting());
+        /** @var self<U> $section */
+        $section = new self($build, $fields, [], [], Absent::setting());
+
+        return $section;
     }
 
     /**
