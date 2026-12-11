@@ -163,13 +163,11 @@ fn answers_a_client_waiting_for_a_change_of_the_files() {
 
 #[test]
 fn lives_as_long_as_its_child_or_until_idle() {
-    let root = std::env::temp_dir().join(format!("outbreak-serve-child-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let roots = ["child", "idle", "no-child", "not-a-directory"].map(fresh);
     let with_child = Options {
         child: vec!["true".to_owned()],
         idle: None,
-        ..options(root.clone())
+        ..options(roots[0].clone())
     };
 
     assert_eq!(serve(&with_child, 1), Ok(()));
@@ -178,7 +176,7 @@ fn lives_as_long_as_its_child_or_until_idle() {
         serve(
             &Options {
                 idle: Some(Duration::from_millis(900)),
-                ..options(root.clone())
+                ..options(roots[1].clone())
             },
             1
         ),
@@ -189,17 +187,21 @@ fn lives_as_long_as_its_child_or_until_idle() {
         serve(
             &Options {
                 child: vec!["/nonexistent/child".to_owned()],
-                ..options(root.clone())
+                ..options(roots[2].clone())
             },
             1
         )
         .is_err()
     );
-    std::fs::write(root.join("file"), "").unwrap();
+    std::fs::write(roots[3].join("file"), "").unwrap();
     assert!(
-        serve(&options(root.join("file/inside")), 1).is_err_and(|why| why.starts_with("cannot"))
+        serve(&options(roots[3].join("file/inside")), 1)
+            .is_err_and(|why| why.starts_with("cannot"))
     );
-    std::fs::remove_dir_all(&root).unwrap();
+
+    for root in roots {
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
 
 #[test]
