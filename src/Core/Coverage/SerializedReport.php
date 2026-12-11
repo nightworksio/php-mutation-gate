@@ -50,7 +50,7 @@ final readonly class SerializedReport
     private const string NOT_VALID = "it holds no valid '%s'";
 
     /** @param array<string, float> $times each test's seconds, by its id */
-    private function __construct(private string $basePath, private ReportData $data, private array $times)
+    private function __construct(private string $basePath, private SerializedCoverage $data, private array $times)
     {
     }
 
@@ -114,7 +114,7 @@ final readonly class SerializedReport
     private static function valid(string $file, mixed $read): self|CannotJudge
     {
         $base = ReportMembers::of($read, ReportKey::BasePath);
-        $data = ReportData::of(ReportMembers::of($read, ReportKey::CodeCoverage));
+        $data = SerializedCoverage::of(ReportMembers::of($read, ReportKey::CodeCoverage));
         $times = ReportTimes::of(ReportMembers::of($read, ReportKey::TestResults));
         $built = ReportBuild::isValid(ReportMembers::of($read, ReportKey::BuildInformation));
 

@@ -15,7 +15,6 @@ use function is_string;
 use function ksort;
 
 use NightWorksIO\MutationGate\Core\NotGiven;
-use SebastianBergmann\CodeCoverage\Data\ProcessedCodeCoverageData;
 
 use function sprintf;
 
@@ -27,10 +26,10 @@ use function sprintf;
  *
  * @internal
  */
-final readonly class ReportData
+final readonly class SerializedCoverage
 {
     /** The class of the report's coverage data. */
-    private const string DATA = ProcessedCodeCoverageData::class;
+    private const string DATA = 'SebastianBergmann\CodeCoverage\Data\ProcessedCodeCoverageData';
 
     /** What PHP names the class of an object whose class it was not allowed to make. */
     private const string INCOMPLETE = '__PHP_Incomplete_Class_Name';

@@ -50,6 +50,8 @@ return RectorConfig::configure()
             __DIR__ . '/tests/Unit/Core/Stub/TestFileTest.php',
             // A warm worker's child reads Laravel's testing by its names, and the gate requires no Laravel (A1).
             __DIR__ . '/src/Adapter/Pest/Warm/Database/Laravel.php',
+            // Core reads php-code-coverage's coverage data by its class's name, and names nothing of php-code-coverage (A1).
+            __DIR__ . '/src/Core/Coverage/SerializedCoverage.php',
             // A runner names a fixture project's test by its class as the runner writes it, a class the package never loads.
             __DIR__ . '/tests/Unit/Adapter/Pest/FreshRunsTest.php',
             __DIR__ . '/tests/Contract/Runner/ControlsTest.php',

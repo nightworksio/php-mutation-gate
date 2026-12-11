@@ -140,6 +140,14 @@ it('refuses a report whose parts php-code-coverage would not read, saying which'
     'a result timed as text' => [['results' => ['T::a' => ['time' => '1']]], 'testResults'],
 ]);
 
+it('raises no warning for a text that is not one serialized value', function (): void {
+    error_clear_last();
+
+    expect(SerializedReport::read('/p/coverage.php', "<?php // phpunit/php-code-coverage serialization format 4\nreturn \\unserialize(<<<'END_OF_COVERAGE_SERIALIZATION'\na:1:{\nEND_OF_COVERAGE_SERIALIZATION\n);"))
+        ->toBeInstanceOf(CannotJudge::class)
+        ->and(error_get_last())->toBeNull();
+});
+
 it('makes no object of any class the report names', function () use ($report): void {
     $read = SerializedReport::read('/p/coverage.php', $report(5, ['class' => ArrayObject::class]));
 

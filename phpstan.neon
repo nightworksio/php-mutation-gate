@@ -231,7 +231,7 @@ services:
                 - src/Core/Coverage/ReportMembers.php # php-code-coverage's report, unserialized with no class allowed
                 - src/Core/Coverage/ReportBuild.php # php-code-coverage's report, unserialized with no class allowed
                 - src/Core/Coverage/ReportLines.php # php-code-coverage's report, unserialized with no class allowed
-                - src/Core/Coverage/ReportData.php # php-code-coverage's report, unserialized with no class allowed
+                - src/Core/Coverage/SerializedCoverage.php # php-code-coverage's report, unserialized with no class allowed
                 - src/Core/Coverage/ReportTimes.php # php-code-coverage's report, unserialized with no class allowed
                 - src/Core/Format/Json.php
                 - src/Core/Format/JsonText.php
