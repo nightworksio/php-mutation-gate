@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.2.1/herald.schema.json
+#:schema https://raw.githubusercontent.com/nightworksio/herald/v0.3.0/herald.schema.json
 version = 1
 
 [run]
