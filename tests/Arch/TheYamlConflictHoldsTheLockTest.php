@@ -27,7 +27,7 @@ function lockedRelease(string $lock, string $package): string
 
 /**
  * The upper end of the clause of a conflict that ends in a major, as
- * `>=8.0 <8.1.11` gives `8.1.11` for 8, and `<7.4.23` gives `7.4.23` for 7.
+ * `>=8.0 <8.2.1` gives `8.2.1` for 8, and `<7.4.23` gives `7.4.23` for 7.
  */
 function conflictFloorFor(string $conflict, int $major): string
 {

@@ -69,9 +69,10 @@ final readonly class ProcessTable
 
     /**
      * Stops a process with every process its cgroup holds, however deep or
-     * whoever's child, without a listing: all of them killed, the process
-     * last, and then the whole session where it leads one. A process the
-     * caller spares is never signalled.
+     * whoever's child, without a listing: all of them frozen, the process
+     * first, so none sees another die; then all of them killed, the process
+     * last, and then the whole session where it leads one (ADR-0351). A
+     * process the caller spares is never signalled.
      *
      * @param list<int> $held every process the cgroup holds
      */
@@ -81,7 +82,9 @@ final readonly class ProcessTable
             return;
         }
 
-        self::sent($spared, Signal::Kill, ...[...array_diff($held, [$pid]), $pid]);
+        $others = array_diff($held, [$pid]);
+        self::sent($spared, Signal::Freeze, $pid, ...$others);
+        self::sent($spared, Signal::Kill, ...[...$others, $pid]);
 
         if ($leads) {
             $spared->signalGroup($pid, Signal::Kill);
