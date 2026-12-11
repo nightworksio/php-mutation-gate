@@ -982,7 +982,6 @@
                 "pull": {
                     "enum": [
                         "auto",
-                        "claim",
                         "steal",
                         "redo",
                         "off"
@@ -6083,7 +6082,6 @@
                         "pull": {
                             "enum": [
                                 "auto",
-                                "claim",
                                 "steal",
                                 "redo",
                                 "off"

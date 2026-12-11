@@ -21,7 +21,6 @@ to run before a push.
 | [`runner-contract.yml`](../../.github/workflows/runner-contract.yml) | The runner and static checker contract suites against each runner's fixture at its highest and lowest releases, one job per entry of `legs.json`'s jobs; `ci.yml`'s `runner contracts` reads their logs | called by `ci.yml` |
 | [`tally.yml`](../../.github/workflows/tally.yml) | The hot paths' counts under Tally ([ADR-0154](../decisions/0154-the-gate-s-hot-paths-are-counted-by-tally.md)) | called by `ci.yml` |
 | [`local-mode.yml`](../../.github/workflows/local-mode.yml) | The local mode and the local loop on a pinned project | every pull request and push to `main` |
-| [`claim-race.yml`](../../.github/workflows/claim-race.yml) | The race of shard claims ([ADR-0134](../decisions/0134-shards-pull-the-work-left-instead-of-owning-a-fixed-part.md)) | nightly, and on demand |
 | [`canary.yml`](../../.github/workflows/canary.yml) | The runner and static checker contracts against the newest release of each tool | daily |
 | [`codeql.yml`](../../.github/workflows/codeql.yml), [`scorecard.yml`](../../.github/workflows/scorecard.yml) | CodeQL over the workflows, and OpenSSF Scorecard | pushes to `main`, pull requests for CodeQL, and a schedule |
 | [`bench.yml`](../../.github/workflows/bench.yml) | The benchmark | on demand and monthly |

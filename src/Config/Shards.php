@@ -88,16 +88,10 @@ final readonly class Shards implements Setting
         return new self(Json::at('shards.progress', $duration));
     }
 
-    /** `shards.pull` `auto`, as by default: shards steal, since no service's claims pass the race test. */
+    /** `shards.pull` `auto`, as by default: shards steal. */
     public static function pullingAuto(): self
     {
         return new self(Json::at('shards.pull', 'auto'));
-    }
-
-    /** `shards.pull` `claim`: a shard claims each item by an artifact of its own name before it runs it. */
-    public static function pullingByClaims(): self
-    {
-        return new self(Json::at('shards.pull', 'claim'));
     }
 
     /** `shards.pull` `steal`: a shard takes items from the back of the longest list left that no shard started. */

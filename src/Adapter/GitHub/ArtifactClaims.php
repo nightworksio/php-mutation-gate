@@ -20,17 +20,14 @@ use function sprintf;
 use function str_starts_with;
 
 /**
- * Claims and done markers as artifacts of the workflow run, named for the
- * plan, the run's attempt and the item, written and listed through the
- * artifact service with the job's runtime token (ADR-0134). A name the
- * service refuses as taken is another job's claim.
+ * Start and done markers as artifacts of the workflow run, named for the
+ * plan, the run's attempt, the item and the job, written and listed through
+ * the artifact service with the job's runtime token (ADR-0134).
  *
  * @internal
  */
 final readonly class ArtifactClaims implements ItemClaims
 {
-    private const string CLAIM = 'mutation-gate-claim-%s-%d-%d';
-
     private const string DONE = 'mutation-gate-done-%s-%d-%d-%d';
 
     private const string DONE_OF = 'mutation-gate-done-%s-%d-%d-';
@@ -85,14 +82,12 @@ final readonly class ArtifactClaims implements ItemClaims
 
     public function take(ShardId $item): bool|CannotJudge
     {
-        return $this->pull === ShardPull::Claim
-            ? $this->created(sprintf(self::CLAIM, $this->plan, $this->attempt, $item->number()))
-            : $this->unfinished($item);
+        return $this->unfinished($item);
     }
 
     public function finish(ShardId $item): ShardId|CannotJudge
     {
-        $marked = $this->pull === ShardPull::Claim ? true : $this->created(sprintf(
+        $marked = $this->created(sprintf(
             self::DONE,
             $this->plan,
             $this->attempt,
@@ -140,7 +135,7 @@ final readonly class ArtifactClaims implements ItemClaims
         return $marked instanceof CannotJudge ? $marked : true;
     }
 
-    /** Whether this job created an empty artifact of this name; false where another artifact holds it. */
+    /** Whether this job created an empty artifact of this name; false where the service refuses the name as taken. */
     private function created(string $name): bool|CannotJudge
     {
         return $this->artifacts->created($name, StoredZip::of([]));

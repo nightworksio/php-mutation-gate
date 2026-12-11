@@ -7,11 +7,8 @@ namespace NightWorksIO\MutationGate\Core\Config;
 /** `shards.pull`: how a shard finds its work (ADR-0134). */
 enum ShardPull: string
 {
-    /** Steals: no service's claims pass the gate's race test. */
+    /** As steal. */
     case Auto = 'auto';
-
-    /** Each item is claimed by an artifact of its own name before a shard runs it. */
-    case Claim = 'claim';
 
     /** A shard takes items from the back of the longest list left that no other shard started or finished. */
     case Steal = 'steal';
@@ -27,7 +24,6 @@ enum ShardPull: string
     {
         return match ($this) {
             self::Auto => 'Shards::pullingAuto()',
-            self::Claim => 'Shards::pullingByClaims()',
             self::Steal => 'Shards::pullingBySteals()',
             self::Redo => 'Shards::pullingByRedoing()',
             self::Off => 'Shards::owningTheirParts()',

@@ -32,7 +32,7 @@ divisible work, ending when the work is spent, takes the shard phase of
 these runs from 60.3, 120.2, 140.7 and 70.0 minutes to 33.3, 70.9, 69.2 and
 41.7: 40% to 51% less. With hot files selected exactly (ADR-0138), it takes the
 first three from 37, 94 to 104, and 106 minutes to 26.9, 62.6 and 56.5.
-Runner minutes move by about nothing: the same work, plus one claim per item.
+Runner minutes move by about nothing: the same work, plus a start and a done marker per item.
 
 `upload-artifact` from v4 refuses a second artifact of one name in one
 workflow run, and an artifact is readable through the REST API as soon as it
@@ -42,18 +42,19 @@ them is not documented.
 ## Decision
 
 1. **`shards.pull` says how a shard finds its work:** `auto`, the default,
-   `claim`, `steal`, `redo` or `off`.
+   `steal`, `redo` or `off`.
    - `off` keeps the static cut: each shard runs its own planned part.
    - Every other value has the plan cut each package's work into items, its
      chunks of `plan.chunkMinutes` or, under split streams, its test parts
      (ADR-0117 decision 9), and list each shard's items longest first. On a
      run that pulls, a push's shard runs in chunks too.
-2. **Under `claim`, a shard claims each item before it runs it.** A shard
-   works through its own list, then through the other shards' lists from
-   their backs, until no item is left. It claims item `k` by uploading an
-   empty artifact named `mutation-gate-claim-<plan digest>-<attempt>-<k>`. An
-   upload refused for its name means another shard holds the item. The plan's
-   digest keeps the names of two runs of the gate in one workflow run apart,
+2. **No artifact name keeps an item to one shard.** GitHub's artifact
+   service takes an artifact under a name another job of the same run already
+   wrote and finalized: a run in which twenty jobs each uploaded the same 25
+   names holds twenty artifacts of each. So no shard claims an item by a name;
+   the markers below let two shards run one item where both start it at once,
+   and the verdict keeps one result for it (decision 6). The plan's digest in
+   each marker's name keeps two runs of the gate in one workflow run apart,
    and the attempt keeps a re-run's apart.
 3. **Under `steal`, a shard takes items no other shard started, from the
    back, and marks what it starts and what it finished.** It works through
@@ -68,14 +69,10 @@ them is not documented.
    takes an item another shard started and has not finished too, so a lost
    shard's item runs again, at the cost of every idle shard running the
    longest items again.
-4. **`auto` claims where the claim has passed its race test, and steals
-   elsewhere.** The gate ships the list of services on which its own CI's
-   race test passes, by the server URL a run reports (`GITHUB_SERVER_URL`),
-   github.com first. The gate's CI runs the race test every night, and a
-   failure is a red check, so a service leaves the list in the release after
-   it fails. A run on a service not on the list steals.
+4. **`auto` steals.** It is the default, so a project that sets nothing
+   pulls as `steal` does.
 5. **Any failure of the artifact service falls back to the static cut.** A
-   claim or a done marker that cannot be written, or read, or a run with no
+   start or done marker that cannot be written, or read, or a run with no
    runtime token, makes the shard run its own planned items, as with `off`,
    and say so once.
 6. **The verdict merges by item.** Each shard's result lists the items it
@@ -84,7 +81,7 @@ them is not documented.
    shard cannot today. Where two results of one item agree, the first stands;
    where they differ, the mutants that differ are flaky (ADR-0008), as two
    results under one key are (ADR-0007).
-7. **The claim uses the job's runtime token, not `GITHUB_TOKEN`.** The
+7. **The markers use the job's runtime token, not `GITHUB_TOKEN`.** The
    reusable workflow hands the gate's step the token every `upload-artifact`
    step uses, through a step of the gate's own action that exposes it. The
    shard job asks for no new permission.
@@ -101,29 +98,26 @@ them is not documented.
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
-| `shards.pull` | `auto`, `claim`, `steal`, `redo`, `off` | `auto` | judges or reports only |
+| `shards.pull` | `auto`, `steal`, `redo`, `off` | `auto` | judges or reports only |
 
 ### Why no verdict moves
 
 - **Every item is judged by the same code, from the same booted state,
   whichever shard runs it.** A shard runs an item exactly as the shard the
   plan gave it would.
-- **A lost claim moves an item, it never drops one.** An item with no result
+- **A lost marker moves an item, it never drops one.** An item with no result
   fails the verdict as cannot-judge, and two results of one item are compared
   as two runs of one key are.
-- **The race test proves the primitive before `auto` trusts it:** twenty
-  jobs of one run uploading the same names at once, each name won by exactly
-  one. Where a service fails it, `auto` steals, which tolerates two winners.
 
 ### What the token exposes
 
 Today only the upload step, after the project's code has run, holds the
-runtime token. With claims, the gate's step holds it while it runs the
+runtime token. With markers, the gate's step holds it while it runs the
 project's tests, so the project's code can read it.
 
 - On a pull request, that code could already forge its own shard's result,
   since it runs on the machine that uploads it. With the token it can also
-  claim items it never runs, which leaves them without a result and fails the
+  mark items started that it never runs, which leaves them without a result and fails the
   verdict, and it can write the Actions cache of the pull request's own
   scope, which its own run writes anyway.
 - On a push to the default branch the code is merged code, and no credential
@@ -134,14 +128,13 @@ project's tests, so the project's code can read it.
 - A property test of the verdict's merge: any assignment of items to shards,
   any duplicates among them, yields exactly one result per item or
   cannot-judge.
-- The race test above, run by the gate's own CI every night.
-- A self-gate run on one commit with `shards.pull: off` and with `claim`,
+- A self-gate run on one commit with `shards.pull: off` and with `steal`,
   comparing every mutant's status and killers.
 
 ### Where today's path stays
 
-`shards.pull: off`, a service without artifacts of one name per run, and any
-failure of the claims (decision 5) keep the static cut.
+`shards.pull: off`, a run handed no artifact service, and any failure of
+the markers (decision 5) keep the static cut.
 
 ## Alternatives considered
 
