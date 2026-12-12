@@ -260,7 +260,7 @@ it('cuts a child its parent\'s test still runs once it ran past what the map\'s 
 
     $lines = file($results);
     array_map(fclose(...), $hung);
-    $children->ended('t1', 0.01);
+    $children->ended('t1', 5.0);
     $children->reapedAll();
 
     expect($lines)->toBe([StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1')]);
@@ -272,7 +272,7 @@ it('cuts a child its parent\'s test still runs while the parent waits for its pl
     $hung = forkHung($children, 'm1');
     forkEndedBy($children, 'm2', SIGKILL);
     array_map(fclose(...), $hung);
-    $children->ended('t1', 0.01);
+    $children->ended('t1', 5.0);
     $children->reapedAll();
 
     expect(file($results))->toEqualCanonicalizing([
