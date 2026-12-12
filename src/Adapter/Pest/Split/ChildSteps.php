@@ -111,9 +111,9 @@ final readonly class ChildSteps
      */
     public function cutAfter(float|false $own): float
     {
-        return $this->counted || ! $this->plan->deadline || $own === false
+        return ! $this->plan->deadline || $own === false
             ? $this->plan->limit->longest()
-            : min($this->plan->limit->longest(), $this->plan->limit->of($own) * $this->plan->slowdown);
+            : min($this->plan->limit->longest(), $this->releasedAfter($own) * $this->plan->slowdown);
     }
 
     /** Whether a child that ended by this signal ran past its steps. */

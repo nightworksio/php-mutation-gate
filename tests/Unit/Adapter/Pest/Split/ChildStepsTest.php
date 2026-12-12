@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit;
+use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildPlaces;
+use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildSteps;
+use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlan;
 use NightWorksIO\MutationGate\Tests\Support\FreshProcess;
 use NightWorksIO\MutationGate\Tests\Support\OutbreakCalls;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
@@ -65,13 +69,16 @@ it('lets a child of a running test out of its place past the limit the map\'s ti
         CODE))->toBe('[4.5,2,30,4.5,30]');
 });
 
-it('cuts a child of a running test past the map\'s limit times the slowdown, never past the most, and never without a deadline, a time or where it counts steps', function (): void {
-    expect(FreshProcess::answer(<<<'CODE'
-        function outbreak_steps_share(int $children): bool { return true; }
-        function outbreak_steps(): ?int { return 7; }
-        $limit = static fn(int $floor): NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit => new NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit(3.0, 2.0, 30.0, $floor);
-        $places = NightWorksIO\MutationGate\Adapter\Pest\Split\ChildPlaces::fixed(2);
-        $steps = static fn(int $floor, bool $deadline): NightWorksIO\MutationGate\Adapter\Pest\Split\ChildSteps => new NightWorksIO\MutationGate\Adapter\Pest\Split\ChildSteps(new NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlan('/r', [], [], [], $places, $limit($floor), deadline: $deadline, slowdown: 2.0));
-        echo json_encode([$steps(0, true)->cutAfter(1.5), $steps(0, true)->cutAfter(0.1), $steps(0, true)->cutAfter(20.0), $steps(0, true)->cutAfter(false), $steps(0, false)->cutAfter(1.5), $steps(100, true)->cutAfter(1.5)]);
-        CODE))->toBe('[9,4,30,30,30,30]');
+it('cuts a child of a running test past the map\'s limit times the slowdown, never past the most, and never without a deadline or a time', function (): void {
+    $steps = static fn(bool $deadline): ChildSteps => new ChildSteps(new StreamPlan('/r', [], [], [], ChildPlaces::fixed(2), new ChildLimit(3.0, 2.0, 30.0), deadline: $deadline, slowdown: 2.0));
+
+    expect([
+        $steps(true)->cutAfter(1.5),
+        $steps(true)->cutAfter(0.1),
+        $steps(true)->cutAfter(4.9),
+        $steps(true)->cutAfter(5.0),
+        $steps(true)->cutAfter(5.1),
+        $steps(true)->cutAfter(false),
+        $steps(false)->cutAfter(1.5),
+    ])->toBe([9.0, 4.0, 29.400000000000002, 30.0, 30.0, 30.0, 30.0]);
 });
