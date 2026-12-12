@@ -49,12 +49,12 @@ jobs:
           secrets: HERALD_QUEUE_STORE_KEY HERALD_MERGE_APP_KEY
           variables: HERALD_MAINTAINERS_CHANNEL_ID HERALD_MERGE_APP_CLIENT_ID
           idle: herald merges nothing
-      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
+      - uses: nightworksio/herald@dde6448311f4b1df9830ad5f4149adf182cd3fb5 # v0.3.1
         if: steps.ready.outputs.ready != 'true'
         with:
           config: .github/herald/queue.toml
           command: doctor
-      - uses: nightworksio/herald@4af3cead061c966820cf3610547e884a80d74ac4 # v0.3.0
+      - uses: nightworksio/herald@dde6448311f4b1df9830ad5f4149adf182cd3fb5 # v0.3.1
         if: steps.ready.outputs.ready == 'true'
         with:
           config: .github/herald/queue.toml
