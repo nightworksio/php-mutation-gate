@@ -233,7 +233,7 @@ it('waits for no child from a child forked at a site, and writes how that child 
         PHP, var_export(sprintf('%s/plan.json', $root), return: true)));
 
     expect($said)->toBe('child;stream;')
-        ->and(array_column(streamWritten(sprintf('%s/results.jsonl', $root)), 'k'))->toBe(['parent', 'exited']);
+        ->and(array_column(streamWritten(sprintf('%s/results.jsonl', $root)), 'k'))->toBe(['spawned', 'parent', 'exited']);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('starts no stream from a file that holds no plan', function (): void {
@@ -310,7 +310,7 @@ it('holds a child that ran past its steps to have timed out, where outbreak.so c
         $kinds[] = is_array($read) ? $read['k'] ?? null : $read;
     }
 
-    expect($kinds)->toBe(['state', 'parent', 'timeout']);
+    expect($kinds)->toBe(['spawned', 'state', 'parent', 'timeout']);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('points the application at the one it boots once, only where the stream boots once and records no lines', function (bool $recording, string $base): void {
@@ -450,6 +450,7 @@ it('kills a mutant whose child failed by the end of its test, and forks it in no
 
     expect($said)->toBe('false')
         ->and(streamFields($results, 'k', 'm', 't'))->toBe([
+            ['spawned', 'm1', 'T::first'],
             ['child', 'm1', 'T::first'],
             ['parent', null, 'T::first'],
             ['parent', null, 'T::second'],
@@ -471,6 +472,7 @@ it('goes on to the next test while a child of the last one still runs, and stops
         PHP);
 
     expect(streamFields($results, 'k', 't'))->toBe([
+        ['spawned', 'T::first'],
         ['parent', 'T::first'],
         ['parent', 'T::second'],
         ['timeout', 'T::first'],
@@ -500,6 +502,7 @@ it('waits for each child of a test its own process ran before that process ends,
 
     expect($said)->toBe('false')
         ->and(streamFields($results, 'k', 'm', 't'))->toBe([
+            ['spawned', 'm1', 'T::handed'],
             ['parent', null, 'T::handed'],
             ['child', 'm1', 'T::handed'],
             ['parent', null, 'T::later'],
@@ -524,7 +527,7 @@ it('ends a child that failed by its signal, though the test listens for that sig
         PHP);
 
     expect($said)->toBe('ended;')
-        ->and(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['child', 'T::listens'], ['parent', 'T::listens']]);
+        ->and(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['spawned', 'T::listens'], ['child', 'T::listens'], ['parent', 'T::listens']]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('decides no site that code run while the stream forks reaches', function (): void {
@@ -669,7 +672,7 @@ it('forks at each site once in a test', function (): void {
         Stream::finished();
         PHP);
 
-    expect(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['child', 'T::twice'], ['sigkilled', 'T::twice'], ['parent', 'T::twice']]);
+    expect(streamFields($results, 'k', 't'))->toEqualCanonicalizing([['spawned', 'T::twice'], ['child', 'T::twice'], ['sigkilled', 'T::twice'], ['parent', 'T::twice']]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('forks a mutant at a later test that reaches it once the stream fell back on its likely killer, and only at that killer before', function (string $fallingBack): void {
@@ -697,6 +700,7 @@ it('forks a mutant at a later test that reaches it once the stream fell back on 
         ['parent', null, 'T::earlier'],
         ['fallback', null, 'T::killer'],
         ['parent', null, 'T::killer'],
+        ['spawned', 'm1', 'T::later'],
         ['child', 'm1', 'T::later'],
         ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],
@@ -737,9 +741,11 @@ it('forks no mutant at a site its likely killer reaches holding a writable file,
 
     expect(streamFields($results, 'k', 'm', 't'))->toEqualCanonicalizing([
         ['fallback', 'm1', 'T::holds'],
+        ['spawned', 'm2', 'T::holds'],
         ['child', 'm2', 'T::holds'],
         ['sigkilled', 'm2', 'T::holds'],
         ['parent', null, 'T::holds'],
+        ['spawned', 'm1', 'T::later'],
         ['child', 'm1', 'T::later'],
         ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],
@@ -790,6 +796,7 @@ it('leaves a mutant to its own run where its child reaches what the test says no
 
     expect(streamFields($results, 'k', 'm', 't'))->toEqualCanonicalizing([
         ['fallback', 'm1', 'T::shares'],
+        ['spawned', 'm1', 'T::shares'],
         ['sigkilled', 'm1', 'T::shares'],
         ['fallback', null, 'T::shares'],
         ['parent', null, 'T::shares'],
@@ -818,6 +825,7 @@ it('falls back on the whole test that began holding a writable file where the st
     expect(streamFields($results, 'k', 'm', 't'))->toEqualCanonicalizing([
         ['fallback', null, 'T::began'],
         ['parent', null, 'T::began'],
+        ['spawned', 'm1', 'T::later'],
         ['child', 'm1', 'T::later'],
         ['sigkilled', 'm1', 'T::later'],
         ['parent', null, 'T::later'],

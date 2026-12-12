@@ -252,6 +252,25 @@ it('says a mutant runs its own run where no stream gave it a result, and none a 
         ['T::one', 'T::three'],
         true,
     ],
+    'forked at a covering test, and nothing wrote how its child came out' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::forked('m', 'T::one')],
+        ['T::one'],
+        true,
+    ],
+    'its child wrote that it passed before its fork was written' => [
+        static fn(): array => [
+            StreamLine::parent('T::one', passed: true, seconds: 0.1),
+            StreamLine::child('m', 'T::one', failed: false, seconds: 0.1),
+            StreamLine::forked('m', 'T::one'),
+        ],
+        ['T::one'],
+        false,
+    ],
+    'another mutant forked at the covering test' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::forked('other', 'T::one')],
+        ['T::one'],
+        false,
+    ],
     'timed out at one test, another forked nothing' => [
         static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::timedOut('m', 'T::one'), StreamLine::fallback('T::two')],
         ['T::one', 'T::two'],

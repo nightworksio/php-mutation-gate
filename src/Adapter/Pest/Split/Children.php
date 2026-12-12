@@ -39,20 +39,20 @@ use function usleep;
 use const WNOHANG;
 
 /**
- * A split stream's running children (ADR-0117): no more of them in places
- * at once than the plan allows now (see ChildPlaces), each held to its
- * limit, a child that ended without writing how its test ended written for
- * it, and each that failed or ended in its test named, so the stream can
- * kill its mutant. A child is stopped as past its limit only once its parent
- * ended the test, against the parent's own time of it on this machine, less
- * what the parent spent waiting for a place (ADR-0177); until then it is
- * held to `timeouts.most` alone, and one that ran past the coverage map's
- * time leaves its place where the parent needs it, and runs on beside the
- * places. Where the stream counts steps (ADR-0147), each child is bound to a
- * slot of limits it shares with its parent, unlimited until the parent ends
- * the test, and a child past its steps stops itself by `SIGXCPU`. The
- * databases copied for a child (ADR-0147) are dropped once it ended, and
- * each left as the process ends.
+ * A split stream's running children (ADR-0117): no more of them in places at
+ * once than the plan allows now (see ChildPlaces), each written as forked
+ * and held to its limit, a child that ended without writing how its test
+ * ended written for it, and each that failed or ended in its test named, so
+ * the stream can kill its mutant. A child is stopped as past its limit only
+ * once its parent ended the test, against the parent's own time of it on
+ * this machine, less what the parent spent waiting for a place (ADR-0177);
+ * until then it is held to `timeouts.most` alone, and one that ran past the
+ * coverage map's time leaves its place where the parent needs it, and runs
+ * on beside the places. Where the stream counts steps (ADR-0147), each child
+ * is bound to a slot of limits it shares with its parent, unlimited until
+ * the parent ends the test, and a child past its steps stops itself by
+ * `SIGXCPU`. The databases copied for a child (ADR-0147) are dropped once it
+ * ended, and each left as the process ends.
  *
  * @internal
  */
@@ -95,6 +95,7 @@ final class Children
         $slot = $this->steps->freeSlot($this->held->slots());
         $atFork = $this->steps->taken();
         $this->steps->opened($slot);
+        $this->write(StreamLine::forked($mutant, $test));
         $pid = pcntl_fork();
 
         match (true) {

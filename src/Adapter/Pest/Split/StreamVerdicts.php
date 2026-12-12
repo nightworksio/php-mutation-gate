@@ -35,8 +35,9 @@ use function sprintf;
  * times it out; a mutant every child of passed every covering test the
  * stream reached it in, and whose covering tests the parent all passed,
  * survives. A mutant a covering test of did not run, failed in the parent,
- * forked nothing in or forked it nowhere in, or whose file a stream loaded
- * before serving its schema, is left for its own run.
+ * forked nothing in or forked it nowhere in, whose child forked there wrote
+ * nothing of how it came out, or whose file a stream loaded before serving
+ * its schema, is left for its own run.
  *
  * @internal
  */
@@ -53,8 +54,7 @@ final class StreamVerdicts
     /** @var array<string, true> the mutants whose site ran while a stream booted its application once */
     private array $booted = [];
 
-    /** @var array<string, array<string, ChildEnd>> how each child came out of each test, by mutant and test */
-    private array $children = [];
+    private readonly StreamForks $forks;
 
     /** @var array<string, array<string, true>> each test a child touched nondeterminism in, by mutant */
     private array $touched = [];
@@ -68,6 +68,7 @@ final class StreamVerdicts
     private function __construct()
     {
         $this->fallbacks = new StreamFallbacks();
+        $this->forks = new StreamForks();
     }
 
     public static function none(): self
@@ -255,14 +256,13 @@ final class StreamVerdicts
 
     private function endOf(string $mutant, string $test): ChildEnd
     {
-        return array_key_exists($mutant, $this->children) && array_key_exists($test, $this->children[$mutant])
-            ? $this->children[$mutant][$test]
-            : ChildEnd::Passed;
+        return $this->forks->endOf($mutant, $test);
     }
 
     private function take(StreamRead $read): void
     {
         $this->fallbacks->take($read);
+        $this->forks->take($read);
         $this->takeWhole($read);
         $this->takeFork($read);
     }
@@ -284,21 +284,9 @@ final class StreamVerdicts
         }
     }
 
-    /**
-     * What a line says of a fork: how a mutant's child came out of a test,
-     * which a SIGKILL its parent saw after the child's own line does not
-     * undo, what it touched, and the state it left.
-     */
+    /** What a line says of a fork: what its child touched, and the state it left. */
     private function takeFork(StreamRead $read): void
     {
-        $end = $read->childEnd();
-        $said = array_key_exists($read->mutant, $this->children)
-            && array_key_exists($read->test, $this->children[$read->mutant]);
-
-        if ($end instanceof ChildEnd && ($end !== ChildEnd::Lost || ! $said)) {
-            $this->children[$read->mutant][$read->test] = $end;
-        }
-
         if ($read->touched) {
             $this->touched[$read->mutant][$read->test] = true;
         }

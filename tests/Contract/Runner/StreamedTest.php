@@ -128,7 +128,7 @@ it('kills in its stream a mutant a test tells apart, or whose test ends its own 
 
     try {
         $result = Library::pest(Patching::on(Library::canary())->splitting(
-            StreamSettings::of(enabled: true, children: 1, changeCheck: false, killersFirst: false),
+            StreamSettings::of(enabled: true, children: 1, changeCheck: false, killersFirst: false, pace: new StreamPace(on: false)),
         ))->runner()->mutate(
             MutationRequest::of(Paths::of(Path::of('src/Streamed.php')), WholeSuite::tests())->narrowedTo(
                 Paths::of(Path::of('src/Streamed.php')),

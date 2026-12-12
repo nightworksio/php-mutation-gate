@@ -16,7 +16,11 @@ enum ChildEnd
     case Ended;
     case TimedOut;
 
-    /** SIGKILL ended it before it wrote how its test went: something other than its test killed it. */
+    /**
+     * SIGKILL ended it before it wrote how its test went, or the stream it was
+     * forked in stopped before anything wrote how: something other than its
+     * test ended it.
+     */
     case Lost;
 
     /** Whether it kills its mutant, where the parent passed the test. */
