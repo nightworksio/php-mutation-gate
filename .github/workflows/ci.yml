@@ -748,6 +748,8 @@ jobs:
       runs-on: ubuntu-24.04-arm
       shard-timeout: ${{ github.event_name == 'schedule' && 330 || github.event_name == 'push' && 60 || 360 }}
       mode: ${{ github.event_name == 'schedule' && 'unproven' || 'auto' }}
+      # A push judges the lines its merge changed, which its pull request judged; the nightly run judges every unit.
+      changed-since: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
       merged-records: true
     secrets:
       MUTATION_GATE_READ_AWS_ACCESS_KEY_ID: ${{ secrets.MUTATION_GATE_READ_AWS_ACCESS_KEY_ID }}
@@ -774,6 +776,8 @@ jobs:
       runs-on: ubuntu-24.04-arm
       shard-timeout: ${{ github.event_name == 'schedule' && 330 || github.event_name == 'push' && 60 || 360 }}
       mode: ${{ github.event_name == 'schedule' && 'unproven' || 'auto' }}
+      # A push judges the lines its merge changed, which its pull request judged; the nightly run judges every unit.
+      changed-since: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
       merged-records: true
     secrets:
       MUTATION_GATE_READ_AWS_ACCESS_KEY_ID: ${{ secrets.MUTATION_GATE_READ_AWS_ACCESS_KEY_ID }}
