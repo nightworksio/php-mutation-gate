@@ -36,6 +36,8 @@ final readonly class StreamLine
 
     public const string CHILD = 'child';
 
+    public const string FORKED = 'spawned';
+
     public const string ENDED = 'exited';
 
     public const string TIMEOUT = 'timeout';
@@ -80,6 +82,12 @@ final readonly class StreamLine
             's' => $seconds,
             'n' => $touched,
         ]);
+    }
+
+    /** The parent forks a child for its mutant in this test, written before the fork. */
+    public static function forked(string $mutant, string $test): string
+    {
+        return self::line([self::KIND => self::FORKED, 'm' => $mutant, 't' => $test]);
     }
 
     /** A child ended in its mutant's test without ending the test: by an exit with this code, or -1 for a signal. */

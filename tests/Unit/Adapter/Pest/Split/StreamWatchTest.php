@@ -53,6 +53,31 @@ it('stops a stream whose parent passed its deadline, with what it started, and s
         ->and(ServedProjects::until(static fn(): bool => shell_exec(sprintf('pgrep -f %s', escapeshellarg('pcntl_fork(); sleep(60);'))) === null))->toBeTrue();
 });
 
+it('starts one in a stopped stream\'s place again of each test it ended while a child it forked there had not written how it came out, past a line cut short', function (): void {
+    $results = sprintf('%s/results-1-0.jsonl', Scratch::directory());
+    file_put_contents($results, implode('', [
+        StreamLine::child('m2', 'b', failed: false, seconds: 0.1),
+        StreamLine::forked('m1', 'a'),
+        "{\"k\":\"par\n",
+        StreamLine::forked('m2', 'b'),
+        StreamLine::forked('m3', 'c'),
+        StreamLine::parent('a', passed: true, seconds: 0.1),
+        StreamLine::parent('b', passed: true, seconds: 0.1),
+        StreamLine::parent('c', passed: true, seconds: 0.1),
+        StreamLine::timedOut('m3', 'c'),
+    ]));
+    $left = [];
+    $again = static function (array $tests) use (&$left): NotGiven {
+        $left = $tests;
+
+        return NotGiven::value();
+    };
+
+    new WatchedStream(watchedProcess(''), $results, ['a', 'b', 'c', 'stuck', 'd'], $again)->againWithout('stuck', 2.0);
+
+    expect($left)->toBe(['a', 'd']);
+});
+
 it('waits for a stream within its deadline, takes away the mark one leaves, and starts none in the place of one that ran whole files or ended every test', function (): void {
     $directory = Scratch::directory();
     $started = [];

@@ -69,7 +69,8 @@ final readonly class WatchedStream
     }
 
     /**
-     * The tests the stream's parent ended, as its results say.
+     * The tests the stream's parent ended, as its results say, but each a
+     * child forked in wrote nothing of how it came out.
      *
      * @return list<string>
      */
@@ -77,16 +78,23 @@ final readonly class WatchedStream
     {
         $text = is_file($this->results) ? (string) file_get_contents($this->results) : '';
         $ended = [];
+        $forks = new StreamForks();
 
         foreach (explode("\n", $text) as $line) {
             $read = json_decode($line, associative: true);
             $read = is_array($read) ? StreamRead::of($read) : null;
 
-            if ($read instanceof StreamRead && $read->kind === StreamLine::PARENT) {
+            if (! $read instanceof StreamRead) {
+                continue;
+            }
+
+            $forks->take($read);
+
+            if ($read->kind === StreamLine::PARENT) {
                 $ended[] = $read->test;
             }
         }
 
-        return $ended;
+        return array_values(array_diff($ended, $forks->unheardTests()));
     }
 }

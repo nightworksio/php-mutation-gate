@@ -116,7 +116,7 @@ it('stops no child as late while its parent still runs the test, however long th
 
         $children->ended('t1', $since($began));
         echo json_encode([$children->reapedAll(), $written()]);
-        PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], StreamLine::killed('m1', 't1')]));
+        PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], sprintf('%s%s', StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1'))]));
 });
 
 it('times a child out once its parent ended the test in less than the child runs', function (): void {
@@ -129,7 +129,7 @@ it('times a child out once its parent ended the test in less than the child runs
 
         $children->ended('t1', 0.01);
         echo json_encode([$children->reapedAll(), $written()]);
-        PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], StreamLine::timedOut('m1', 't1')]));
+        PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], sprintf('%s%s', StreamLine::forked('m1', 't1'), StreamLine::timedOut('m1', 't1'))]));
 });
 
 it('lets a child past the map\'s time out of its place where its parent needs it, and times it out against the parent\'s own time less its wait', function (): void {
@@ -152,7 +152,7 @@ it('lets a child past the map\'s time out of its place where its parent needs it
         printf('%s %d %s', json_encode([$failed, $lines(), posix_kill($hung, 0)]), $since($began) < 10.0, $since($began));
         PHP, places: 1, multiple: 30.0);
 
-    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], writtenLines(StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));
+    expect($answer)->toStartWith(sprintf('%s 1 ', json_encode([[], writtenLines(StreamLine::forked('m1', 't1'), StreamLine::forked('m2', 't1'), StreamLine::timedOut('m1', 't1'), StreamLine::killed('m2', 't1')), false])));
 });
 
 it('lets a child out of its place run on where the parent\'s own time of the test, on a loaded machine, turns out longer than the map\'s', function (): void {
@@ -178,7 +178,7 @@ it('lets a child out of its place run on where the parent\'s own time of the tes
 
         $children->ended('t1', $since($began));
         echo json_encode([$children->reapedAll(), $lines()]);
-        PHP, places: 1, multiple: 1.0))->toBe(json_encode([[], writtenLines(StreamLine::killed('m2', 't1'), StreamLine::killed('m1', 't1'))]));
+        PHP, places: 1, multiple: 1.0))->toBe(json_encode([[], writtenLines(StreamLine::forked('m1', 't1'), StreamLine::forked('m2', 't1'), StreamLine::killed('m2', 't1'), StreamLine::killed('m1', 't1'))]));
 });
 
 /** A child of test t1 forked for this mutant, which ends itself at once by this signal. */
@@ -206,7 +206,13 @@ it('writes down each child of this process that SIGKILL or another signal ended,
 
     expect($failed)->toEqualCanonicalizing([['m3', 't1'], ['m4', 't1']])
         ->and($children->areRunning())->toBeFalse()
-        ->and($lines)->toEqualCanonicalizing([StreamLine::killed('m1', 't1'), StreamLine::endedChild('m4', 't1', -1)]);
+        ->and($lines)->toEqualCanonicalizing([
+            StreamLine::forked('m1', 't1'),
+            StreamLine::forked('m3', 't1'),
+            StreamLine::forked('m4', 't1'),
+            StreamLine::killed('m1', 't1'),
+            StreamLine::endedChild('m4', 't1', -1),
+        ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('lists the processes running only once a child is late, never at a look that finds none', function (): void {
