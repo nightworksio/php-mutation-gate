@@ -64,3 +64,14 @@ it('lets a child of a running test out of its place past the limit the map\'s ti
         echo json_encode([$timed->releasedAfter(1.5), $timed->releasedAfter(false), $counted->releasedAfter(1.5), $timed->secondsOf(1.5), $counted->secondsOf(1.5)]);
         CODE))->toBe('[4.5,2,30,4.5,30]');
 });
+
+it('cuts a child of a running test past the map\'s limit times the slowdown, never past the most, and never without a deadline, a time or where it counts steps', function (): void {
+    expect(FreshProcess::answer(<<<'CODE'
+        function outbreak_steps_share(int $children): bool { return true; }
+        function outbreak_steps(): ?int { return 7; }
+        $limit = static fn(int $floor): NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit => new NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit(3.0, 2.0, 30.0, $floor);
+        $places = NightWorksIO\MutationGate\Adapter\Pest\Split\ChildPlaces::fixed(2);
+        $steps = static fn(int $floor, bool $deadline): NightWorksIO\MutationGate\Adapter\Pest\Split\ChildSteps => new NightWorksIO\MutationGate\Adapter\Pest\Split\ChildSteps(new NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlan('/r', [], [], [], $places, $limit($floor), deadline: $deadline, slowdown: 2.0));
+        echo json_encode([$steps(0, true)->cutAfter(1.5), $steps(0, true)->cutAfter(0.1), $steps(0, true)->cutAfter(20.0), $steps(0, true)->cutAfter(false), $steps(0, false)->cutAfter(1.5), $steps(100, true)->cutAfter(1.5)]);
+        CODE))->toBe('[9,4,30,30,30,30]');
+});

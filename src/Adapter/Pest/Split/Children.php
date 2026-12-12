@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Adapter\Pest\Split;
 
 use function array_key_exists;
+use function array_keys;
 
 use const FILE_APPEND;
 
@@ -138,7 +139,7 @@ final class Children
         do {
             $before = $this->held->placed();
             $failed = [...$failed, ...$this->drained()];
-            $this->stopped($this->held->lateBy($this->now()));
+            $this->stopped($this->held->lateBy($this->now()), $this->held->cutBy($this->now()));
             $done = ! $blocking || $this->held->placed() < $before || ! $this->held->areAny();
 
             if (! $done) {
@@ -192,7 +193,7 @@ final class Children
 
         do {
             $failed = [...$failed, ...$this->drained()];
-            $this->stopped($this->held->lateBy($this->now()));
+            $this->stopped($this->held->lateBy($this->now()), $this->held->cutBy($this->now()));
             $room = $this->held->roomMade($this->plan->places->now(), $this->now());
 
             if (! $room) {
@@ -230,6 +231,7 @@ final class Children
             $this->now(),
             $this->plan->limit->longest(),
             $this->steps->releasedAfter($own),
+            $this->steps->cutAfter($own),
         );
         $this->held->started($pid, $forked);
         $this->copies[$pid] = $copies;
@@ -308,25 +310,44 @@ final class Children
     }
 
     /**
-     * Stops each of these children past its limit: its mutant timed out in its test.
+     * Stops each of these children: one past its limit timed out in its
+     * test, one cut while its parent still runs its test left for its own
+     * run (ADR-0353).
      *
      * @param array<int, ForkedChild> $late by pid
+     * @param array<int, ForkedChild> $cut  by pid
      */
-    private function stopped(array $late): void
+    private function stopped(array $late, array $cut): void
     {
-        if ($late === []) {
-            return;
+        foreach ($this->killed($late + $cut) as $pid => $child) {
+            $this->write(array_key_exists($pid, $late)
+                ? StreamLine::timedOut($child->mutant, $child->test)
+                : StreamLine::killed($child->mutant, $child->test));
+        }
+    }
+
+    /**
+     * These children, each killed and held no more.
+     *
+     * @param  array<int, ForkedChild> $children by pid
+     * @return array<int, ForkedChild>
+     */
+    private function killed(array $children): array
+    {
+        if ($children === []) {
+            return [];
         }
 
         $spared = SparedProcesses::listed($this->running);
 
-        foreach ($late as $pid => $child) {
+        foreach (array_keys($children) as $pid) {
             $spared->signal($pid, Signal::Kill);
 
             pcntl_waitpid($pid, $status);
             $this->gone($pid);
-            $this->write(StreamLine::timedOut($child->mutant, $child->test));
         }
+
+        return $children;
     }
 
     /** A child that ended is held no more, and the databases copied for it are dropped. */

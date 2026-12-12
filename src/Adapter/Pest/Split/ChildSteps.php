@@ -101,6 +101,21 @@ final readonly class ChildSteps
         return $this->counted ? $this->plan->limit->longest() : $this->plan->limit->of($own === false ? 0.0 : $own);
     }
 
+    /**
+     * The seconds past which a child of a test its parent still runs is
+     * stopped and its mutant left for its own run (ADR-0353), where the map
+     * timed the test this long: the limit that time sets, times the stream's
+     * slowdown, as the parent's own deadline holds it; the most, so never,
+     * where the parent has no deadline, the map no time, or the stream
+     * counts steps.
+     */
+    public function cutAfter(float|false $own): float
+    {
+        return $this->counted || ! $this->plan->deadline || $own === false
+            ? $this->plan->limit->longest()
+            : min($this->plan->limit->longest(), $this->plan->limit->of($own) * $this->plan->slowdown);
+    }
+
     /** Whether a child that ended by this signal ran past its steps. */
     public function exceeded(int $signal): bool
     {

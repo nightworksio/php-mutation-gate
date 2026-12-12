@@ -77,7 +77,7 @@ function writtenLines(string ...$lines): array
  * What a program that forks children of test t1 under these limits printed,
  * the Split classes it names imported and $results the stream's results.
  */
-function childrenAnswer(string $program, int $places, float $multiple): string
+function childrenAnswer(string $program, int $places, float $multiple, bool $deadline = false): string
 {
     return FreshProcess::answer(sprintf(<<<'PHP'
         use NightWorksIO\MutationGate\Adapter\Pest\Split\ChildLimit;
@@ -87,7 +87,7 @@ function childrenAnswer(string $program, int $places, float $multiple): string
         use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamPlan;
 
         $results = %s . '/stream.jsonl';
-        $children = new Children(new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed(%d), new ChildLimit(%F, 0.2, 30.0)), new \NightWorksIO\MutationGate\Adapter\Process\LiveProcesses());
+        $children = new Children(new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed(%d), new ChildLimit(%F, 0.2, 30.0), deadline: %s), new \NightWorksIO\MutationGate\Adapter\Process\LiveProcesses());
         $since = static fn(int $from): float => (hrtime(true) - $from) / 1e9;
         $written = static fn(): string => is_file($results) ? (string) file_get_contents($results) : '';
         $lines = static function () use ($written): array {
@@ -97,7 +97,7 @@ function childrenAnswer(string $program, int $places, float $multiple): string
             return $each;
         };
         %s
-        PHP, var_export(Scratch::directory(), return: true), $places, $multiple, $program));
+        PHP, var_export(Scratch::directory(), return: true), $places, $multiple, var_export($deadline, return: true), $program));
 }
 
 it('stops no child as late while its parent still runs the test, however long the map says the test takes', function (): void {
@@ -117,6 +117,23 @@ it('stops no child as late while its parent still runs the test, however long th
         $children->ended('t1', $since($began));
         echo json_encode([$children->reapedAll(), $written()]);
         PHP, places: 2, multiple: 1.0))->toBe(json_encode([[], sprintf('%s%s', StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1'))]));
+});
+
+it('cuts a child its parent\'s test still runs once it ran past what the map\'s time allows the parent, its mutant left for its own run', function (): void {
+    expect(childrenAnswer(<<<'PHP'
+        if ($children->forked('m1', 't1', Copies::none()) === 0) {
+            while (true) {
+                usleep(1000);
+            }
+        }
+
+        for ($i = 0; $i < 8; $i++) {
+            usleep(100000);
+            $children->reaped(blocking: false);
+        }
+
+        echo json_encode([$children->areRunning(), $written()]);
+        PHP, places: 2, multiple: 1.0, deadline: true))->toBe(json_encode([false, sprintf('%s%s', StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1'))]));
 });
 
 it('times a child out once its parent ended the test in less than the child runs', function (): void {

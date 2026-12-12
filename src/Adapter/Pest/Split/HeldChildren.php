@@ -93,6 +93,24 @@ final class HeldChildren
     }
 
     /**
+     * The children cut at this moment (ADR-0353).
+     *
+     * @return array<int, ForkedChild> by pid
+     */
+    public function cutBy(float $now): array
+    {
+        $cut = [];
+
+        foreach ($this->placed + $this->released as $pid => $child) {
+            if ($child->isCut($now)) {
+                $cut[$pid] = $child;
+            }
+        }
+
+        return $cut;
+    }
+
+    /**
      * Whether the children take fewer than this many places, where they take
      * as many letting the first that is due at this moment out of its place.
      */
