@@ -136,6 +136,29 @@ it('cuts a child its parent\'s test still runs once it ran past what the map\'s 
         PHP, places: 2, multiple: 1.0, deadline: true))->toBe(json_encode([false, sprintf('%s%s', StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1'))]));
 });
 
+it('cuts a child its parent\'s test still runs while the parent waits for its place, before it would let the child out of the place', function (): void {
+    $answer = childrenAnswer(<<<'PHP'
+        $hung = $children->forked('m1', 't1', Copies::none());
+
+        if ($hung === 0) {
+            while (true) {
+                usleep(1000);
+            }
+        }
+
+        if ($children->forked('m2', 't1', Copies::none()) === 0) {
+            exit(0);
+        }
+
+        $alive = posix_kill($hung, 0);
+        $children->ended('t1', 0.01);
+        $children->reapedAll();
+        echo json_encode([$alive, $lines()]);
+        PHP, places: 1, multiple: 1.0, deadline: true);
+
+    expect($answer)->toBe(json_encode([false, writtenLines(StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1'), StreamLine::forked('m2', 't1'), StreamLine::endedChild('m2', 't1', 0))]));
+});
+
 it('times a child out once its parent ended the test in less than the child runs', function (): void {
     expect(childrenAnswer(<<<'PHP'
         if ($children->forked('m1', 't1', Copies::none()) === 0) {
