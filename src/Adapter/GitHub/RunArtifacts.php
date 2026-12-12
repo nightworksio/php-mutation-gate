@@ -124,7 +124,8 @@ final readonly class RunArtifacts
 
     /**
      * Whether an artifact of this name, holding these bytes, was created: false
-     * where another artifact of the run already holds the name.
+     * where the service refuses the name as taken. It takes a name another
+     * job of the run holds, so a name keeps no other job out.
      */
     public function created(string $name, string $bytes): bool|CannotJudge
     {

@@ -11,7 +11,7 @@ use NightWorksIO\MutationGate\Core\Format\Member;
 it('steals under auto, and keeps every other way as it is', function (): void {
     expect(ShardPull::Auto->resolved())->toBe(ShardPull::Steal)
         ->and(ShardPull::Steal->resolved())->toBe(ShardPull::Steal)
-        ->and(ShardPull::Claim->resolved())->toBe(ShardPull::Claim)
+        ->and(ShardPull::Redo->resolved())->toBe(ShardPull::Redo)
         ->and(ShardPull::Off->resolved())->toBe(ShardPull::Off);
 });
 
@@ -19,7 +19,7 @@ it('pulls under every value but off', function (ShardPull $pull, bool $pulls): v
     expect($pull->pulls())->toBe($pulls);
 })->with([
     'auto' => [ShardPull::Auto, true],
-    'claim' => [ShardPull::Claim, true],
+    'redo' => [ShardPull::Redo, true],
     'steal' => [ShardPull::Steal, true],
     'off' => [ShardPull::Off, false],
 ]);

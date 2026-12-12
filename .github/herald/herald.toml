@@ -33,7 +33,7 @@ kind = "github"
 repository = "nightworksio/php-mutation-gate"
 token = { secret = "GITHUB_TOKEN" }
 signals = ["release", "run", "alert", "issue"]
-runs = { branches = ["main"], workflows = ["ci", "canary", "claim race"], conclusions = ["failure", "timed_out", "startup_failure"] }
+runs = { branches = ["main"], workflows = ["ci", "canary"], conclusions = ["failure", "timed_out", "startup_failure"] }
 alerts = { tools = ["code-scanning", "dependency-scanning"] }
 issues = { actions = ["opened"] }
 
