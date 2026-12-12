@@ -73,12 +73,12 @@ it('cuts a child of a running test past the map\'s limit times the slowdown, nev
     $steps = static fn(bool $deadline): ChildSteps => new ChildSteps(new StreamPlan('/r', [], [], [], ChildPlaces::fixed(2), new ChildLimit(3.0, 2.0, 30.0), deadline: $deadline, slowdown: 2.0));
 
     expect([
-        $steps(true)->cutAfter(1.5),
-        $steps(true)->cutAfter(0.1),
-        $steps(true)->cutAfter(4.9),
-        $steps(true)->cutAfter(5.0),
-        $steps(true)->cutAfter(5.1),
-        $steps(true)->cutAfter(false),
-        $steps(false)->cutAfter(1.5),
+        $steps(deadline: true)->cutAfter(1.5),
+        $steps(deadline: true)->cutAfter(0.1),
+        $steps(deadline: true)->cutAfter(4.9),
+        $steps(deadline: true)->cutAfter(5.0),
+        $steps(deadline: true)->cutAfter(5.1),
+        $steps(deadline: true)->cutAfter(own: false),
+        $steps(deadline: false)->cutAfter(1.5),
     ])->toBe([9.0, 4.0, 29.400000000000002, 30.0, 30.0, 30.0, 30.0]);
 });
