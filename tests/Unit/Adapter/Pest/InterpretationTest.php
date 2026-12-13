@@ -15,6 +15,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Recording\Placed;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordLine;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\StreamCounts;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Cost\Route;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
@@ -781,11 +782,29 @@ it('gives a bridged mutant its mutator\'s own name, family and hint', function (
         ->toBe(MutatorFamily::Unknown);
 });
 
+it('notes how many mutants its split streams left for runs of their own, summed by cause in the order the run wrote them', function () use ($six, $read): void {
+    [$project, $results, $root] = interpretedRun([11 => [0], 21 => [], 40 => [0]], [11 => [1]]);
+    $records = $six($root);
+    $end = array_pop($records);
+    PestRun::write($results, [
+        ...$records,
+        rtrim(RecordLine::counts(StreamCounts::none()->withOwnRuns('forked-nothing', 2)->withOwnRuns('lost', 1))),
+        rtrim(RecordLine::counts(StreamCounts::none()->withOwnRuns('forked-nothing', 1)->withOwnRuns('elsewhere', 4))),
+        $end,
+    ]);
+    $result = $read($project, Ran::finished(succeeded: true, output: INTERPRETED_SUMMARY), $results);
+
+    expect($result instanceof MutationResult ? $result->warnings() : $result)->toEqual(Warnings::of(Warning::noting(
+        'Split streams left 8 mutants for runs of their own: 3 because a covering test forked nothing; '
+        . '1 because a child ended without writing how it came out; 4 because elsewhere.',
+    )));
+});
+
 it('warns how many forks of its split streams read their state, and how many found it alike, where the run counted them', function () use ($six, $read): void {
     [$project, $results, $root] = interpretedRun([11 => [0], 21 => [], 40 => [0]], [11 => [1]]);
     $records = $six($root);
     $end = array_pop($records);
-    PestRun::write($results, [...$records, rtrim(RecordLine::forkStates(4, 3)), $end]);
+    PestRun::write($results, [...$records, rtrim(RecordLine::counts(StreamCounts::none()->withForkStates(4, 3))), $end]);
     $result = $read($project, Ran::finished(succeeded: true, output: INTERPRETED_SUMMARY), $results);
 
     expect($result instanceof MutationResult ? $result->warnings() : $result)->toEqual(Warnings::of(Warning::that(

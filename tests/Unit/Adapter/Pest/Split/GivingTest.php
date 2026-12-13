@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\KillerFile;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordLine;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\StreamCounts;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Giving;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\Noted;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamLine;
@@ -62,7 +63,9 @@ it('gives a mutant settled before the second pass its result once, the rest once
         ->and($late->result())->toBe(MutationTestResult::Tested)
         ->and(Noted::taken(KillerFile::beside($results, $early->mutation->modifiedSourcePath)))->toBe($killed)
         ->and(Noted::taken(KillerFile::beside($results, $late->mutation->modifiedSourcePath)))->toBe($killed)
-        ->and((string) file_get_contents($results))->toContain(RecordLine::forkStates(1, 1))
+        ->and((string) file_get_contents($results))->toContain(
+            RecordLine::counts(StreamCounts::none()->withForkStates(1, 1)->withOwnRuns('not-passed', 1)),
+        )
         ->and(array_map(
             static fn(StepTime $step): array => [$step->step(), $step->count()],
             [...StreamPasses::within($results, StepTime::of(Step::Mutation, Seconds::of(0.0), Seconds::of(100.0)))],

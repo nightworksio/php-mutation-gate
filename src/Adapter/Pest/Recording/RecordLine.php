@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest\Recording;
 
+use function implode;
 use function is_int;
 use function json_encode;
 
@@ -250,14 +251,28 @@ final readonly class RecordLine
         ]);
     }
 
-    /** How many forks read their state in parent and child, and how many found it alike (H5). */
-    public static function forkStates(int $forks, int $alike): string
+    /**
+     * What a run's split streams counted: a line of how many forks read their
+     * state and how many found it alike, where any did (H5), and a line for
+     * each cause they left mutants for runs of their own for (ADR-0355).
+     */
+    public static function counts(StreamCounts $counts): string
     {
-        return self::line([
+        $lines = $counts->forks() > 0 ? [self::line([
             RecordField::Event->value => RecordEvent::ForkStates->value,
-            RecordField::Count->value => $forks,
-            RecordField::Alike->value => $alike,
-        ]);
+            RecordField::Count->value => $counts->forks(),
+            RecordField::Alike->value => $counts->alike(),
+        ])] : [];
+
+        foreach ($counts->ownRuns() as $cause => $count) {
+            $lines[] = self::line([
+                RecordField::Event->value => RecordEvent::OwnRuns->value,
+                RecordField::Cause->value => $cause,
+                RecordField::Count->value => $count,
+            ]);
+        }
+
+        return implode('', $lines);
     }
 
     public static function end(): string

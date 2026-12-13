@@ -7,9 +7,9 @@ namespace NightWorksIO\MutationGate\Adapter\Pest;
 use function array_map;
 use function count;
 use function implode;
-use function is_array;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\StreamCounts;
 use NightWorksIO\MutationGate\Adapter\Pest\Split\PartLines;
 use NightWorksIO\MutationGate\Core\Analysis\Rejection;
 use NightWorksIO\MutationGate\Core\CannotJudge;
@@ -31,7 +31,6 @@ use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Verdict\Warning;
-use NightWorksIO\MutationGate\Core\Verdict\Warnings;
 
 use function sprintf;
 
@@ -69,12 +68,6 @@ final readonly class Interpretation
     /** The key of a span of a file's lines, whose covering tests every mutant on it shares. */
     private const string SPAN = '%s:%d:%d';
 
-    /** What a run that counts its forks' states says of them (H5). */
-    private const string FORK_STATES = <<<'SAID'
-        Split streams read the state %d forks left in parent and child;
-        %d of them found it alike, so the fork changed nothing the call returned or held (outbreak.forkStates).
-        SAID;
-
     public function __construct(
         private Project $project,
         private Patching $patching,
@@ -97,7 +90,7 @@ final readonly class Interpretation
             default => $this->mutants($records, $coverage),
         };
 
-        $counted = $records instanceof Records ? $records->forkStates() : NotGiven::value();
+        $counted = $records instanceof Records ? $records->counts() : StreamCounts::none();
         $result = $result instanceof MutationResult ? $this->besides($result, $counted, $results) : $result;
 
         $crashed = $records instanceof Records ? $reading->crashed($ran, $records) : '';
@@ -126,19 +119,14 @@ final readonly class Interpretation
     }
 
     /**
-     * A run's result with what the run left beside its records: the warning
-     * of the states its forks left, where it counted them, and the lines it
-     * made each file on (ADR-0193).
-     *
-     * @param array{int, int}|NotGiven $counted
+     * A run's result with what the run left beside its records: what its
+     * split streams counted (H5, ADR-0355), and the lines it made each file
+     * on (ADR-0193).
      */
-    private function besides(MutationResult $result, array|NotGiven $counted, string $results): MutationResult
+    private function besides(MutationResult $result, StreamCounts $counted, string $results): MutationResult
     {
-        $made = $result->withMade(PartLines::madeBeside($results, Root::of($this->project->root())));
-
-        return is_array($counted)
-            ? $made->withWarnings(Warnings::of(Warning::that(sprintf(self::FORK_STATES, $counted[0], $counted[1]))))
-            : $made;
+        return $result->withMade(PartLines::madeBeside($results, Root::of($this->project->root())))
+            ->withWarnings($counted->warnings());
     }
 
     private function mutants(Records $records, Covering $coverage): MutationResult|CannotJudge
