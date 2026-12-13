@@ -32,6 +32,7 @@ enum Release: string
     case V0_35_13 = '0.35.13';
     case V0_35_14 = '0.35.14';
     case V0_35_15 = '0.35.15';
+    case V0_35_16 = '0.35.16';
 
     /** Every release the patch supports, as a person reads the list. */
     public static function listed(): string
