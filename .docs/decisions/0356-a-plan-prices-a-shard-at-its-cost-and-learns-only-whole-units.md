@@ -64,7 +64,7 @@ at four times its own.
    seconds, so they are still shared by the job's processes and the
    second pass is still scaled by its factor (ADR-0195 §1, §2).
 3. **A ledger keeps only the timings of whole units.** Each timing a
-   ledger writes says `"whole": true`: the gate learns a unit the budget
+   ledger writes says `"wholeUnit": true`: the gate learns a unit the budget
    left mutants of as the whole unit would take (ADR-0354). A timing
    without it, which every ledger written before this decision holds, is
    dropped when the ledger is read. The next plan prices those units by

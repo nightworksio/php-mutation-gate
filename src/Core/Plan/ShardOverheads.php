@@ -89,9 +89,10 @@ final readonly class ShardOverheads
     private function mostWorth(PackageWork $package, int $count): int
     {
         $least = $this->overhead->fixed() * $this->workPerOverhead;
+        $shared = $this->overhead->shared() * $this->workPerOverhead;
 
         return $least > 0.0
-            ? max(0, (int) floor(($package->cost()->seconds() - $this->overhead->shared() * $this->workPerOverhead) / $least))
+            ? max(0, (int) floor(($package->cost()->seconds() - $shared) / $least))
             : $count;
     }
 
