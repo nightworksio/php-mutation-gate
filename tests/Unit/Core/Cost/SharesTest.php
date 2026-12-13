@@ -13,6 +13,8 @@ use NightWorksIO\MutationGate\Core\Mutant\Mutants;
 use NightWorksIO\MutationGate\Core\Mutant\MutantStatus;
 use NightWorksIO\MutationGate\Core\Mutant\Mutation;
 use NightWorksIO\MutationGate\Core\Mutant\MutatorFamily;
+use NightWorksIO\MutationGate\Core\Mutant\OutOfTime;
+use NightWorksIO\MutationGate\Core\Mutant\Reason;
 use NightWorksIO\MutationGate\Core\Proof\GateRelease;
 use NightWorksIO\MutationGate\Core\Proof\Measurement;
 use NightWorksIO\MutationGate\Core\Proof\Timing;
@@ -61,6 +63,24 @@ it('shares the time a shard spent among its units by their mutants\' durations',
 
     expect(Shares::of($units, $mutants, CoverageMap::of(), $measured))
         ->toEqual(Timings::of($timing('src/A.php', 45.0), $timing('src/B.php', 15.0)));
+});
+
+it('learns a unit the budget left mutants of as the whole unit would have taken, and one it left none of as it ran', function () use (
+    $makeMeasured,
+    $mutant,
+    $timing,
+): void {
+    $units = Units::of(Unit::file(Path::of('src/A.php')), Unit::file(Path::of('src/B.php')));
+    $mutants = Mutants::of(
+        $mutant('src/A.php', 1, Seconds::of(1.0)),
+        $mutant('src/A.php', 2, Seconds::of(1.0))->unjudged(OutOfTime::BeforeRunning),
+        $mutant('src/A.php', 3, Seconds::of(1.0))->unjudged(OutOfTime::BeforeControlling),
+        $mutant('src/B.php', 1, Seconds::of(1.0)),
+        $mutant('src/B.php', 2, Seconds::of(1.0))->unjudged(Reason::that('not the budget')),
+    );
+
+    expect(Shares::of($units, $mutants, CoverageMap::of(), $makeMeasured()))
+        ->toEqual(Timings::of($timing('src/A.php', 90.0), $timing('src/B.php', 30.0)));
 });
 
 it('shares by proportion however short the durations', function () use ($makeMeasured, $mutant, $timing): void {

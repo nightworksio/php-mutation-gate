@@ -7,11 +7,13 @@ namespace NightWorksIO\MutationGate\Core\Cost;
 use function array_column;
 use function array_sum;
 use function count;
+use function max;
 
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Mutant\Mutant;
 use NightWorksIO\MutationGate\Core\Mutant\Mutants;
+use NightWorksIO\MutationGate\Core\Mutant\OutOfTime;
 use NightWorksIO\MutationGate\Core\Proof\Measurement;
 use NightWorksIO\MutationGate\Core\Proof\Timing;
 use NightWorksIO\MutationGate\Core\Proof\Timings;
@@ -26,7 +28,9 @@ use NightWorksIO\MutationGate\Core\Unit\Units;
  * mutant with no duration of its own, as every mutant of Infection's is,
  * stands in with the time the tests covering its line took. A unit none of
  * whose mutants ran, because its part of the test files reached none or the
- * budget ran out first, learns nothing from the shard (ADR-0341). Where
+ * budget ran out first, learns nothing from the shard (ADR-0341). A unit the
+ * budget left mutants of learns its share as the whole unit would have
+ * taken: scaled by its mutants run and left over those run (ADR-0354). Where
  * nothing that ran was timed at all, the units that ran share the time
  * equally.
  *
@@ -51,7 +55,7 @@ final readonly class Shares
             $share = $total > 0.0 ? $weight / $total : 1 / count($ran);
             $timings[] = Timing::of(
                 $path,
-                Seconds::of($measured->spent()->seconds() * $share),
+                Seconds::of($measured->spent()->seconds() * $share * self::wholeOf($path, $mutants)),
                 $measured->runner(),
                 $measured->at(),
             )->measuredBy($measured->gate());
@@ -69,6 +73,20 @@ final readonly class Shares
         }
 
         return false;
+    }
+
+    /** How many times its run mutants the unit holds, counting those the budget left unrun or unjudged. */
+    private static function wholeOf(Path $unit, Mutants $mutants): float
+    {
+        $ran = 0;
+        $left = 0;
+
+        foreach ($mutants as $mutant) {
+            $ran += self::isOf($mutant, $unit) && $mutant->status()->ran() ? 1 : 0;
+            $left += self::isOf($mutant, $unit) && OutOfTime::left($mutant) ? 1 : 0;
+        }
+
+        return ($ran + $left) / max(1, $ran);
     }
 
     private static function weightOf(Path $unit, Mutants $mutants, CoverageMap $coverage): float
