@@ -88,7 +88,7 @@ function childrenAnswer(string $program, int $places, float $multiple): string
 
         $results = %s . '/stream.jsonl';
         $children = new Children(new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed(%d), new ChildLimit(%F, 0.2, 30.0)), new \NightWorksIO\MutationGate\Adapter\Process\LiveProcesses());
-        $since = static fn(int $from): float => (hrtime(true) - $from) / 1e9;
+        $since = static fn(int $from): float => (hrtime(as_number: true) - $from) / 1e9;
         $written = static fn(): string => is_file($results) ? (string) file_get_contents($results) : '';
         $lines = static function () use ($written): array {
             $each = array_values(array_filter(explode("\n", $written())));
@@ -102,7 +102,7 @@ function childrenAnswer(string $program, int $places, float $multiple): string
 
 it('stops no child as late while its parent still runs the test, however long the map says the test takes', function (): void {
     expect(childrenAnswer(<<<'PHP'
-        $began = hrtime(true);
+        $began = hrtime(as_number: true);
 
         if ($children->forked('m1', 't1', Copies::none()) === 0) {
             usleep(600000);
@@ -134,7 +134,7 @@ it('times a child out once its parent ended the test in less than the child runs
 
 it('lets a child past the map\'s time out of its place where its parent needs it, and times it out against the parent\'s own time less its wait', function (): void {
     $answer = childrenAnswer(<<<'PHP'
-        $began = hrtime(true);
+        $began = hrtime(as_number: true);
         $hung = $children->forked('m1', 't1', Copies::none());
 
         if ($hung === 0) {
@@ -157,7 +157,7 @@ it('lets a child past the map\'s time out of its place where its parent needs it
 
 it('lets a child out of its place run on where the parent\'s own time of the test, on a loaded machine, turns out longer than the map\'s', function (): void {
     expect(childrenAnswer(<<<'PHP'
-        $began = hrtime(true);
+        $began = hrtime(as_number: true);
 
         if ($children->forked('m1', 't1', Copies::none()) === 0) {
             for ($i = 0; $i < 40; $i++) {
@@ -213,6 +213,74 @@ it('writes down each child of this process that SIGKILL or another signal ended,
             StreamLine::killed('m1', 't1'),
             StreamLine::endedChild('m4', 't1', -1),
         ]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+/**
+ * A child of test t1 that waits on a socket nothing writes to until it is
+ * stopped, and ends itself by SIGABRT once the parent closes the socket's
+ * two ends, which it returns.
+ *
+ * @return array<resource>
+ */
+function forkHung(Children $children, string $mutant): array
+{
+    $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+
+    if (! is_array($pair)) {
+        throw new RuntimeException('no socket pair');
+    }
+
+    if ($children->forked($mutant, 't1', Copies::none()) === 0) {
+        fclose($pair[1]);
+        fread($pair[0], 1);
+        OwnEnd::by(SIGABRT);
+    }
+
+    return $pair;
+}
+
+/** Children of test t1 in this many places, whose parent is held to a deadline, writing to these results. */
+function deadlined(string $results, int $places): Children
+{
+    return new Children(
+        new StreamPlan($results, [], [], ['t1' => 0.01], ChildPlaces::fixed($places), new ChildLimit(1.0, 0.2, 3.0), deadline: true),
+        new LiveProcesses(),
+    );
+}
+
+it('cuts a child its parent\'s test still runs once it ran past what the map\'s time allows the parent, its mutant left for its own run', function (): void {
+    $results = sprintf('%s/stream.jsonl', Scratch::directory());
+    $children = deadlined($results, 2);
+    $hung = forkHung($children, 'm1');
+    $until = hrtime(as_number: true) + 2_000_000_000;
+
+    while ($children->areRunning() && hrtime(as_number: true) < $until) {
+        $children->reaped(blocking: false);
+    }
+
+    $lines = file($results);
+    array_map(fclose(...), $hung);
+    $children->ended('t1', 5.0);
+    $children->reapedAll();
+
+    expect($lines)->toBe([StreamLine::forked('m1', 't1'), StreamLine::killed('m1', 't1')]);
+})->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
+
+it('cuts a child its parent\'s test still runs while the parent waits for its place, where it would let the child out of the place', function (): void {
+    $results = sprintf('%s/stream.jsonl', Scratch::directory());
+    $children = deadlined($results, 1);
+    $hung = forkHung($children, 'm1');
+    forkEndedBy($children, 'm2', SIGKILL);
+    array_map(fclose(...), $hung);
+    $children->ended('t1', 5.0);
+    $children->reapedAll();
+
+    expect(file($results))->toEqualCanonicalizing([
+        StreamLine::forked('m1', 't1'),
+        StreamLine::killed('m1', 't1'),
+        StreamLine::forked('m2', 't1'),
+        StreamLine::killed('m2', 't1'),
+    ]);
 })->skip(fn(): bool => ! function_exists('pcntl_fork') || ! function_exists('posix_kill'), 'a split stream needs a PHP that forks');
 
 it('lists the processes running only once a child is late, never at a look that finds none', function (): void {
