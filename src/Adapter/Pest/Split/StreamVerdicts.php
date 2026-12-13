@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest\Split;
 
-use function array_any;
 use function array_filter;
 use function array_key_exists;
 use function array_keys;
@@ -20,8 +19,10 @@ use function is_file;
 use function json_decode;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\KillerFile;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\OwnRunCause;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Placed;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\StreamCounts;
 use Pest\Mutate\Event\Facade;
 use Pest\Mutate\MutationTest;
 use Pest\Mutate\Support\MutationTestResult;
@@ -64,6 +65,9 @@ final class StreamVerdicts
      *                                 child wrote it, by mutant and test (H5)
      */
     private array $states = [];
+
+    /** @var array<string, OwnRunCause> why the streams left each mutant they left for its own run, by mutant */
+    private array $causes = [];
 
     private function __construct()
     {
@@ -171,13 +175,15 @@ final class StreamVerdicts
      */
     public function runsItsOwn(string $mutant, array $covering): bool
     {
-        $killer = $this->firstEnding($mutant, $covering, static fn(ChildEnd $end): bool => $end->kills());
-        $late = static fn(ChildEnd $end): bool => $end === ChildEnd::TimedOut;
-        $overran = $this->firstEnding($mutant, $covering, $late);
+        $cause = $this->causeOf($mutant, $covering);
 
-        return $killer !== ''
-            ? $this->touches($mutant, $killer)
-            : $overran === '' && $this->leavesForItsOwnRun($mutant, $covering);
+        unset($this->causes[$mutant]);
+
+        if ($cause instanceof OwnRunCause) {
+            $this->causes[$mutant] = $cause;
+        }
+
+        return $cause instanceof OwnRunCause;
     }
 
     /**
@@ -203,17 +209,21 @@ final class StreamVerdicts
     }
 
     /**
-     * How many forks read their state in parent and child, and how many of
-     * those found it alike (H5).
-     *
-     * @return array{int, int}
+     * What the streams counted: how many forks read their state in parent
+     * and child and how many of those found it alike (H5), and how many
+     * mutants they left for runs of their own, by cause (ADR-0355).
      */
-    public function forkStates(): array
+    public function counts(): StreamCounts
     {
         $read = array_filter($this->states, static fn(array $both): bool => count($both) === 2);
         $alike = array_filter($read, static fn(array $both): bool => count(array_unique($both)) === 1);
+        $counts = StreamCounts::none()->withForkStates(count($read), count($alike));
 
-        return [count($read), count($alike)];
+        foreach ($this->causes as $cause) {
+            $counts = $counts->withOwnRuns($cause->value, 1);
+        }
+
+        return $counts;
     }
 
     /**
@@ -234,19 +244,47 @@ final class StreamVerdicts
         return '';
     }
 
-    /** @param list<string> $covering */
-    private function leavesForItsOwnRun(string $mutant, array $covering): bool
+    /**
+     * Why the streams leave a mutant for its own run; false where they judged it.
+     *
+     * @param list<string> $covering
+     */
+    private function causeOf(string $mutant, array $covering): OwnRunCause|false
     {
-        if (array_key_exists($mutant, $this->unserved)) {
-            return true;
+        $killer = $this->firstEnding($mutant, $covering, static fn(ChildEnd $end): bool => $end->kills());
+        $late = static fn(ChildEnd $end): bool => $end === ChildEnd::TimedOut;
+        $touched = array_key_exists($mutant, $this->touched) && array_key_exists($killer, $this->touched[$mutant]);
+
+        return match (true) {
+            $killer !== '' => $touched ? OwnRunCause::TouchedShared : false,
+            $this->firstEnding($mutant, $covering, $late) !== '' => false,
+            array_key_exists($mutant, $this->unserved) => OwnRunCause::Unserved,
+            default => $this->coveredCause($mutant, $covering),
+        };
+    }
+
+    /**
+     * Why the first covering test that leaves the mutant for its own run
+     * leaves it; false where none does.
+     *
+     * @param list<string> $covering
+     */
+    private function coveredCause(string $mutant, array $covering): OwnRunCause|false
+    {
+        foreach ($covering as $covered) {
+            $cause = match (true) {
+                ! $this->passes($covered) => OwnRunCause::NotPassed,
+                $this->fallbacks->leaves($mutant, $covered) => OwnRunCause::Fallback,
+                $this->endOf($mutant, $covered) === ChildEnd::Lost => OwnRunCause::Lost,
+                default => null,
+            };
+
+            if ($cause !== null) {
+                return $cause;
+            }
         }
 
-        return array_any(
-            $covering,
-            fn(string $covered): bool => ! $this->passes($covered)
-                || $this->fallbacks->leaves($mutant, $covered)
-                || $this->endOf($mutant, $covered) === ChildEnd::Lost,
-        );
+        return false;
     }
 
     private function passes(string $test): bool
@@ -294,12 +332,6 @@ final class StreamVerdicts
         if ($read->kind === StreamLine::STATE) {
             $this->states[sprintf('%s %s', $read->mutant, $read->test)][] = $read->digest;
         }
-    }
-
-    /** Whether a mutant's child touched nondeterminism in the test, so its kill there is not taken. */
-    private function touches(string $mutant, string $test): bool
-    {
-        return array_key_exists($mutant, $this->touched) && array_key_exists($test, $this->touched[$mutant]);
     }
 
     /** Writes that a stream judged the mutant, and this line, to its killer file, which Pest's own process takes. */

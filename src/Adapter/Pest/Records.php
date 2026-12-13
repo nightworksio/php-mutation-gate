@@ -20,6 +20,7 @@ use function json_validate;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordEvent;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\RecordField;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\StreamCounts;
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
 use NightWorksIO\MutationGate\Core\File\Line;
@@ -65,8 +66,7 @@ final class Records
 
     /** How a record is named. */
     private const string RECORD = 'the record';
-    /** @var array{int, int}|NotGiven */
-    private array|NotGiven $forkStates;
+    private StreamCounts $counts;
 
     /** @var list<PlannedMutant> in the order the plugin wrote them, which is the order it writes them finished */
     private array $planned = [];
@@ -100,7 +100,7 @@ final class Records
         $this->opening = Unmeasured::duration();
         $this->orders = new PlannedOrders();
         $this->runs = new OwnRuns();
-        $this->forkStates = NotGiven::value();
+        $this->counts = StreamCounts::none();
     }
 
     public static function in(string $file): self|CannotJudge
@@ -241,14 +241,12 @@ final class Records
     }
 
     /**
-     * How many forks of the run's split streams read their state in parent
-     * and child, and how many found it alike (H5); none where none counted.
-     *
-     * @return array{int, int}|NotGiven
+     * What the run's split streams counted: their forks' states (H5) and the
+     * mutants they left for runs of their own, by cause (ADR-0355).
      */
-    public function forkStates(): array|NotGiven
+    public function counts(): StreamCounts
     {
-        return $this->forkStates;
+        return $this->counts;
     }
 
     /**
@@ -276,10 +274,14 @@ final class Records
         match ($event) {
             RecordEvent::Planned, RecordEvent::Twin => $this->withPlanned($record),
             RecordEvent::Made => $this->withMade($record),
-            RecordEvent::ForkStates => $this->forkStates = [
+            RecordEvent::ForkStates => $this->counts = $this->counts->withForkStates(
                 $record->field(RecordField::Count->value)->integer(),
                 $record->field(RecordField::Alike->value)->integer(),
-            ],
+            ),
+            RecordEvent::OwnRuns => $this->counts = $this->counts->withOwnRuns(
+                $record->field(RecordField::Cause->value)->text(),
+                $record->field(RecordField::Count->value)->integer(),
+            ),
             RecordEvent::Outcome => $this->outcomes[$record->field(RecordField::Id->value)->text()][]
                 = $this->statusIn($record),
             RecordEvent::Finished => $this->withFinished($record),

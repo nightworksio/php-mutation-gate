@@ -49,6 +49,6 @@ final readonly class Giving
     {
         $this->to($verdicts, array_diff_key($this->byId, $settled));
         StreamPasses::ownRunsStarted($results, OwnRuns::leftBy($this->byId), $bound);
-        ForkStatesLine::writtenFor($verdicts, $results);
+        CountsLine::writtenFor($verdicts, $results);
     }
 }

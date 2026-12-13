@@ -97,7 +97,6 @@ enum RecordEvent: string
     /** The run judged the mutant by the covering tests of its part of the test files, another holding the first. */
     case OtherPart = 'other-part';
 
-    /** The run reached its end. */
     /**
      * How many forks of a run's split streams read the state their call
      * left in the parent and in the child, and how many of those found it
@@ -105,5 +104,9 @@ enum RecordEvent: string
      */
     case ForkStates = 'fork-states';
 
+    /** How many mutants a run's split streams left for runs of their own for one cause (ADR-0355). */
+    case OwnRuns = 'own-runs';
+
+    /** The run reached its end. */
     case End = 'end';
 }

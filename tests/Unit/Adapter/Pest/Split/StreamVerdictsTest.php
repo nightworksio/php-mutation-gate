@@ -216,7 +216,7 @@ it('counts the forks whose parent and child both read their state, and those tha
         StreamLine::state('m', 'T::three', child: false, digest: 'a'),
     );
 
-    expect($verdicts->forkStates())->toBe([2, 1]);
+    expect([$verdicts->counts()->forks(), $verdicts->counts()->alike()])->toBe([2, 1]);
 });
 
 it('says a mutant runs its own run where no stream gave it a result, and none a stream killed, timed out or let survive', function (Closure $lines, array $covering, bool $own): void {
@@ -327,4 +327,74 @@ it('gives a mutant no test executed its result uncovered, noted as a stream\'s w
 
     expect($test->result())->toBe(MutationTestResult::Uncovered)
         ->and(Noted::taken(KillerFile::beside($results, $test->mutation->modifiedSourcePath)))->toBe(KillerFile::streamed());
+});
+
+it('counts each mutant it leaves for its own run once, under the first cause its covering tests give, and none it judged', function (Closure $lines, array $covering, array $counted): void {
+    $verdicts = streamResults(...array_filter(is_array($made = $lines()) ? $made : [], is_string(...)));
+    $tests = array_values(array_filter($covering, is_string(...)));
+    $verdicts->runsItsOwn('m', $tests);
+    $verdicts->runsItsOwn('m', $tests);
+
+    expect($verdicts->counts()->ownRuns())->toBe($counted);
+})->with([
+    'its killing test touched what a child shares' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::child('m', 'T::one', failed: true, seconds: 0.1, touched: true)],
+        ['T::one'],
+        ['touched-shared' => 1],
+    ],
+    'its file loaded before its schema was served, though a covering test never ran' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::unserved('m')],
+        ['T::one', 'T::three'],
+        ['loaded-before-schema' => 1],
+    ],
+    'a covering test no stream ran, before one that forked nothing' => [
+        static fn(): array => [StreamLine::parent('T::two', passed: true, seconds: 0.1), StreamLine::fallback('T::two')],
+        ['T::three', 'T::two'],
+        ['not-passed' => 1],
+    ],
+    'a covering test that forked nothing' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::fallback('T::one')],
+        ['T::one'],
+        ['forked-nothing' => 1],
+    ],
+    'a child that wrote nothing of how it came out' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::forked('m', 'T::one')],
+        ['T::one'],
+        ['lost' => 1],
+    ],
+    'killed' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::child('m', 'T::one', failed: true, seconds: 0.1)],
+        ['T::one'],
+        [],
+    ],
+    'timed out, though another covering test forked nothing' => [
+        static fn(): array => [StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::timedOut('m', 'T::one'), StreamLine::fallback('T::two')],
+        ['T::one', 'T::two'],
+        [],
+    ],
+]);
+
+it('counts the mutants it leaves for their own runs by cause, across mutants', function (): void {
+    $verdicts = streamResults(StreamLine::parent('T::one', passed: true, seconds: 0.1), StreamLine::fallback('T::one'));
+
+    foreach (['a', 'b', 'c'] as $mutant) {
+        $verdicts->runsItsOwn($mutant, $mutant === 'c' ? ['T::three'] : ['T::one']);
+    }
+
+    expect($verdicts->counts()->ownRuns())->toBe(['forked-nothing' => 2, 'not-passed' => 1]);
+});
+
+it('counts no cause for a mutant it left, then judged once a later pass ran its covering test', function (): void {
+    $verdicts = streamResults(StreamLine::parent('T::one', passed: true, seconds: 0.1));
+    $left = $verdicts->runsItsOwn('m', ['T::two']);
+    $later = sprintf('%s/later-%s.jsonl', Scratch::directory(), uniqid());
+    file_put_contents($later, implode('', [
+        StreamLine::parent('T::two', passed: true, seconds: 0.1),
+        StreamLine::child('m', 'T::two', failed: true, seconds: 0.1),
+    ]));
+    $verdicts->reading($later);
+
+    expect($left)->toBeTrue()
+        ->and($verdicts->runsItsOwn('m', ['T::two']))->toBeFalse()
+        ->and($verdicts->counts()->ownRuns())->toBe([]);
 });

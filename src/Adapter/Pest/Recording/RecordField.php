@@ -82,4 +82,7 @@ enum RecordField: string
 
     /** Whether a signal ended a mutant's own process. */
     case Signalled = 'signalled';
+
+    /** Why the split streams left mutants for runs of their own. */
+    case Cause = 'cause';
 }
