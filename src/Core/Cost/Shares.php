@@ -7,7 +7,6 @@ namespace NightWorksIO\MutationGate\Core\Cost;
 use function array_column;
 use function array_sum;
 use function count;
-use function max;
 
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Path;
@@ -86,7 +85,7 @@ final readonly class Shares
             $left += self::isOf($mutant, $unit) && OutOfTime::left($mutant) ? 1 : 0;
         }
 
-        return ($ran + $left) / max(1, $ran);
+        return ($ran + $left) / $ran;
     }
 
     private static function weightOf(Path $unit, Mutants $mutants, CoverageMap $coverage): float
