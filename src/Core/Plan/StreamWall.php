@@ -16,7 +16,8 @@ use NightWorksIO\MutationGate\Core\Time\Seconds;
  * children's seconds, every mutant's covering tests' together, scaled by
  * the second pass's factor, which recent jobs of the second wave measured;
  * all of it shared by the job's processes, but no less than its longest
- * test file, which one stream runs.
+ * test file, which one stream runs. A shard's cost is already a job's wall
+ * seconds, learned or measured, and is not shared again (ADR-0356).
  *
  * @internal
  */
@@ -24,9 +25,6 @@ final readonly class StreamWall
 {
     /** The second pass's factor where no run has measured one: every mutant is forked at each covering test. */
     public const float STANDARD_PASS_TWO = 1.0;
-
-    /** The least second pass's factor a wall scales by, so a measured factor of none prices no work at no time. */
-    public const float LEAST_PASS_TWO = 0.05;
 
     private function __construct(private int $processes, private float $passTwo)
     {
@@ -44,22 +42,14 @@ final readonly class StreamWall
         return self::of($this->processes, $passTwo);
     }
 
-    /** How many seconds of the cost model's a second of this wall holds: its processes', its second pass scaled. */
-    public function scale(): float
-    {
-        return $this->processes / max($this->passTwo, self::LEAST_PASS_TWO);
-    }
-
     /**
      * The wall seconds the plan expects a job to spend on a shard: its cost,
-     * that cost spread over these processes where it judges by one part of
-     * the test files, as the plan cut it to fit (ADR-0195, ADR-0197).
+     * which a learned unit's and a measured first run's seconds give as a
+     * job's wall seconds, whole or one part of the test files (ADR-0356).
      */
     public function ofShard(Shard $shard): Seconds
     {
-        $cost = $shard->cost()->seconds();
-
-        return Seconds::of($shard->testPart()->isWhole() ? $cost : $cost / $this->scale());
+        return $shard->cost();
     }
 
     /**

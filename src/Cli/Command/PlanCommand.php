@@ -108,8 +108,7 @@ final readonly class PlanCommand
     ): PlanMade|CannotJudge {
         $mode = FlowOptions::mode($input, $composed->settings);
         $cut = FlowOptions::pulled(FlowOptions::cut($input, $composed->settings), $composed);
-        $wall = StreamWall::of($composed->adapters->processes()->count());
-        $cut = $cut instanceof Cut ? $cut->streamedOver($wall) : $cut;
+        $cut = $cut instanceof Cut ? $cut->streamed() : $cut;
         $matrix = FlowOptions::killMatrix($input);
 
         return match (true) {

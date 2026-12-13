@@ -33,7 +33,6 @@ final readonly class ShardSizing
      * @param Seconds|Absent $size     the size of a shard, where the config sets it; none where the workload decides
      * @param Seconds|Absent $target   the wall time the shards are cut to fit, where the config asks for one
      * @param Seconds|Absent $jobLimit the longest a shard's job may run, where the config sets it
-     * @param float          $scale    how many seconds of the cost a second of a shard's wall time holds
      */
     private function __construct(
         private Seconds|Absent $size,
@@ -43,7 +42,6 @@ final readonly class ShardSizing
         private ShardOverhead $overhead,
         private float $workPerOverhead = self::WORK_PER_OVERHEAD,
         private Seconds|Absent $jobLimit = new Absent(),
-        private float $scale = 1.0,
         private bool $streamed = false,
         private bool $billed = false,
         private TailRule|Absent $tail = new Absent(),
@@ -123,7 +121,6 @@ final readonly class ShardSizing
             $this->overhead,
             $this->workPerOverhead,
             $this->jobLimit,
-            $this->scale,
             $this->streamed,
             $this->billed,
             $tail,
@@ -153,7 +150,6 @@ final readonly class ShardSizing
             $this->overhead,
             $times,
             $this->jobLimit,
-            $this->scale,
             $this->streamed,
             $this->billed,
             $this->tail,
@@ -180,7 +176,6 @@ final readonly class ShardSizing
             $shared ? $this->overhead->opening($run)->sharedOut() : $this->overhead->opening($run),
             $this->workPerOverhead,
             $this->jobLimit,
-            $this->scale,
             $this->streamed,
             $this->billed,
             $this->tail,
@@ -191,11 +186,11 @@ final readonly class ShardSizing
      * This sizing for shards whose split streams judge one part of the test
      * files each (ADR-0195): fitted to the target, `shards.target` or ten
      * minutes where it sets none, a shard's wall seconds being its share of
-     * the cost spread over these streams' processes, its second pass scaled,
-     * and as many shards as one matrix of jobs holds, those past what runs
-     * at once waiting their turn; a count asked for is kept as asked.
+     * the cost (ADR-0356), and as many shards as one matrix of jobs holds,
+     * those past what runs at once waiting their turn; a count asked for is
+     * kept as asked.
      */
-    public function streamedOver(StreamWall $wall): self
+    public function streamed(): self
     {
         return $this->exact
             ? $this
@@ -207,7 +202,6 @@ final readonly class ShardSizing
                 $this->overhead,
                 $this->workPerOverhead,
                 $this->jobLimit,
-                $wall->scale(),
                 streamed: true,
                 billed: $this->billed,
                 tail: $this->tail,
@@ -232,7 +226,6 @@ final readonly class ShardSizing
                 $this->overhead,
                 $this->workPerOverhead,
                 $this->jobLimit,
-                $this->scale,
                 $this->streamed,
                 billed: true,
                 tail: $this->tail,
@@ -271,7 +264,6 @@ final readonly class ShardSizing
             $this->overhead,
             $this->workPerOverhead,
             $jobLimit,
-            $this->scale,
             $this->streamed,
             $this->billed,
             $this->tail,
@@ -303,7 +295,7 @@ final readonly class ShardSizing
             return $counts;
         }
 
-        $overheads = ShardOverheads::of($this->overhead, $this->workPerOverhead, $this->scale);
+        $overheads = ShardOverheads::of($this->overhead, $this->workPerOverhead);
         $worth = $overheads->worthCutting($packages, $counts);
         $cut = $this->billed ? $overheads->fewestMinutes($packages, $worth, $this->most) : $worth;
 
@@ -318,7 +310,7 @@ final readonly class ShardSizing
     private function room(): float
     {
         return $this->jobLimit instanceof Seconds
-            ? ($this->jobLimit->seconds() - $this->overhead->whole()) * $this->scale
+            ? $this->jobLimit->seconds() - $this->overhead->whole()
             : 0.0;
     }
 
@@ -353,8 +345,8 @@ final readonly class ShardSizing
      */
     private function sizeToFit(Seconds $target, float $cost): float
     {
-        $room = ($target->seconds() - $this->overhead->fixed()) * $this->scale;
-        $count = $room > 0.0 ? ceil(($cost + $this->overhead->shared() * $this->scale) / $room) : $this->most;
+        $room = $target->seconds() - $this->overhead->fixed();
+        $count = $room > 0.0 ? ceil(($cost + $this->overhead->shared()) / $room) : $this->most;
 
         return $cost / max(1, min($count, $this->most));
     }

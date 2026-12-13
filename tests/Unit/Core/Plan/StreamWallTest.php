@@ -12,16 +12,17 @@ use NightWorksIO\MutationGate\Core\Tree\Package;
 use NightWorksIO\MutationGate\Core\Unit\Unit;
 use NightWorksIO\MutationGate\Core\Unit\Units;
 
-it('expects a shard to take its cost as its wall time, spread over the processes where it is a part of the test files', function (int $processes, float $passTwo, float $whole, float $parted): void {
-    $shard = Shard::of(ShardId::of(1), Package::at(Path::root()), Units::of(Unit::file(Path::of('src/A.php'))), Seconds::of(1600.0), 'src');
+it('expects a shard to take its cost as its wall time, whole or one part of the test files', function (int $processes, float $passTwo): void {
+    $shard = Shard::of(ShardId::of(14), Package::at(Path::root()), Units::of(Unit::file(Path::of('src/A.php'))), Seconds::of(3456.0), 'src');
     $streams = StreamWall::of($processes, $passTwo);
 
-    expect($streams->ofShard($shard))->toEqual(Seconds::of($whole))
-        ->and($streams->ofShard($shard->inPart(TestPart::of(1, 76))))->toEqual(Seconds::of($parted));
+    expect($streams->ofShard($shard))->toEqual(Seconds::of(3456.0))
+        ->and($streams->ofShard($shard->inPart(TestPart::of(14, 20))))->toEqual(Seconds::of(3456.0));
 })->with([
-    'four processes' => [4, 1.0, 1600.0, 400.0],
-    'a second pass half as long' => [4, 0.5, 1600.0, 200.0],
-    'a measured factor of none, held to the least' => [4, 0.0, 1600.0, 20.0],
+    'four processes' => [4, 1.0],
+    'a second pass half as long' => [4, 0.5],
+    'a measured factor of none' => [4, 0.0],
+    'one process' => [1, 1.0],
 ]);
 
 it('scales a second pass by no factor below nothing', function (): void {

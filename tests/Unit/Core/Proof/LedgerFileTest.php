@@ -226,7 +226,7 @@ it('writes compact JSON, gzipped: the newest proofs first, at their base\'s inde
                 'digests' => ['source' => str_repeat('1', 64), 'mutation' => 0, 'tests' => [0], 'commit' => 0],
             ],
         ],
-        'timings' => ['src/Money.php' => ['seconds' => 12.4, 'runner' => 'infection', 'at' => '2026-09-29T20:48:17Z']],
+        'timings' => ['src/Money.php' => ['seconds' => 12.4, 'runner' => 'infection', 'at' => '2026-09-29T20:48:17Z', 'whole' => true]],
         'killers' => [
             'placed' => [[1, 0, [[0, 3], [2, 1]]]],
             'mutants' => new stdClass(),
@@ -464,15 +464,33 @@ it('drops a base that is not a SHA-256, and reads bases that are not a list as n
 it('drops a timing that is not well formed and keeps a timing of no time at all', function () use ($data, $written, $at): void {
     $file = $data();
     $file['timings'] = [
-        'src/Negative.php' => ['seconds' => -0.5, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
-        'src/Text.php' => ['seconds' => 'long', 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
-        'src/NoRunner.php' => ['seconds' => 1.0, 'at' => '2026-09-29T20:00:00Z'],
-        'src/NoInstant.php' => ['seconds' => 1.0, 'runner' => 'pest', 'at' => 'yesterday'],
-        'src/Nothing.php' => ['seconds' => 0.0, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
+        'src/Negative.php' => ['seconds' => -0.5, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z', 'whole' => true],
+        'src/Text.php' => ['seconds' => 'long', 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z', 'whole' => true],
+        'src/NoRunner.php' => ['seconds' => 1.0, 'at' => '2026-09-29T20:00:00Z', 'whole' => true],
+        'src/NoInstant.php' => ['seconds' => 1.0, 'runner' => 'pest', 'at' => 'yesterday', 'whole' => true],
+        'src/Nothing.php' => ['seconds' => 0.0, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z', 'whole' => true],
     ];
 
     expect(iterator_to_array(LedgerFile::decode($written($file))->timings(), preserve_keys: false))
         ->toEqual([Timing::of(Path::of('src/Nothing.php'), Seconds::of(0.0), 'pest', $at('2026-09-29T20:00:00Z'))]);
+});
+
+it('drops a timing a gate learned before it learned whole units, and one whose mark is not true', function () use ($data, $written, $at): void {
+    $file = $data();
+    $file['timings'] = [
+        'plugins/default/src/Argument.php' => [
+            'seconds' => 0.807,
+            'runner' => 'pest',
+            'at' => '2026-12-11T22:03:44Z',
+            'measuredBy' => 'dev-main 9ff77ed08726fee588754e7eb4c359f73acf9bef',
+        ],
+        'src/Text.php' => ['seconds' => 1.0, 'runner' => 'pest', 'at' => '2026-12-14T00:00:00Z', 'whole' => 'yes'],
+        'src/False.php' => ['seconds' => 1.0, 'runner' => 'pest', 'at' => '2026-12-14T00:00:00Z', 'whole' => false],
+        'src/Core/Php/PhpFile.php' => ['seconds' => 13824.0, 'runner' => 'pest', 'at' => '2026-12-14T00:00:00Z', 'whole' => true],
+    ];
+
+    expect(iterator_to_array(LedgerFile::decode($written($file))->timings(), preserve_keys: false))
+        ->toEqual([Timing::of(Path::of('src/Core/Php/PhpFile.php'), Seconds::of(13824.0), 'pest', $at('2026-12-14T00:00:00Z'))]);
 });
 
 it('reads proofs and timings that are not maps as none, and keeps what else it holds', function () use ($data, $written, $base, $makeLedger): void {

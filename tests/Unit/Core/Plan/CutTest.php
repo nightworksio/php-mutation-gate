@@ -12,7 +12,6 @@ use NightWorksIO\MutationGate\Core\Plan\Cut;
 use NightWorksIO\MutationGate\Core\Plan\JobTail;
 use NightWorksIO\MutationGate\Core\Plan\Shard;
 use NightWorksIO\MutationGate\Core\Plan\Shards;
-use NightWorksIO\MutationGate\Core\Plan\StreamWall;
 use NightWorksIO\MutationGate\Core\Plan\TailRule;
 use NightWorksIO\MutationGate\Core\Plan\Weighed;
 use NightWorksIO\MutationGate\Core\Plan\Workload;
@@ -398,7 +397,7 @@ it('shares the opening run between the shards of a test-file cut, and charges it
         ->and($count($byTarget()->cuttingTestFiles()->opening(Seconds::of(0.0)), $one))->toBe(12)
         ->and($count($byTarget()->opening(Seconds::of(200.0)), $many))->toBe(4)
         ->and($count($byTarget()->opening(Seconds::of(0.0)), $many))->toBe(10)
-        ->and($count($byTarget()->cuttingTestFiles()->streamedOver(StreamWall::of(2, 1.0))->opening(Seconds::of(200.0)), $one))->toBe(8);
+        ->and($count($byTarget()->cuttingTestFiles()->streamed()->opening(Seconds::of(200.0)), $one))->toBe(14);
 });
 
 it('cuts a pulling run into items of about the item\'s length, consecutive items listed for one shard', function () use ($weighed, $makeSrc): void {
@@ -499,7 +498,7 @@ it('pulls one item of a package that costs nothing and is lowered to no shard, w
     expect($cut instanceof Shards ? count(iterator_to_array($cut, preserve_keys: false)) : $cut)->toBe(1);
 });
 
-it('cuts a run that streams its test parts to the fewest shards whose wall time fits the target, its cost spread over the processes and its second pass scaled, past shards.max and a learned max', function (
+it('cuts a run that streams its test parts to the fewest shards whose wall time, their cost, fits the target, past shards.max and a learned max', function (
     Cut $cut,
     int $count,
 ) use ($weighed, $makeSrc, $shards): void {
@@ -507,21 +506,16 @@ it('cuts a run that streams its test parts to the fewest shards whose wall time 
 
     expect($shards($cut->cut($work, $makeSrc())))->toHaveCount($count);
 })->with([
-    'four processes, ten minutes by default, one minute of setup' => [
-        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(4))->atMost(2),
-        4,
-    ],
-    'one process' => [fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 15],
-    'a second pass taking half its covering tests' => [
-        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1, 0.5)),
-        8,
+    'ten minutes by default, one minute of setup' => [
+        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed()->atMost(2),
+        15,
     ],
     'a target set' => [
-        fn(): Cut => Cut::toTarget(Seconds::of(1060.0), Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(4)),
-        2,
+        fn(): Cut => Cut::toTarget(Seconds::of(1060.0), Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(),
+        8,
     ],
-    'not cutting test files: as sized, a unit a shard' => [fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 20)->streamedOver(StreamWall::of(4)), 2],
-    'a count asked for: as asked' => [fn(): Cut => Cut::exactly(3)->cuttingTestFiles()->streamedOver(StreamWall::of(4)), 3],
+    'not cutting test files: as sized, a unit a shard' => [fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 20)->streamed(), 2],
+    'a count asked for: as asked' => [fn(): Cut => Cut::exactly(3)->cuttingTestFiles()->streamed(), 3],
 ]);
 
 it('cuts a run whose jobs run their own tail and come to more than the pool to the pool, each within the stop of a job that runs its tail, and says how its jobs stop', function (
@@ -539,12 +533,12 @@ it('cuts a run whose jobs run their own tail and come to more than the pool to t
     expect($shards($made))->toHaveCount($count)
         ->and($made instanceof Shards ? $made->tail() : $made)->toEqual($runs ? $jobs->running() : $jobs);
 })->with([
-    'auto, more than the pool: cut to the pool, running its tail' => [ShardTail::Auto, CostMode::Wall, 4, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 4, true],
-    'auto, within the pool: stopping at the target' => [ShardTail::Auto, CostMode::Wall, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 15, false],
-    'auto under minutes, within the pool: running its tail' => [ShardTail::Auto, CostMode::Minutes, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 15, true],
-    'stop, more than the pool: as today' => [ShardTail::Stop, CostMode::Wall, 4, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 15, false],
-    'run, within the pool: its count, running its tail' => [ShardTail::Run, CostMode::Wall, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 15, true],
-    'a count asked for past the pool: as asked, running its tail' => [ShardTail::Auto, CostMode::Wall, 4, fn(): Cut => Cut::exactly(6)->cuttingTestFiles()->streamedOver(StreamWall::of(1)), 6, true],
+    'auto, more than the pool: cut to the pool, running its tail' => [ShardTail::Auto, CostMode::Wall, 4, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(), 4, true],
+    'auto, within the pool: stopping at the target' => [ShardTail::Auto, CostMode::Wall, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(), 15, false],
+    'auto under minutes, within the pool: running its tail' => [ShardTail::Auto, CostMode::Minutes, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(), 15, true],
+    'stop, more than the pool: as today' => [ShardTail::Stop, CostMode::Wall, 4, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(), 15, false],
+    'run, within the pool: its count, running its tail' => [ShardTail::Run, CostMode::Wall, 20, fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(), 15, true],
+    'a count asked for past the pool: as asked, running its tail' => [ShardTail::Auto, CostMode::Wall, 4, fn(): Cut => Cut::exactly(6)->cuttingTestFiles()->streamed(), 6, true],
 ]);
 
 it('never cuts a shard past the share of its stop a job that runs its own tail is filled to: the pool\'s shards where they fit it, more where the cost needs them, running in waves', function (
@@ -577,7 +571,7 @@ it('never cuts a shard past the share of its stop a job that runs its own tail i
         4,
         fn(): Seconds => Seconds::minutes(8),
         1.0,
-        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)),
+        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(),
         [4000.0, 4000.0],
         20,
         420.0,
@@ -586,34 +580,34 @@ it('never cuts a shard past the share of its stop a job that runs its own tail i
         4,
         fn(): Seconds => Seconds::minutes(350),
         1.0,
-        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(1)),
+        fn(): Cut => Cut::bySize(600, Seconds::of(60.0), 2)->cuttingTestFiles()->streamed(),
         [4000.0, 4000.0],
         4,
         20940.0,
     ],
-    'the gate\'s own run: 111,425 s over a pool of 19, four streams, an 8-minute stop: 65 shards, not 19 of up to 53 minutes' => [
+    'the gate\'s own run: 111,425 s over a pool of 19, an 8-minute stop: 260 shards of at most 429 s, not 19 of up to 98 minutes' => [
         19,
         fn(): Seconds => Seconds::minutes(8),
         1.0,
-        fn(): Cut => Cut::bySize(600, Seconds::of(51.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(4)),
+        fn(): Cut => Cut::bySize(600, Seconds::of(51.0), 2)->cuttingTestFiles()->streamed(),
         [12694.0, 10230.0, 9753.0, 9202.0, 8836.0, 7137.0, 6679.0, 6479.0, 5459.0, 5004.0, 4910.0, 4056.0, 3522.0, 3458.0, 3300.0, 3272.0, 3086.0, 2585.0, 1764.0],
-        65,
-        1716.0,
+        260,
+        429.0,
     ],
-    'the same, each job filled to the default share of its stop: 72 shards of at most 1,562 s' => [
+    'the same, each job filled to the default share of its stop: 286 shards of at most 390.6 s' => [
         19,
         fn(): Seconds => Seconds::minutes(8),
         TailRule::FILL,
-        fn(): Cut => Cut::bySize(600, Seconds::of(51.0), 2)->cuttingTestFiles()->streamedOver(StreamWall::of(4)),
+        fn(): Cut => Cut::bySize(600, Seconds::of(51.0), 2)->cuttingTestFiles()->streamed(),
         [12694.0, 10230.0, 9753.0, 9202.0, 8836.0, 7137.0, 6679.0, 6479.0, 5459.0, 5004.0, 4910.0, 4056.0, 3522.0, 3458.0, 3300.0, 3272.0, 3086.0, 2585.0, 1764.0],
-        72,
-        1562.4,
+        286,
+        390.6,
     ],
     'a consumer\'s run: 36,943 s, sixty shards at the target over a pool of 20, a six-hour stop: the pool\'s 20' => [
         20,
         fn(): Seconds => Seconds::minutes(350),
         1.0,
-        fn(): Cut => Cut::toTarget(Seconds::of(650.0), Seconds::of(29.0), 256)->cuttingTestFiles()->streamedOver(StreamWall::of(1)),
+        fn(): Cut => Cut::toTarget(Seconds::of(650.0), Seconds::of(29.0), 256)->cuttingTestFiles()->streamed(),
         fn(): array => array_fill(0, 60, 615.7),
         20,
         20971.0,

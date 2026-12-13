@@ -46,11 +46,13 @@ use function sprintf;
  *
  * Reading keeps each well-formed entry and drops anything else, never
  * repairing it, so an unreadable ledger, one of another format among them,
- * costs a run and never a verdict.
+ * costs a run and never a verdict. A timing that does not say it was learned
+ * as its whole unit would take is one a gate before ADR-0354 learned, and is
+ * dropped (ADR-0356).
  *
  * @internal the shape of the ledger file
  *
- * @phpstan-type TimingRecord array{seconds: float, runner: string, at: string}
+ * @phpstan-type TimingRecord array{seconds: float, runner: string, at: string, whole: true}
  */
 final readonly class LedgerFile
 {
@@ -73,6 +75,9 @@ final readonly class LedgerFile
     public const string GATE = 'measuredBy';
 
     public const string AT = ProofRecord::AT;
+
+    /** Where a timing says it was learned as its whole unit would take (ADR-0354, ADR-0356). */
+    public const string WHOLE = 'whole';
 
     public const string BASES = 'bases';
 
@@ -338,11 +343,11 @@ final readonly class LedgerFile
 
 
 
-    /** @return list<Timing> the timing an entry holds, or none where it is malformed */
+    /** @return list<Timing> the timing an entry holds, or none where it is malformed or not of its whole unit */
     private static function timingsIn(string $unit, Node $entry): array
     {
         try {
-            return [Timing::of(
+            return ! $entry->field(self::WHOLE)->boolean() ? [] : [Timing::of(
                 Path::of($unit),
                 self::secondsIn($entry),
                 $entry->field(self::RUNNER)->text(),

@@ -287,6 +287,7 @@ final readonly class LedgerJson
                 LedgerFile::RUNNER => $timing->runner(),
                 LedgerFile::AT => $timing->at()->value(),
                 ...$timing->gate()->isRecorded() ? [LedgerFile::GATE => $timing->gate()->value()] : [],
+                LedgerFile::WHOLE => true,
             ];
         }
 
