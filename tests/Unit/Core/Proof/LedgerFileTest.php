@@ -40,7 +40,6 @@ use NightWorksIO\MutationGate\Core\Order\Kills;
 use NightWorksIO\MutationGate\Core\Order\RankedMutant;
 use NightWorksIO\MutationGate\Core\Order\Ranking;
 use NightWorksIO\MutationGate\Core\Proof\Bases;
-use NightWorksIO\MutationGate\Core\Proof\GateRelease;
 use NightWorksIO\MutationGate\Core\Proof\Inputs;
 use NightWorksIO\MutationGate\Core\Proof\JudgingRun;
 use NightWorksIO\MutationGate\Core\Proof\LastRun;
@@ -226,7 +225,7 @@ it('writes compact JSON, gzipped: the newest proofs first, at their base\'s inde
                 'digests' => ['source' => str_repeat('1', 64), 'mutation' => 0, 'tests' => [0], 'commit' => 0],
             ],
         ],
-        'timings' => ['src/Money.php' => ['seconds' => 12.4, 'runner' => 'infection', 'at' => '2026-09-29T20:48:17Z']],
+        'timings' => ['src/Money.php' => ['seconds' => 12.4, 'runner' => 'infection', 'at' => '2026-09-29T20:48:17Z', 'wholeUnit' => true]],
         'killers' => [
             'placed' => [[1, 0, [[0, 3], [2, 1]]]],
             'mutants' => new stdClass(),
@@ -247,20 +246,6 @@ it('reads back the ledger it wrote, each killed mutant as the kill it proves', f
 
     expect(LedgerFile::decode(LedgerFile::encode($ledger)))->toEqual($readBack)
         ->and(LedgerFile::decode(LedgerFile::encode($readBack)))->toEqual($readBack);
-});
-
-it('writes the gate that measured each timing, reads it back, and reads none from an entry that names none', function (): void {
-    $measured = Timing::of(Path::of('src/Money.php'), Seconds::of(12.4), 'pest', Moment::at('2026-09-29T20:48:17Z'))
-        ->measuredBy(GateRelease::spelt('nightworksio/mutation-gate 1.2.0'));
-    $unnamed = Timing::of(Path::of('src/Tax.php'), Seconds::of(3.0), 'pest', $measured->at());
-    $read = LedgerFile::decode(LedgerFile::encode(Ledger::empty()->withTimings(Timings::of($measured, $unnamed))));
-    $gates = [];
-
-    foreach ($read->timings() as $timing) {
-        $gates[$timing->unit()->value()] = $timing->gate()->value();
-    }
-
-    expect($gates)->toBe(['src/Money.php' => 'nightworksio/mutation-gate 1.2.0', 'src/Tax.php' => '']);
 });
 
 it('keeps two proofs as new as each other in the order it held them', function () use ($run, $base): void {
@@ -459,20 +444,6 @@ it('drops every proof, and the kill history, that point into a list whose names 
 it('drops a base that is not a SHA-256, and reads bases that are not a list as none', function () use ($data, $written, $base): void {
     expect(LedgerFile::decode($written([...$data(), 'bases' => ['nope', $base, 7]]))->bases())->toEqual(Bases::of(Digest::of($base)))
         ->and(LedgerFile::decode($written([...$data(), 'bases' => 'none']))->bases())->toEqual(Bases::none());
-});
-
-it('drops a timing that is not well formed and keeps a timing of no time at all', function () use ($data, $written, $at): void {
-    $file = $data();
-    $file['timings'] = [
-        'src/Negative.php' => ['seconds' => -0.5, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
-        'src/Text.php' => ['seconds' => 'long', 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
-        'src/NoRunner.php' => ['seconds' => 1.0, 'at' => '2026-09-29T20:00:00Z'],
-        'src/NoInstant.php' => ['seconds' => 1.0, 'runner' => 'pest', 'at' => 'yesterday'],
-        'src/Nothing.php' => ['seconds' => 0.0, 'runner' => 'pest', 'at' => '2026-09-29T20:00:00Z'],
-    ];
-
-    expect(iterator_to_array(LedgerFile::decode($written($file))->timings(), preserve_keys: false))
-        ->toEqual([Timing::of(Path::of('src/Nothing.php'), Seconds::of(0.0), 'pest', $at('2026-09-29T20:00:00Z'))]);
 });
 
 it('reads proofs and timings that are not maps as none, and keeps what else it holds', function () use ($data, $written, $base, $makeLedger): void {

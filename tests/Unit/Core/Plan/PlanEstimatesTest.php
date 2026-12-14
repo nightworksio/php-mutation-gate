@@ -61,13 +61,29 @@ it('expects the longest job as wall time and every job as runner time, each with
         ->toEqual(RunTime::estimated(Seconds::of(380.0), Seconds::of(560.0), 3 + 7));
 });
 
-it('expects a shard that judges one part of the test files at the wall its streams take its cost in, and a whole shard at its cost', function (): void {
-    $parted = estimatedShard(1, 0.0, 400.0, 20.0)->inPart(TestPart::of(1, 2));
+it('expects a shard that judges one part of the test files at its cost, as a job learned or measured it, with its setup', function (CostBasis $basis, string $said): void {
+    $parted = Shard::of(
+        ShardId::of(14),
+        Package::at(Path::root()),
+        Units::of(Unit::file(Path::of('src/Core/Php/PhpFile.php'))),
+        Seconds::of(3456.0),
+        'src, part 14 of 20',
+    )->estimated(ShardEstimate::none()->with(Estimated::of(Seconds::of(3456.0), $basis)))->inPart(TestPart::of(14, 20));
+    $estimates = PlanEstimates::of(estimatedPlan($parted), Seconds::of(60.0), StreamWall::of(4));
+
+    expect($estimates->runTime())->toEqual(RunTime::estimated(Seconds::of(3516.0), Seconds::of(3516.0), 59))
+        ->and($estimates->lines())->toBe([sprintf('Shard 14 (src, part 14 of 20): about 59m, %s.', $said)]);
+})->with([
+    'learned' => [CostBasis::Learned, 'learned'],
+    'measured by the first run' => [CostBasis::Measured, 'measured'],
+]);
+
+it('expects a whole shard at its cost, its processes aside', function (): void {
     $whole = estimatedShard(2, 0.0, 400.0, 20.0);
 
-    expect(PlanEstimates::of(estimatedPlan($parted), Seconds::of(60.0), StreamWall::of(4))->runTime())
-        ->toEqual(RunTime::estimated(Seconds::of(180.0), Seconds::of(180.0), 3))
-        ->and(PlanEstimates::of(estimatedPlan($whole), Seconds::of(60.0), StreamWall::of(4))->runTime())
+    expect(PlanEstimates::of(estimatedPlan($whole), Seconds::of(60.0), StreamWall::of(4))->runTime())
+        ->toEqual(RunTime::estimated(Seconds::of(480.0), Seconds::of(480.0), 8))
+        ->and(PlanEstimates::of(estimatedPlan($whole), Seconds::of(60.0), StreamWall::of(1))->runTime())
         ->toEqual(RunTime::estimated(Seconds::of(480.0), Seconds::of(480.0), 8));
 });
 

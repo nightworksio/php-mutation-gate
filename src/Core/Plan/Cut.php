@@ -79,12 +79,12 @@ final readonly class Cut
 
     /**
      * This cut, where its shards stream a part of the test files each, fitted
-     * to a target by the wall seconds these streams take (ADR-0195).
+     * to a target by their wall seconds, their cost (ADR-0195, ADR-0356).
      */
-    public function streamedOver(StreamWall $wall): self
+    public function streamed(): self
     {
         return $this->testParts
-            ? new self($this->sizing->streamedOver($wall), $this->testParts, $this->item, $this->heldWhole)
+            ? new self($this->sizing->streamed(), $this->testParts, $this->item, $this->heldWhole)
             : $this;
     }
 

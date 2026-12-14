@@ -29,7 +29,7 @@ use function sprintf;
  *
  * @internal the shape of the ledger file
  *
- * @phpstan-import-type TimingRecord from LedgerFile
+ * @phpstan-import-type TimingRecord from TimingEntry
  */
 final readonly class LedgerJson
 {
@@ -282,12 +282,7 @@ final readonly class LedgerJson
         $written = [];
 
         foreach ($timings as $timing) {
-            $written[$timing->unit()->value()] = [
-                LedgerFile::SECONDS => $timing->seconds()->toTheMillisecond(),
-                LedgerFile::RUNNER => $timing->runner(),
-                LedgerFile::AT => $timing->at()->value(),
-                ...$timing->gate()->isRecorded() ? [LedgerFile::GATE => $timing->gate()->value()] : [],
-            ];
+            $written[$timing->unit()->value()] = TimingEntry::of($timing);
         }
 
         return $written;

@@ -61,7 +61,7 @@ final readonly class PlanEstimates
 
     /**
      * The estimates of a plan whose every job first spends this long on its
-     * setup, and judges one part of the test files at this wall (ADR-0302).
+     * setup, and takes each shard at this wall, its cost (ADR-0302, ADR-0356).
      */
     public static function of(Plan $plan, Seconds $setup, StreamWall $wall): self
     {
@@ -246,9 +246,9 @@ final readonly class PlanEstimates
     }
 
     /**
-     * A shard's job: its units, at the wall its streams take them in where it
-     * judges one part of the test files, its opening run and its setup; no
-     * time for a shard of no units.
+     * A shard's job: its units, at the wall its job takes them in, whole or
+     * one part of the test files, its opening run and its setup; no time for
+     * a shard of no units.
      */
     private function jobOf(Shard $shard): float
     {

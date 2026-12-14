@@ -12,15 +12,12 @@ use function is_string;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\File\Digest;
-use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Format\Bytes;
 use NightWorksIO\MutationGate\Core\Format\FormatFault;
 use NightWorksIO\MutationGate\Core\Format\Node;
 use NightWorksIO\MutationGate\Core\Format\NotInShape;
 use NightWorksIO\MutationGate\Core\Format\TooLarge;
 use NightWorksIO\MutationGate\Core\Mutant\KilledRecords;
-use NightWorksIO\MutationGate\Core\Time\Instant;
-use NightWorksIO\MutationGate\Core\Time\Seconds;
 
 use function sprintf;
 
@@ -46,11 +43,10 @@ use function sprintf;
  *
  * Reading keeps each well-formed entry and drops anything else, never
  * repairing it, so an unreadable ledger, one of another format among them,
- * costs a run and never a verdict.
+ * costs a run and never a verdict, and a timing a gate learned before it
+ * learned whole units reads as none ({@see TimingEntry}).
  *
  * @internal the shape of the ledger file
- *
- * @phpstan-type TimingRecord array{seconds: float, runner: string, at: string}
  */
 final readonly class LedgerFile
 {
@@ -206,7 +202,7 @@ final readonly class LedgerFile
         $timings = [];
 
         foreach (self::entriesOf($file->field('timings')) as $unit => $entry) {
-            $timings[] = self::timingsIn(sprintf('%s', $unit), $entry);
+            $timings[] = TimingEntry::read(sprintf('%s', $unit), $entry);
         }
 
         $runs = self::passedIn($file);
@@ -334,46 +330,5 @@ final readonly class LedgerFile
         } catch (NotInShape) {
             return [];
         }
-    }
-
-
-
-    /** @return list<Timing> the timing an entry holds, or none where it is malformed */
-    private static function timingsIn(string $unit, Node $entry): array
-    {
-        try {
-            return [Timing::of(
-                Path::of($unit),
-                self::secondsIn($entry),
-                $entry->field(self::RUNNER)->text(),
-                self::instantIn($entry),
-            )->measuredBy(
-                $entry->field(self::GATE)->isPresent()
-                    ? GateRelease::spelt($entry->field(self::GATE)->text())
-                    : GateRelease::unrecorded(),
-            )];
-        } catch (NotInShape) {
-            return [];
-        }
-    }
-
-    /** @throws NotInShape */
-    private static function secondsIn(Node $entry): Seconds
-    {
-        $seconds = $entry->field(self::SECONDS)->number();
-
-        return $seconds >= 0.0
-            ? Seconds::of($seconds)
-            : throw NotInShape::at($entry->field(self::SECONDS)->at(), 'a duration');
-    }
-
-    /** @throws NotInShape */
-    private static function instantIn(Node $entry): Instant
-    {
-        $instant = Instant::parse($entry->field(self::AT)->text());
-
-        return $instant instanceof CannotJudge
-            ? throw NotInShape::at($entry->field(self::AT)->at(), 'an instant')
-            : $instant;
     }
 }
