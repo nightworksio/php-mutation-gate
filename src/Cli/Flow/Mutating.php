@@ -197,7 +197,8 @@ final readonly class Mutating
             $stops,
             $this->ends->digested($plan->digests()),
         );
-        $batching = Batching::opening($map->durations()->total())->controlledAbreast($pool->processes());
+        $batching = Batching::opening($map->durations()->openingOn($pool->processes()))
+            ->controlledAbreast($pool->processes());
         $weighed = fn(): array => $this->weighed($kept, $plan, $map, $held->covered(), $pool);
         $pruned = $plan->considered()->pruned();
         $requestFor = fn(Units $units): MutationRequest => $this->requestFor(

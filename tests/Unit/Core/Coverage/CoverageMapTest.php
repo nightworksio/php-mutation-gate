@@ -12,6 +12,7 @@ use NightWorksIO\MutationGate\Core\File\Line;
 use NightWorksIO\MutationGate\Core\File\Lines;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\File\Paths;
+use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
@@ -187,6 +188,16 @@ it('times the whole suite, test after test, adding nothing for a test it did not
     expect($map->durations()->total())->toEqual(Seconds::of(1.75))
         ->and(CoverageMap::of()->durations()->total())->toEqual(Seconds::of(0.0));
 })->group('holds:src/Core/Coverage/LineTests.php');
+
+it('prices the opening run at the suite spread over a job\'s processes: 1,717.4 s on 8 is about 215 s', function (): void {
+    $map = CoverageMap::of()
+        ->timed(TestId::of('PlanTest::cuts'), Seconds::of(1000.0))
+        ->timed(TestId::of('LedgerTest::reads'), Seconds::of(717.4));
+
+    expect($map->durations()->openingOn(ProcessCount::of(8))->seconds())->toEqualWithDelta(214.675, 0.001)
+        ->and($map->durations()->openingOn(ProcessCount::single()))->toEqual(Seconds::of(1717.4))
+        ->and(CoverageMap::of()->durations()->openingOn(ProcessCount::of(8)))->toEqual(Seconds::of(0.0));
+});
 
 it('holds each executable line no test ran, never one some test covers, whatever the order it reads them in', function (): void {
     $money = Path::of('src/Money.php');

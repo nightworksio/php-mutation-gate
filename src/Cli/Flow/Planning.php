@@ -412,7 +412,7 @@ final readonly class Planning
             return $selection->alone($inventory->standing, $keying->base(), $keys);
         }
 
-        $opening = $map->durations()->total();
+        $opening = $map->durations()->openingOn($this->adapters->processes());
         $firstRun = $this->firstRun(
             $quick,
             $map,

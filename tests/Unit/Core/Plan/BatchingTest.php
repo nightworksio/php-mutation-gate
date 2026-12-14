@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Core\Cost\CostBasis;
 use NightWorksIO\MutationGate\Core\Cost\Estimated;
+use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\Plan\Batching;
 use NightWorksIO\MutationGate\Core\Plan\Weighed;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
 use NightWorksIO\MutationGate\Core\Test\Group;
+use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
 use NightWorksIO\MutationGate\Core\Time\Unlimited;
 use NightWorksIO\MutationGate\Core\Tree\Package;
@@ -44,6 +46,15 @@ it('starts nothing where the first unit does not fit', function () use ($makeBat
 
     expect($paths($batching->next([batchFile('src/A.php', 5.0)], Seconds::of(14.9))))->toBe([])
         ->and($paths($batching->next([], Seconds::of(100.0))))->toBe([]);
+});
+
+it('starts a unit after an opening run of 1,717.4 s on 8 processes in a 460 s stop, which its one-process total would refuse', function () use ($paths): void {
+    $durations = CoverageMap::of()->timed(TestId::of('PlanTest::cuts'), Seconds::of(1717.4))->durations();
+    $ordered = [batchFile('src/Core/Plan/Cut.php', 40.0)];
+
+    expect($paths(Batching::opening($durations->openingOn(ProcessCount::of(8)))->next($ordered, Seconds::of(460.0))))
+        ->toBe(['src/Core/Plan/Cut.php'])
+        ->and($paths(Batching::opening($durations->total())->next($ordered, Seconds::of(460.0))))->toBe([]);
 });
 
 it('runs a held unit alone, and ends a batch of files where one comes', function () use ($makeBatching, $paths): void {

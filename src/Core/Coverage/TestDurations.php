@@ -8,6 +8,7 @@ use function array_key_exists;
 use function array_keys;
 use function array_map;
 
+use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
 use NightWorksIO\MutationGate\Core\Test\TestId;
 use NightWorksIO\MutationGate\Core\Test\TestIds;
 use NightWorksIO\MutationGate\Core\Time\Seconds;
@@ -63,9 +64,8 @@ final readonly class TestDurations
     }
 
     /**
-     * How long the whole suite takes, test after test, as they timed it:
-     * what a runner's opening run costs before it has measured one of its
-     * own. A test not timed adds nothing.
+     * How long the whole suite takes, test after test in one process, as
+     * they timed it. A test not timed adds nothing.
      */
     public function total(): Seconds
     {
@@ -76,6 +76,17 @@ final readonly class TestDurations
         }
 
         return Seconds::of($seconds);
+    }
+
+    /**
+     * What a runner's opening run of the whole suite costs before it has
+     * measured one of its own, on a job that runs this many processes at
+     * once: the suite's total spread over them, a job's wall seconds as every
+     * cost a plan reads is (ADR-0357).
+     */
+    public function openingOn(ProcessCount $processes): Seconds
+    {
+        return Seconds::of($this->total()->seconds() / $processes->count());
     }
 
     /** The tests timed, each as the map knows it. */
