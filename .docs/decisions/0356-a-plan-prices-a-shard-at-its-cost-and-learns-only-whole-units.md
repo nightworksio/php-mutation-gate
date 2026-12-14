@@ -114,3 +114,4 @@ plan expects, never a proof.
 - [ADR-0305](0305-a-test-part-is-priced-by-its-own-tests.md): a test part is priced by its own tests.
 - [ADR-0341](0341-a-shard-teaches-a-cost-only-for-the-mutants-it-ran.md): a shard teaches a cost only for the mutants it ran.
 - [ADR-0354](0354-a-unit-the-budget-left-mutants-of-learns-what-the-whole-unit-would-take.md): a unit the budget left mutants of learns the whole unit.
+- [ADR-0357](0357-the-opening-run-is-priced-at-its-wall-time.md): the opening run is priced at its wall time, under the same decision.
