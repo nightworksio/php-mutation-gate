@@ -63,7 +63,10 @@ final readonly class TestDurations
             : Unmeasured::duration();
     }
 
-    /** How long the whole suite takes, test after test in one process, as they timed it. A test not timed adds nothing. */
+    /**
+     * How long the whole suite takes, test after test in one process, as
+     * they timed it. A test not timed adds nothing.
+     */
     public function total(): Seconds
     {
         $seconds = 0.0;
