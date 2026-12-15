@@ -6,6 +6,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Bridges;
 use NightWorksIO\MutationGate\Adapter\Pest\Patching;
 use NightWorksIO\MutationGate\Adapter\Pest\PestOptions;
 use NightWorksIO\MutationGate\Core\CannotJudge;
+use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
 use NightWorksIO\MutationGate\Core\Config\Options;
@@ -226,6 +227,16 @@ it('judges a preloaded mutant again in a fresh run unless the options say unjudg
     expect([$preloaded('{}'), $preloaded('{"preloaded": "unjudged"}'), $preloaded('{"patch": true, "preloaded": "fresh"}')])
         ->toBe([Preloaded::Fresh, Preloaded::Unjudged, Preloaded::Fresh])
         ->and($preloaded('{"preloaded": "skip"}'))->toEqual(Invalid::because(Problem::mismatch('preloaded', 'one of its values', '"skip"')));
+});
+
+it('counts no line a test\'s processes run unless the options say counted, and refuses any other value', function (): void {
+    $counting = static fn(string $json): ChildCoverage|Invalid => ($read = PestOptions::read(Configs::options($json))) instanceof PestOptions
+        ? $read->patching()->steps()->childCoverage()
+        : $read;
+
+    expect([$counting('{}'), $counting('{"childCoverage": "counted"}'), $counting('{"patch": true, "childCoverage": "off"}')])
+        ->toBe([ChildCoverage::Off, ChildCoverage::Counted, ChildCoverage::Off])
+        ->and($counting('{"childCoverage": "all"}'))->toEqual(Invalid::because(Problem::mismatch('childCoverage', 'one of its values', '"all"')));
 });
 
 it('serves a mutant to the processes its tests start unless the options say off, and refuses any other value', function (): void {

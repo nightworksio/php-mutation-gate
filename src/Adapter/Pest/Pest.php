@@ -186,13 +186,18 @@ final readonly class Pest implements ControlsSideBySide, LeavesPhpReport, ListsS
             ? $this->project->directory($request->directory())
             : $this->project->absolute($request->directory());
         $ran = $request instanceof CoverageRun
-            ? new CoverageRunning($this->project, $this->shell)->into($request, $directory)
+            ? new CoverageRunning($this->project, $this->shell, $this->patching->steps()->childCoverage())
+                ->into($request, $directory)
             : $request;
         $file = $ran instanceof CannotJudge ? $ran : CoverageFile::at(sprintf('%s/%s', $directory, Invocation::MAP));
-
-        return $file instanceof CannotJudge
+        $counted = $file instanceof CannotJudge
             ? $file
-            : TimedTests::onto($file->map($this->project), sprintf('%s/%s', $directory, Invocation::TIMED));
+            : $file->counting(CountedChildren::linesRunBeside($directory));
+        CountedChildren::removedBeside($directory);
+
+        return $counted instanceof CannotJudge
+            ? $counted
+            : TimedTests::onto($counted->map($this->project), sprintf('%s/%s', $directory, Invocation::TIMED));
     }
 
     /**

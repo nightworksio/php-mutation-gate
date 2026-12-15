@@ -446,6 +446,9 @@ parameters:
                 # Laravel reads its base path from `$_ENV` or `$_SERVER`, where a split stream points it at the
                 # bootstrap that hands a test the application booted once (ADR-0117).
                 - src/Adapter/Pest/Split/Zygote.php
+                # A process a coverage run's test starts reads the command line it was started with, to record
+                # nothing where it measures its own coverage (ADR-0360).
+                - src/Adapter/Pest/ChildRecording.php
 
     disallowedConstants:
         # --- B3: the standard streams are files ----------------------------------

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Adapter\Pest\CoverageFile;
 use NightWorksIO\MutationGate\Adapter\Pest\Project;
 use NightWorksIO\MutationGate\Core\CannotJudge;
+use NightWorksIO\MutationGate\Core\Coverage\ChildLines;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\Coverage\CoveredLine;
 use NightWorksIO\MutationGate\Core\File\DiskPath;
@@ -141,4 +142,33 @@ it('cannot judge a map cut off while it was written', function (): void {
         '%s cannot be read as a coverage map: it ends before the map does.',
         $file,
     )));
+});
+
+it('counts the lines a test\'s processes ran as its own, only on executable lines the map holds and only for tests it lists', function () use ($written): void {
+    $children = ChildLines::none()
+        ->ran('Tests\\MoneyTest::testLarge', '/nowhere/src/Money.php', 10, 11, 13, 15, 99)
+        ->ran('Tests\\MoneyTest::testLarge', '/nowhere/src/Other.php', 1)
+        ->ran('Tests\\Unknown::testIt', '/nowhere/src/Money.php', 10)
+        ->ran('P\\Tests\\MoneySpec::__pest_evaluable_it_adds', '/nowhere/src/Held.php', 5);
+    $coverage = CoverageFile::at($written());
+    $adds = TestId::of('P\Tests\MoneySpec::__pest_evaluable_it_adds');
+    $large = TestId::of('Tests\MoneyTest::testLarge');
+    $doubles = TestId::of('P\Tests\HeldSpec::__pest_evaluable_it_doubles');
+    $money = DiskPath::of('/nowhere/src/Money.php');
+    $held = DiskPath::of('/nowhere/src/Held.php');
+    $counted = $coverage instanceof CoverageFile ? $coverage->counting($children) : $coverage;
+
+    expect($counted instanceof CoverageFile ? [
+        $counted->testsCovering($money, Line::of(10), Line::of(10)),
+        $counted->testsCovering($money, Line::of(11), Line::of(11)),
+        $counted->testsCovering($money, Line::of(13), Line::of(13)),
+        $counted->testsCovering($money, Line::of(15), Line::of(15)),
+        $counted->testsCovering($held, Line::of(5), Line::of(5)),
+    ] : $counted)->toEqual([
+        TestIds::of($adds, $large),
+        TestIds::of($adds, $large),
+        TestIds::of($large),
+        TestIds::of(),
+        TestIds::of($adds, $doubles),
+    ])->and($coverage instanceof CoverageFile ? $coverage->counting(ChildLines::none()) : $coverage)->toEqual($coverage);
 });

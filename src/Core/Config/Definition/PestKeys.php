@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NightWorksIO\MutationGate\Core\Config\Definition;
 
 use NightWorksIO\MutationGate\Core\Config\Absent;
+use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\Effect;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
@@ -43,6 +44,7 @@ final readonly class PestKeys
         $longFilter = Field::optional(Pest::LONG_FILTER, Enumerated::of(LongFilter::cases()), $results);
         $preloaded = Field::optional(Pest::PRELOADED, Enumerated::of(Preloaded::cases()), $results);
         $children = Field::optional(Pest::CHILD_PROCESSES, Enumerated::of(ChildProcesses::cases()), $results);
+        $childLines = Field::optional(Pest::CHILD_COVERAGE, Enumerated::of(ChildCoverage::cases()), $results);
 
         return [Field::section(
             'pest',
@@ -61,6 +63,7 @@ final readonly class PestKeys
                     $preloaded,
                     $children,
                     $pcovKept,
+                    $childLines,
                 ): Layer|Invalid {
                     $switched = $toggles->read($pest);
                     $vouching = $narrowedKills->read($pest);
@@ -68,6 +71,7 @@ final readonly class PestKeys
                     $rejudging = $preloaded->read($pest);
                     $serving = $children->read($pest);
                     $keeping = $pcovKept->read($pest);
+                    $counting = $childLines->read($pest);
                     $patched = $patch->read($pest);
                     $group = $canary->read($pest);
                     $booted = $bootTail->read($pest);
@@ -92,6 +96,7 @@ final readonly class PestKeys
                                 $rejudging->value(),
                                 $serving->value(),
                                 $keeping->value(),
+                                $counting->value(),
                             ),
                             $toggles->set($switched),
                         ),
@@ -107,6 +112,7 @@ final readonly class PestKeys
                         $rejudging,
                         $serving,
                         $keeping,
+                        $counting,
                         ...$switched,
                     );
                 },
@@ -121,6 +127,7 @@ final readonly class PestKeys
                 $longFilter,
                 $preloaded,
                 $children,
+                $childLines,
                 $pcovKept,
                 ...$toggles->fields(),
             ),

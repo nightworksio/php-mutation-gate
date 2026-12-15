@@ -20,8 +20,8 @@ enum ChildProcesses: string
     public function php(): string
     {
         return match ($this) {
-            self::Serve => 'Pest::childProcessesServed()',
-            self::Off => 'Pest::childProcessesOff()',
+            self::Serve => 'PestChildren::processesServed()',
+            self::Off => 'PestChildren::processesOff()',
         };
     }
 }
