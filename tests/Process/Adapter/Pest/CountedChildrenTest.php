@@ -78,6 +78,21 @@ it('has each PHP process a named test starts record the lines it ran as that tes
         ->and(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse();
 })->group(...$holds)->skip(fn(): bool => ! extension_loaded('pcov'), 'pcov records the lines');
 
+it('has a process two recordings start in, as where a gate measures a test that measures its own, write its lines to each', function (): void {
+    $root = (string) realpath(Scratch::directory());
+    Scratch::write($root, 'src/Value.php', "<?php\n\nreturn 'value';\n");
+    $script = sprintf('%s/src/Value.php', $root);
+    $reach = PcovReach::under($root, Path::of('vendor'));
+    $outer = CountedChildren::beside(sprintf('%s/outer', $root), ChildCoverage::Counted, $reach, '', NotGiven::value());
+    $inner = CountedChildren::beside(sprintf('%s/inner', $root), ChildCoverage::Counted, $reach, sprintf('%s/outer/child-lines/child-lines.php', $root), NotGiven::value());
+    $command = $inner instanceof CountedChildren ? $inner->onto(Command::of('pest')) : Command::of('pest');
+
+    expect($outer)->toBeInstanceOf(CountedChildren::class)
+        ->and(countedChildrenRan($command, $script, 'T::named'))->toBeTrue()
+        ->and(CountedChildren::takenBeside(sprintf('%s/outer', $root))->onto(['T::named'], [$script => [3 => []]]))->toBe([$script => [3 => [0]]])
+        ->and(CountedChildren::takenBeside(sprintf('%s/inner', $root))->onto(['T::named'], [$script => [3 => []]]))->toBe([$script => [3 => [0]]]);
+})->group(...$holds)->skip(fn(): bool => ! extension_loaded('pcov'), 'pcov records the lines');
+
 it('refuses a project whose path PHP reads as ini syntax', function (): void {
     $root = sprintf('%s/a"b', Scratch::directory());
     mkdir($root, recursive: true);

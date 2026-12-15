@@ -37,11 +37,15 @@ use function xdebug_start_code_coverage;
  * The recording a PHP process a coverage run's test started makes of the
  * lines it runs, as that test's (ADR-0360). The script CountedChildren
  * prepends loads this file alone, by path, before any autoloader, so it
- * names no other class of the gate.
+ * names no other class of the gate. A process that more than one script
+ * starts recording in, as where a gate measures a test that measures
+ * children itself, collects its lines once and writes them to each
+ * recording's directory: a driver hands its lines to the first collection
+ * that ends the process alone.
  *
  * @internal
  */
-final readonly class ChildRecording
+final class ChildRecording
 {
     /** The variable a process of the run names its running test in, to every process the test starts. */
     public const string TEST = 'LINES_RUN_FOR_TEST';
@@ -53,6 +57,9 @@ final readonly class ChildRecording
     private const string PART = '%s/%d-%d.json.part';
 
     private const string WHOLE = '%s/%d-%d.json';
+
+    /** @var array<string, string> the test each recording in this process records as, by the directory it writes to */
+    private static array $writing = [];
 
     /**
      * Where a test of the run started this process and it does not measure
@@ -68,14 +75,21 @@ final readonly class ChildRecording
             return;
         }
 
+        $started = self::$writing !== [];
+        self::$writing[$into] = $test;
+
+        if ($started) {
+            return;
+        }
+
         if (self::pcovStarted()) {
-            self::writtenAtEnd($into, $test, collect(...));
+            self::writtenAtEnd(collect(...));
 
             return;
         }
 
         if (self::xdebugStarted()) {
-            self::writtenAtEnd($into, $test, xdebug_get_code_coverage(...));
+            self::writtenAtEnd(xdebug_get_code_coverage(...));
         }
     }
 
@@ -106,10 +120,16 @@ final readonly class ChildRecording
     }
 
     /** @param Closure(): array<mixed> $collect */
-    private static function writtenAtEnd(string $into, string $test, Closure $collect): void
+    private static function writtenAtEnd(Closure $collect): void
     {
-        register_shutdown_function(static function () use ($into, $test, $collect): void {
-            register_shutdown_function(static fn() => self::written($into, $test, $collect()));
+        register_shutdown_function(static function () use ($collect): void {
+            register_shutdown_function(static function () use ($collect): void {
+                $coverage = $collect();
+
+                foreach (self::$writing as $into => $test) {
+                    self::written($into, $test, $coverage);
+                }
+            });
         });
     }
 
