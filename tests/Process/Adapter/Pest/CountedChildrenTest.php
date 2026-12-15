@@ -40,11 +40,11 @@ function countedChildrenRan(Command $command, string $script, string|false $test
 
 it('counts nothing under off, and leaves no earlier run\'s lines beside the map', function (): void {
     $root = Scratch::directory();
-    Scratch::write($root, 'map/children/lines/1-1.json', '{"test": "T::stale", "lines": {}}');
+    Scratch::write($root, 'map/child-lines/by-test/1-1.json', '{"test": "T::stale", "lines": {}}');
     $children = countedChildrenBeside($root, ChildCoverage::Off);
 
     expect($children instanceof CountedChildren ? $children->onto(Command::of('pest')) : $children)->toEqual(Command::of('pest'))
-        ->and(is_dir(sprintf('%s/map/children', $root)))->toBeFalse();
+        ->and(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse();
 })->group(...$holds);
 
 it('has each PHP process a named test starts record the lines it ran as that test\'s, and none that measures itself or runs between tests', function (): void {
@@ -56,19 +56,19 @@ it('has each PHP process a named test starts record the lines it ran as that tes
     $lines = CountedChildren::linesBeside(sprintf('%s/map', $root));
 
     countedChildrenRan($command, $script, 'T::named');
-    Scratch::write($root, 'map/children/lines/9-9.json.part', sprintf('{"test": "T::measuring", "lines": {"%s": [4]}}', $script));
+    Scratch::write($root, 'map/child-lines/by-test/9-9.json.part', sprintf('{"test": "T::measuring", "lines": {"%s": [4]}}', $script));
     countedChildrenRan($command, $script, test: false);
     countedChildrenRan($command, $script, 'T::measuring', ['--coverage-php=elsewhere.php']);
 
     expect($command->environment())->toMatchArray([GateVariable::ChildLines->value => $lines])
-        ->and(str_ends_with((string) $command->environment()[MemoryCap::SCAN_DIR], sprintf('%s/map/children', $root)))->toBeTrue()
+        ->and(str_ends_with((string) $command->environment()[MemoryCap::SCAN_DIR], sprintf('%s/map/child-lines', $root)))->toBeTrue()
         ->and(CountedChildren::linesRunBeside(sprintf('%s/map', $root))->onto(['T::named', 'T::measuring'], [$script => [3 => [], 4 => []]]))
         ->toBe([$script => [3 => [0], 4 => []]]);
 
     CountedChildren::removedBeside(sprintf('%s/map', $root));
 
-    expect(is_dir(sprintf('%s/map/children', $root)))->toBeFalse();
-})->group(...$holds)->skip(! extension_loaded('pcov'), 'pcov records the lines');
+    expect(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse();
+})->group(...$holds)->skip(fn(): bool => ! extension_loaded('pcov'), 'pcov records the lines');
 
 it('refuses a project whose path PHP reads as ini syntax', function (): void {
     $root = sprintf('%s/a"b', Scratch::directory());

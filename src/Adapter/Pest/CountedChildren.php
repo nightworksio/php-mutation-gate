@@ -47,14 +47,14 @@ use function var_export;
 final readonly class CountedChildren
 {
     /** The directory beside the run's map that holds the ini file, the script and the lines. */
-    private const string DIRECTORY = 'children';
+    private const string DIRECTORY = 'child-lines';
 
     /** The directory the processes write their lines to, in DIRECTORY. */
-    private const string LINES = 'lines';
+    private const string LINES = 'by-test';
 
-    private const string INI = 'children.ini';
+    private const string INI = 'child-lines.ini';
 
-    private const string SCRIPT = 'children.php';
+    private const string SCRIPT = 'child-lines.php';
 
     private const string RECORDING = 'ChildRecording.php';
 

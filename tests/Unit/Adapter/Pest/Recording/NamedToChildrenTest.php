@@ -9,14 +9,11 @@ use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\PhpUnitEvents;
 use PHPUnit\Event\Facade;
 
-$named = getenv(ChildRecording::TEST);
-
 beforeEach(function (): void {
     GateEnvironment::clear();
 });
 
-afterEach(function () use ($named): void {
-    putenv(is_string($named) ? sprintf('%s=%s', ChildRecording::TEST, $named) : ChildRecording::TEST);
+afterEach(function (): void {
     GateEnvironment::restore();
 });
 

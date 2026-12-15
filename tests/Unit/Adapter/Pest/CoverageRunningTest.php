@@ -39,11 +39,13 @@ function coverageRunningCounted(ChildCoverage $counting): array
 
 it('has a counted run\'s tests name themselves to their processes, which scan the ini file beside its map, and an uncounted run neither', function (): void {
     $counted = coverageRunningCounted(ChildCoverage::Counted);
+    $uncounted = coverageRunningCounted(ChildCoverage::Off);
     $lines = (string) ($counted[GateVariable::ChildLines->value] ?? '');
 
-    expect(str_ends_with($lines, '/.mutation-gate/coverage/children/lines'))->toBeTrue()
+    expect(str_ends_with($lines, '/.mutation-gate/coverage/child-lines/by-test'))->toBeTrue()
         ->and(is_dir($lines))->toBeTrue()
-        ->and(str_ends_with((string) ($counted[MemoryCap::SCAN_DIR] ?? ''), '/.mutation-gate/coverage/children'))->toBeTrue()
-        ->and(coverageRunningCounted(ChildCoverage::Off))->toBe([GateVariable::ChildLines->value => false])
+        ->and(str_ends_with((string) ($counted[MemoryCap::SCAN_DIR] ?? ''), '/.mutation-gate/coverage/child-lines'))->toBeTrue()
+        ->and($uncounted[GateVariable::ChildLines->value] ?? null)->toBeFalse()
+        ->and((string) ($uncounted[MemoryCap::SCAN_DIR] ?? ''))->not->toContain('/child-lines')
         ->and(ChildRecording::TEST)->toBe('LINES_RUN_FOR_TEST');
 });
