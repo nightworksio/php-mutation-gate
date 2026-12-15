@@ -192,8 +192,7 @@ final readonly class Pest implements ControlsSideBySide, LeavesPhpReport, ListsS
         $file = $ran instanceof CannotJudge ? $ran : CoverageFile::at(sprintf('%s/%s', $directory, Invocation::MAP));
         $counted = $file instanceof CannotJudge
             ? $file
-            : $file->counting(CountedChildren::linesRunBeside($directory));
-        CountedChildren::removedBeside($directory);
+            : $file->counting(CountedChildren::takenBeside($directory));
 
         return $counted instanceof CannotJudge
             ? $counted

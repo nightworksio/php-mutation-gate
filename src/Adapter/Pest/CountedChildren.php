@@ -11,7 +11,6 @@ use function file_get_contents;
 use function file_put_contents;
 use function getenv;
 use function glob;
-use function ini_get;
 use function is_array;
 use function is_dir;
 use function is_file;
@@ -38,9 +37,10 @@ use function var_export;
  * it runs as the test's that started it (ADR-0360): where
  * `pest.childCoverage` counts them, an ini file every PHP process of the run
  * scans turns pcov on and prepends a script that starts ChildRecording, and
- * the lines the processes wrote are read back once the run ends. The script
- * loads ChildRecording's file by path, before any autoloader, and then
- * prepends any file the PHP that runs the gate prepends already.
+ * the lines the processes wrote are taken back once the run ends. The script
+ * first runs any file the project's PHP prepends already, so a gate that
+ * serves a mutant to the process does so before it loads anything, and then
+ * loads ChildRecording's file by path, before any autoloader.
  *
  * @internal
  */
@@ -67,16 +67,19 @@ final readonly class CountedChildren
 
         INI;
 
-    /** What the script loads, the recording it starts, then what PHP prepends. */
+    /** What PHP prepends already, then what the script loads and the recording it starts. */
     private const string SCRIPTED = <<<'SCRIPT'
         <?php
 
         declare(strict_types=1);
 
-        %1$srequire_once %2$s;
-        \%3$s::recording(%4$s);
-        %5$s
+        %1$s%2$srequire_once %3$s;
+        \%4$s::recording(%5$s);
+
         SCRIPT;
+
+    /** How the script runs the file PHP prepends already. */
+    private const string PREPENDING = "require %s;\n";
 
     /** Every whole file of lines in a directory. */
     private const string WRITTEN = '%s/*.json';
@@ -98,13 +101,14 @@ final readonly class CountedChildren
      * The ini file and script written beside a coverage run's map, with no
      * earlier run's lines left there, where `pest.childCoverage` counts the
      * lines of a test's processes; none otherwise; or why they cannot be
-     * written. Under the gate's PHAR, the script loads the archive's
-     * autoloader first.
+     * written. The script runs the file the project's PHP prepends, where it
+     * prepends one, and under the gate's PHAR loads the archive's autoloader.
      */
     public static function beside(
         string $map,
         ChildCoverage $counting,
         PcovReach $reach,
+        string $prepended,
         OwnArchive|NotGiven $archive,
     ): self|CannotJudge {
         $directory = sprintf('%s/%s', $map, self::DIRECTORY);
@@ -125,7 +129,7 @@ final readonly class CountedChildren
         $lines = self::linesIn($directory);
         $ini = sprintf('%s/%s', $directory, self::INI);
         $written = mkdir($lines, recursive: true)
-            && file_put_contents($script, self::script($lines, $archive)) !== false
+            && file_put_contents($script, self::script($lines, $prepended, $archive)) !== false
             && file_put_contents($ini, sprintf(self::SETTINGS, ...$settings)) !== false;
 
         return $written ? new self($directory) : CannotJudge::because(sprintf(self::UNWRITTEN, $directory));
@@ -139,15 +143,18 @@ final readonly class CountedChildren
 
     /**
      * The lines the processes of a run whose map is in this directory ran,
-     * each as its test's; none where none wrote.
+     * each as its test's, none where none wrote; with the ini file, the
+     * script and every process's lines removed.
      */
-    public static function linesRunBeside(string $map): ChildLines
+    public static function takenBeside(string $map): ChildLines
     {
         $children = ChildLines::none();
 
         foreach (self::filesIn(sprintf(self::WRITTEN, self::linesBeside($map))) as $file) {
             $children = self::readInto($children, (string) file_get_contents($file));
         }
+
+        new self(sprintf('%s/%s', $map, self::DIRECTORY))->remove();
 
         return $children;
     }
@@ -172,12 +179,6 @@ final readonly class CountedChildren
             MemoryCap::SCAN_DIR => MemoryCap::scanning($inherited, $this->directory),
             GateVariable::ChildLines->value => self::linesIn($this->directory),
         ]);
-    }
-
-    /** Removes what a run whose map is in this directory left of its processes' lines, once they are read. */
-    public static function removedBeside(string $map): void
-    {
-        new self(sprintf('%s/%s', $map, self::DIRECTORY))->remove();
     }
 
     /** Removes the ini file, the script and every process's lines, where any are there. */
@@ -241,18 +242,16 @@ final readonly class CountedChildren
         return sprintf('%s/%s', $directory, self::LINES);
     }
 
-    /** The script, loading ChildRecording's file by path, then any file the PHP that runs the gate prepends. */
-    private static function script(string $lines, OwnArchive|NotGiven $archive): string
+    /** The script: the file PHP prepends already, then ChildRecording's file by path and its recording. */
+    private static function script(string $lines, string $prepended, OwnArchive|NotGiven $archive): string
     {
-        $prepended = (string) ini_get('auto_prepend_file');
-
         return sprintf(
             self::SCRIPTED,
+            $prepended === '' ? '' : sprintf(self::PREPENDING, var_export($prepended, return: true)),
             $archive instanceof OwnArchive ? $archive->loadingWithAutoloader() : '',
             var_export(sprintf('%s/%s', __DIR__, self::RECORDING), return: true),
             ChildRecording::class,
             var_export($lines, return: true),
-            $prepended === '' ? '' : sprintf('require %s;', var_export($prepended, return: true)),
         );
     }
 }

@@ -24,18 +24,25 @@ afterEach(function (): void {
 /** The script and ini a coverage run counting this way writes beside a map in this project's root. */
 function countedChildrenBeside(string $root, ChildCoverage $counting): CountedChildren|CannotJudge
 {
-    return CountedChildren::beside(sprintf('%s/map', $root), $counting, PcovReach::under($root, Path::of('vendor')), NotGiven::value());
+    return CountedChildren::beside(
+        sprintf('%s/map', $root),
+        $counting,
+        PcovReach::under($root, Path::of('vendor')),
+        (string) ini_get('auto_prepend_file'),
+        NotGiven::value(),
+    );
 }
 
 /**
- * Runs a PHP script under a command's variables, its process named to this test or to none.
+ * Whether a PHP script ran through under a command's variables, its process named to this test or to none.
  *
  * @param list<string> $arguments
  */
-function countedChildrenRan(Command $command, string $script, string|false $test, array $arguments = []): void
+function countedChildrenRan(Command $command, string $script, string|false $test, array $arguments = []): bool
 {
     $process = new Process([PHP_BINARY, $script, ...$arguments], null, [...getenv(), ...$command->environment(), ChildRecording::TEST => $test]);
-    $process->run();
+
+    return $process->run() === 0;
 }
 
 it('counts nothing under off, and leaves no earlier run\'s lines beside the map', function (): void {
@@ -55,19 +62,20 @@ it('has each PHP process a named test starts record the lines it ran as that tes
     $command = $children instanceof CountedChildren ? $children->onto(Command::of('pest')) : Command::of('pest');
     $lines = CountedChildren::linesBeside(sprintf('%s/map', $root));
 
-    countedChildrenRan($command, $script, 'T::named');
+    $ran = [
+        countedChildrenRan($command, $script, 'T::named'),
+        countedChildrenRan($command, $script, test: false),
+        countedChildrenRan($command, $script, ''),
+        countedChildrenRan($command, $script, 'T::measuring', ['--coverage-php=elsewhere.php']),
+    ];
     Scratch::write($root, 'map/child-lines/by-test/9-9.json.part', sprintf('{"test": "T::measuring", "lines": {"%s": [4]}}', $script));
-    countedChildrenRan($command, $script, test: false);
-    countedChildrenRan($command, $script, 'T::measuring', ['--coverage-php=elsewhere.php']);
 
-    expect($command->environment())->toMatchArray([GateVariable::ChildLines->value => $lines])
+    expect($ran)->toBe([true, true, true, true])
+        ->and($command->environment())->toMatchArray([GateVariable::ChildLines->value => $lines])
         ->and(str_ends_with((string) $command->environment()[MemoryCap::SCAN_DIR], sprintf('%s/map/child-lines', $root)))->toBeTrue()
-        ->and(CountedChildren::linesRunBeside(sprintf('%s/map', $root))->onto(['T::named', 'T::measuring'], [$script => [3 => [], 4 => []]]))
-        ->toBe([$script => [3 => [0], 4 => []]]);
-
-    CountedChildren::removedBeside(sprintf('%s/map', $root));
-
-    expect(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse();
+        ->and(CountedChildren::takenBeside(sprintf('%s/map', $root))->onto(['', 'T::named', 'T::measuring'], [$script => [3 => [], 4 => []]]))
+        ->toBe([$script => [3 => [1], 4 => []]])
+        ->and(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse();
 })->group(...$holds)->skip(fn(): bool => ! extension_loaded('pcov'), 'pcov records the lines');
 
 it('refuses a project whose path PHP reads as ini syntax', function (): void {

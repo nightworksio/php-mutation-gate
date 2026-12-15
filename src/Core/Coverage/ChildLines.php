@@ -10,7 +10,6 @@ use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
 use function array_unique;
-use function array_values;
 use function usort;
 
 /**
@@ -91,7 +90,7 @@ final readonly class ChildLines
      */
     private function placed(array $indices, array $place): array
     {
-        $unique = array_values(array_unique($indices));
+        $unique = array_unique($indices);
         usort($unique, static fn(int $one, int $other): int => $place[$one] <=> $place[$other]);
 
         return $unique;

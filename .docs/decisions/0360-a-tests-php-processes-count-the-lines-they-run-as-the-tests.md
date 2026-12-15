@@ -37,10 +37,11 @@ for a held unit, has no such script.
 3. **Every PHP process of the run scans one more ini file.** It turns
    pcov on, collecting from where the run's own processes collect, and
    prepends a script that the gate writes beside the map, with nothing of
-   an earlier run's left there. The script loads only ChildRecording's
+   an earlier run's left there. The script first runs any file the
+   project's PHP prepends already, so a gate serving a mutant to the
+   process does so before anything loads; then it loads ChildRecording's
    file by path, before any autoloader, so ChildRecording names no other
-   class of the gate; then it prepends any file the PHP that runs the gate
-   prepends already.
+   class of the gate.
 4. **A process records only as a test's.** Where `LINES_RUN_FOR_TEST`
    names a test, the script starts pcov, or Xdebug where its coverage mode
    is on, and once every other shutdown function ran it writes the lines

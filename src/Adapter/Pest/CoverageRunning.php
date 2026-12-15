@@ -46,7 +46,13 @@ final readonly class CoverageRunning
         }
 
         $reach = PcovReach::under($this->project->root(), $this->project->vendor());
-        $children = CountedChildren::beside($directory, $this->counting, $reach, OwnArchive::running());
+        $children = CountedChildren::beside(
+            $directory,
+            $this->counting,
+            $reach,
+            $this->project->prepended(),
+            OwnArchive::running(),
+        );
 
         if ($children instanceof CannotJudge) {
             return $children;
