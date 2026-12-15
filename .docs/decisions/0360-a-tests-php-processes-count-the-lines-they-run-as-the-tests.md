@@ -48,7 +48,10 @@ for a held unit, has no such script.
    it ran, with the test, to a file of its own, whole or not at all. A
    process started before or between tests, one given a `--coverage`
    option, which measures itself, and one with neither driver record
-   nothing.
+   nothing. A process two scripts record in, as where a gate measures a
+   test that starts a gate of its own, collects once, since a coverage
+   driver hands its lines to the first collection only, and writes them
+   to each script's directory with that script's test.
 5. **The map takes the lines on lines it holds.** Reading the report, the
    gate adds each test to every line its processes ran that the report
    holds as executable, for a test the report lists; a file the report

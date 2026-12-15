@@ -15,7 +15,7 @@ use NightWorksIO\MutationGate\Core\Runner\PcovReach;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use Symfony\Component\Process\Process;
 
-$holds = ['holds:src/Adapter/Pest/CountedChildren.php', 'holds:src/Adapter/Pest/ChildRecording.php'];
+$holds = ['holds:src/Adapter/Pest/CountedChildren.php'];
 
 afterEach(function (): void {
     Scratch::sweep();

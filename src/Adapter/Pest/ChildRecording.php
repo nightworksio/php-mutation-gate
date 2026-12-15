@@ -65,32 +65,73 @@ final class ChildRecording
      * Where a test of the run started this process and it does not measure
      * its own coverage, records the lines it runs, by pcov, or by Xdebug
      * where its coverage mode is on, and writes them with the test to this
-     * directory once every other shutdown function ran.
+     * directory once every other shutdown function ran. Whether it records.
      */
-    public static function recording(string $into): void
+    public static function recording(string $into): bool
     {
-        $test = getenv(self::TEST);
+        return self::recordingThrough(
+            $into,
+            getenv(self::TEST),
+            self::arguments(),
+            self::driver(...),
+            register_shutdown_function(...),
+        );
+    }
 
-        if (! is_string($test) || $test === '' || self::measuresItself()) {
-            return;
+    /**
+     * What recording() does, with the process's arguments, the driver it
+     * starts, which answers what collects the lines or false where none is
+     * on, and how it runs a function once the process ends, given: the first
+     * recording of a process starts the driver, and each one after only adds
+     * its directory.
+     *
+     * @param list<string>                 $arguments
+     * @param Closure(): (Closure(): array<mixed>|false) $driver
+     * @param Closure(Closure(): void): mixed $atEnd
+     */
+    public static function recordingThrough(
+        string $into,
+        string|false $test,
+        array $arguments,
+        Closure $driver,
+        Closure $atEnd,
+    ): bool {
+        if (! is_string($test) || $test === '' || self::measures($arguments)) {
+            return false;
         }
 
-        $started = self::$writing !== [];
-        self::$writing[$into] = $test;
+        return self::joined($into, $test) || self::started($driver, $atEnd);
+    }
 
-        if ($started) {
-            return;
+    /** Forgets the recordings this process started, so the next one starts the driver again. */
+    public static function forget(): void
+    {
+        self::$writing = [];
+    }
+
+    /**
+     * The driver started: what collects the lines it records; false where
+     * neither pcov is on nor Xdebug's coverage mode.
+     *
+     * @return (Closure(): array<mixed>)|false
+     */
+    public static function driver(): Closure|false
+    {
+        if (function_exists('pcov\start') && ini_get('pcov.enabled') === '1') {
+            start();
+
+            return collect(...);
         }
 
-        if (self::pcovStarted()) {
-            self::writtenAtEnd(collect(...));
+        $modes = extension_loaded('xdebug') ? xdebug_info('mode') : [];
 
-            return;
+        if (is_array($modes) && in_array('coverage', $modes, strict: true)) {
+            xdebug_start_code_coverage();
+
+            return xdebug_get_code_coverage(...);
         }
 
-        if (self::xdebugStarted()) {
-            self::writtenAtEnd(xdebug_get_code_coverage(...));
-        }
+        return false;
     }
 
     /**
@@ -119,48 +160,65 @@ final class ChildRecording
         }
     }
 
-    /** @param Closure(): array<mixed> $collect */
-    private static function writtenAtEnd(Closure $collect): void
+    /** Adds this directory to the process's recordings; whether one had already started the driver. */
+    private static function joined(string $into, string $test): bool
     {
-        register_shutdown_function(static function () use ($collect): void {
-            register_shutdown_function(static function () use ($collect): void {
-                $coverage = $collect();
+        $joined = self::$writing !== [];
+        self::$writing[$into] = $test;
 
-                foreach (self::$writing as $into => $test) {
-                    self::written($into, $test, $coverage);
-                }
-            });
-        });
+        return $joined;
     }
 
-    /** Whether the process was started with an option that measures its own coverage. */
-    private static function measuresItself(): bool
+    /**
+     * Starts the driver and puts writing its lines off to the end; whether one was on.
+     *
+     * @param Closure(): (Closure(): array<mixed>|false) $driver
+     * @param Closure(Closure(): void): mixed $atEnd
+     */
+    private static function started(Closure $driver, Closure $atEnd): bool
+    {
+        $collect = $driver();
+
+        if ($collect === false) {
+            self::$writing = [];
+
+            return false;
+        }
+
+        $atEnd(static function () use ($atEnd, $collect): void {
+            $atEnd(static fn() => self::writtenEach($collect()));
+        });
+
+        return true;
+    }
+
+    /** @param array<mixed> $coverage */
+    private static function writtenEach(array $coverage): void
+    {
+        foreach (self::$writing as $into => $test) {
+            self::written($into, $test, $coverage);
+        }
+    }
+
+    /**
+     * The arguments this process was started with.
+     *
+     * @return list<string>
+     */
+    private static function arguments(): array
     {
         $given = array_key_exists('argv', $_SERVER) ? $_SERVER['argv'] : [];
-        $arguments = is_array($given) ? array_values(array_filter($given, is_string(...))) : [];
-        return array_any($arguments, fn(string $argument): bool => str_starts_with($argument, self::MEASURING));
+
+        return is_array($given) ? array_values(array_filter($given, is_string(...))) : [];
     }
 
-    private static function pcovStarted(): bool
+    /**
+     * Whether these arguments have the process measure its own coverage.
+     *
+     * @param list<string> $arguments
+     */
+    private static function measures(array $arguments): bool
     {
-        $on = function_exists('pcov\start') && ini_get('pcov.enabled') === '1';
-
-        if ($on) {
-            start();
-        }
-
-        return $on;
-    }
-
-    private static function xdebugStarted(): bool
-    {
-        $modes = extension_loaded('xdebug') ? xdebug_info('mode') : [];
-        $on = is_array($modes) && in_array('coverage', $modes, strict: true);
-
-        if ($on) {
-            xdebug_start_code_coverage();
-        }
-
-        return $on;
+        return array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, self::MEASURING));
     }
 }
