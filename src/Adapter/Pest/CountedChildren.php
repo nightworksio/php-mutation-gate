@@ -56,7 +56,6 @@ final readonly class CountedChildren
 
     private const string SCRIPT = 'child-lines.php';
 
-    private const string RECORDING = 'ChildRecording.php';
 
     /** pcov on, collecting from where the run's own processes collect, and the script prepended. */
     private const string SETTINGS = <<<'INI'
@@ -249,7 +248,7 @@ final readonly class CountedChildren
             self::SCRIPTED,
             $prepended === '' ? '' : sprintf(self::PREPENDING, var_export($prepended, return: true)),
             $archive instanceof OwnArchive ? $archive->loadingWithAutoloader() : '',
-            var_export(sprintf('%s/%s', __DIR__, self::RECORDING), return: true),
+            var_export(ChildRecording::file(), return: true),
             ChildRecording::class,
             var_export($lines, return: true),
         );

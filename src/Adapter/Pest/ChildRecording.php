@@ -12,13 +12,11 @@ use function array_values;
 
 use Closure;
 
-use function extension_loaded;
 use function file_put_contents;
 use function function_exists;
 use function getenv;
 use function getmypid;
 use function hrtime;
-use function in_array;
 use function ini_get;
 use function is_array;
 use function is_string;
@@ -29,9 +27,6 @@ use function register_shutdown_function;
 use function rename;
 use function sprintf;
 use function str_starts_with;
-use function xdebug_get_code_coverage;
-use function xdebug_info;
-use function xdebug_start_code_coverage;
 
 /**
  * The recording a PHP process a coverage run's test started makes of the
@@ -63,9 +58,9 @@ final class ChildRecording
 
     /**
      * Where a test of the run started this process and it does not measure
-     * its own coverage, records the lines it runs, by pcov, or by Xdebug
-     * where its coverage mode is on, and writes them with the test to this
-     * directory once every other shutdown function ran. Whether it records.
+     * its own coverage, records the lines it runs where pcov is on, and
+     * writes them with the test to this directory once every other shutdown
+     * function ran. Whether it records.
      */
     public static function recording(string $into): bool
     {
@@ -103,6 +98,12 @@ final class ChildRecording
         return self::joined($into, $test) || self::started($driver, $atEnd);
     }
 
+    /** The file this class is read from, which the script loads by path. */
+    public static function file(): string
+    {
+        return __FILE__;
+    }
+
     /** Forgets the recordings this process started, so the next one starts the driver again. */
     public static function forget(): void
     {
@@ -110,28 +111,30 @@ final class ChildRecording
     }
 
     /**
-     * The driver started: what collects the lines it records; false where
-     * neither pcov is on nor Xdebug's coverage mode.
+     * pcov started where it is on: what collects the lines it records; false
+     * where it is off.
      *
      * @return (Closure(): array<mixed>)|false
      */
     public static function driver(): Closure|false
     {
-        if (function_exists('pcov\start') && ini_get('pcov.enabled') === '1') {
-            start();
+        return self::driverOf(
+            function_exists('pcov\start') ? ini_get('pcov.enabled') : false,
+            self::pcovStarted(...),
+        );
+    }
 
-            return collect(...);
-        }
-
-        $modes = extension_loaded('xdebug') ? xdebug_info('mode') : [];
-
-        if (is_array($modes) && in_array('coverage', $modes, strict: true)) {
-            xdebug_start_code_coverage();
-
-            return xdebug_get_code_coverage(...);
-        }
-
-        return false;
+    /**
+     * The driver started where `pcov.enabled` is on, as this says it is: what
+     * collects the lines it records; false where it is off.
+     *
+     * @param Closure(): (Closure(): array<mixed>) $started
+     *
+     * @return (Closure(): array<mixed>)|false
+     */
+    public static function driverOf(string|false $enabled, Closure $started): Closure|false
+    {
+        return $enabled === '1' ? $started() : false;
     }
 
     /**
@@ -152,12 +155,20 @@ final class ChildRecording
         }
 
         $json = json_encode(['test' => $test, 'lines' => $ran]);
-        [$pid, $at] = [(int) getmypid(), hrtime(as_number: true)];
+        [$pid, $at] = [getmypid(), hrtime(as_number: true)];
         $part = sprintf(self::PART, $into, $pid, $at);
 
         if ($ran !== [] && is_string($json) && file_put_contents($part, $json) !== false) {
             rename($part, sprintf(self::WHOLE, $into, $pid, $at));
         }
+    }
+
+    /** @return Closure(): array<mixed> what collects the lines pcov records from here */
+    private static function pcovStarted(): Closure
+    {
+        start();
+
+        return collect(...);
     }
 
     /** Adds this directory to the process's recordings; whether one had already started the driver. */

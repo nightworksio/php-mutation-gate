@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NightWorksIO\MutationGate\Adapter\Pest\ChildRecording;
+use NightWorksIO\MutationGate\Core\Runner\IniPath;
 use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 
@@ -120,6 +121,33 @@ it('writes nothing for a process that ran no line', function (): void {
     expect(glob(sprintf('%s/*', $root)))->toBe([]);
 });
 
-it('starts pcov, or Xdebug\'s coverage, and answers what collects its lines', function (): void {
-    expect(ChildRecording::driver())->toBeInstanceOf(Closure::class);
-})->skip(fn(): bool => ini_get('pcov.enabled') !== '1' && ! extension_loaded('xdebug'), 'no coverage driver is on');
+it('starts a driver only where pcov is on', function (): void {
+    $collect = static fn(): array => [];
+    $started = static fn(): Closure => $collect;
+
+    expect([
+        ChildRecording::driverOf('1', $started),
+        ChildRecording::driverOf('0', $started),
+        ChildRecording::driverOf('', $started),
+        ChildRecording::driverOf(enabled: false, started: $started),
+    ])->toBe([$collect, false, false, false]);
+});
+
+it('starts pcov, and collects the lines run after it started', function (): void {
+    $collect = ChildRecording::driver();
+    $plain = IniPath::isPlain('after');
+    $collected = $collect instanceof Closure ? $collect() : [];
+
+    expect($plain)->toBeTrue()
+        ->and($collected[(string) new ReflectionClass(IniPath::class)->getFileName()] ?? [])->not->toBe([]);
+})->skip(fn(): bool => ini_get('pcov.enabled') !== '1', 'pcov is off');
+
+it('records nothing for a process a test started that measures its own coverage, as its command line says', function (): void {
+    putenv(sprintf('%s=T::a', ChildRecording::TEST));
+    $given = $_SERVER['argv'] ?? [];
+    $_SERVER['argv'] = ['pest', '--coverage-php=elsewhere.php'];
+    $recorded = ChildRecording::recording(Scratch::directory());
+    $_SERVER['argv'] = $given;
+
+    expect($recorded)->toBeFalse();
+});

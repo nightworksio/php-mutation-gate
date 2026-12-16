@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NightWorksIO\MutationGate\Adapter\Pest\ChildRecording;
 use NightWorksIO\MutationGate\Adapter\Pest\Command;
 use NightWorksIO\MutationGate\Adapter\Pest\CountedChildren;
+use NightWorksIO\MutationGate\Core\CannotJudge;
 use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\File\Path;
 use NightWorksIO\MutationGate\Core\NotGiven;
@@ -35,7 +36,7 @@ it('writes a script that runs what PHP prepends first, then loads the recording 
     $directory = sprintf('%s/map/child-lines', $root);
     $recording = sprintf(
         "require_once %s;\n\\%s::recording(%s);\n",
-        var_export(sprintf('%s/ChildRecording.php', dirname((string) new ReflectionClass(CountedChildren::class)->getFileName())), return: true),
+        var_export((string) new ReflectionClass(ChildRecording::class)->getFileName(), return: true),
         ChildRecording::class,
         var_export(sprintf('%s/by-test', $directory), return: true),
     );
@@ -86,4 +87,23 @@ it('takes the whole files of lines a run\'s processes wrote, skipping what is no
         ->and(is_dir(sprintf('%s/map/child-lines', $root)))->toBeFalse()
         ->and(CountedChildren::takenBeside(sprintf('%s/map', $root))->onto(['T::a'], ['/p/F.php' => [3 => []]]))
         ->toBe(['/p/F.php' => [3 => []]]);
+});
+
+it('refuses a map or a project whose path PHP reads as ini syntax, naming the first path it cannot read', function (): void {
+    $root = Scratch::directory();
+    $quoted = sprintf('%s/a"b', $root);
+    mkdir($quoted);
+    $beside = static fn(string $at, string $project): CountedChildren|CannotJudge => CountedChildren::beside(
+        sprintf('%s/map', $at),
+        ChildCoverage::Counted,
+        PcovReach::under($project, Path::of('vendor')),
+        '',
+        NotGiven::value(),
+    );
+    $unread = 'PHP cannot read %s in an ini file: it reads a ", a ${ or a \\ in a value as ini syntax.';
+
+    expect([$beside($quoted, $root), $beside($root, $quoted)])->toEqual([
+        CannotJudge::because(sprintf($unread, sprintf('%s/map/child-lines/child-lines.php', $quoted))),
+        CannotJudge::because(sprintf($unread, $quoted)),
+    ]);
 });

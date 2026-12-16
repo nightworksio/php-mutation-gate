@@ -166,10 +166,6 @@ $configuration = new Configuration()
     // through outbreak.so only where PHP loads it, and runs without otherwise
     // (ADR-0147); a PHP without it declares none of its functions.
     ->ignoreUnknownFunctionsRegex('~^outbreak_~')
-    // A PHP process a coverage run's test starts records its lines through
-    // Xdebug only where Xdebug is loaded with its coverage mode on, and through
-    // pcov otherwise (ADR-0360); a PHP without it declares none of its functions.
-    ->ignoreUnknownFunctions(['xdebug_get_code_coverage', 'xdebug_info', 'xdebug_start_code_coverage'])
     // The tests' stand-in for Laravel's testing declares the classes a warm
     // worker's child reads by name, where a test loads it; the gate requires
     // no Laravel.
