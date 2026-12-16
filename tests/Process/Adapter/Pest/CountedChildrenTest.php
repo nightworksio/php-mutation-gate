@@ -21,14 +21,14 @@ afterEach(function (): void {
     Scratch::sweep();
 });
 
-/** The script and ini a coverage run counting this way writes beside a map in this project's root. */
+/** The script and ini a coverage run counting this way writes beside a map in this project's root, for a PHP that prepends nothing of its own. */
 function countedChildrenBeside(string $root, ChildCoverage $counting): CountedChildren|CannotJudge
 {
     return CountedChildren::beside(
         sprintf('%s/map', $root),
         $counting,
         PcovReach::under($root, Path::of('vendor')),
-        (string) ini_get('auto_prepend_file'),
+        '',
         NotGiven::value(),
     );
 }
