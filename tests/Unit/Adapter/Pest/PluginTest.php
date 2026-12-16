@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Adapter\Pest\ChildRecording;
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Order\Seed;
 use NightWorksIO\MutationGate\Adapter\Pest\Plugin;
@@ -18,8 +19,10 @@ use NightWorksIO\MutationGate\Cli\PestPlugin;
 use NightWorksIO\MutationGate\Core\Test\RunIssues;
 use NightWorksIO\MutationGate\Tests\Support\Environment;
 use NightWorksIO\MutationGate\Tests\Support\GateEnvironment;
+use NightWorksIO\MutationGate\Tests\Support\PhpUnitEvents;
 use NightWorksIO\MutationGate\Tests\Support\Scratch;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
+use PHPUnit\Event\Facade;
 
 /** The Pest adapter's plugin, reading issues as the plugin this package lists hands it the reader. */
 function pestPlugin(): Plugin
@@ -212,4 +215,20 @@ it('records a mutant\'s own process\'s arguments as Pest gave them, and a replay
         ->toBe([RecordLine::arguments('/tmp/originals/copy.php', ['vendor/bin/pest', '--bail'])])
         ->and($replayed)->toContain(sprintf('--cache-directory=%s/abc/run-%d', $order, getmypid()))
         ->and($own)->toBe(['vendor/bin/pest', '--bail']);
+});
+
+it('names each test of a run that counts its processes\' lines to the processes it starts, as Pest boots it', function (): void {
+    $instance = new ReflectionProperty(Facade::class, 'instance');
+    $kept = $instance->getValue();
+    $events = new Facade();
+    $instance->setValue(null, $events);
+    pluginBootedWith([GateVariable::ChildLines->value => '/nowhere/lines']);
+    $instance->setValue(null, $kept);
+    $running = Environment::during([ChildRecording::TEST => null], static function () use ($events): ArrayObject {
+        PhpUnitEvents::started($events);
+
+        return new ArrayObject([getenv(ChildRecording::TEST)]);
+    });
+
+    expect($running->getArrayCopy())->toBe([PhpUnitEvents::runningId()]);
 });
