@@ -213,11 +213,11 @@ it('names a control\'s tests in a file, where Pest\'s filter cannot hold them, o
 
     expect($files !== [])->toBe($named);
 })->with([
-    'set, run now' => [PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), false, true],
-    'set, started' => [PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, true],
-    'files, run now' => [PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), false, false],
-    'files, started' => [PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), true, false],
-    'unpatched, started' => [Patching::off()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, false],
+    'set, run now' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), false, true],
+    'set, started' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, true],
+    'files, run now' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), false, false],
+    'files, started' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), true, false],
+    'unpatched, started' => [fn(): Patching => Patching::off()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, false],
 ]);
 
 it('starts the unmutated controls of a run beside its survivors\' runs again, and reads what they found once taken', function (): void {
