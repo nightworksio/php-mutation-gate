@@ -239,6 +239,15 @@ it('counts no line a test\'s processes run unless the options say counted, and r
         ->and($counting('{"childCoverage": "all"}'))->toEqual(Invalid::because(Problem::mismatch('childCoverage', 'one of its values', '"all"')));
 });
 
+it('keeps a shard\'s chunk workers only where the options say bootChunks, whatever else they say', function (): void {
+    $keeping = static fn(string $json): bool|Invalid => ($read = PestOptions::read(Configs::options($json))) instanceof PestOptions
+        ? $read->patching()->steps()->bootsChunks()
+        : $read;
+
+    expect([$keeping('{"bootChunks": true}'), $keeping('{"patch": true, "bootChunks": true}'), $keeping('{}'), $keeping('{"bootChunks": false}')])
+        ->toBe([true, true, false, false]);
+});
+
 it('serves a mutant to the processes its tests start unless the options say off, and refuses any other value', function (): void {
     $children = static fn(string $json): ChildProcesses|Invalid => ($read = PestOptions::read(Configs::options($json))) instanceof PestOptions
         ? $read->patching()->steps()->childProcesses()
