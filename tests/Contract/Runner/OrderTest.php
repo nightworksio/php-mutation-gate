@@ -201,3 +201,10 @@ it('keeps a survivor a survivor and a kill a kill, first by the likely killer, w
     'no recorded history' => ['--do-not-record-test-run-history'],
     'a random order' => ['--order-by=random'],
 ])->skip(fn(): bool => ! Library::isInstalled(), 'the runner contracts job installs the fixture library')->group(...$holds);
+
+it('names the test a mutant\'s own process ends in as its killer, and fails the process though it exited with 0', function (): void {
+    [$exit, $killers] = orderChild('return $a + $b;', 'exit(0);');
+
+    expect($exit)->not->toBe(0)
+        ->and($killers)->toBe([ORDER_TWICE]);
+})->skip(fn(): bool => ! Library::isInstalled(), 'the runner contracts job installs the fixture library')->group(...$holds);
