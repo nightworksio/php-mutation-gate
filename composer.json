@@ -150,7 +150,7 @@
             "pestphp/pest-plugin": true
         },
         "platform": {
-            "php": "8.4.28"
+            "php": "8.4.29"
         },
         "process-timeout": 0,
         "sort-packages": true

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3b13b590cbd93c7c4139ab0a28a75858",
+    "content-hash": "5b464231ea96ea4e5b3609d3a04c9b52",
     "packages": [
         {
             "name": "async-aws/core",
@@ -1504,7 +1504,7 @@
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.4.28"
+        "php": "8.4.29"
     },
     "plugin-api-version": "2.9.0"
 }
