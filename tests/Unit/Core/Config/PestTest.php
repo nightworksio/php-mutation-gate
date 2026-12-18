@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\Choice;
+use NightWorksIO\MutationGate\Core\Config\Key;
 use NightWorksIO\MutationGate\Core\Config\Pest;
 use NightWorksIO\MutationGate\Core\Config\PhpCalls;
 use NightWorksIO\MutationGate\Core\Config\Preloaded;
@@ -19,11 +21,11 @@ it('lays its settings beneath the Pest runner\'s options, where the runner\'s ow
     $pest = Pest::of(patch: true, canary: Group::named('smoke'));
 
     expect($pest->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "smoke", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "smoke", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
         ->and($pest->beneath(Choice::of('pest', Configs::options('{"canary": "own", "tests": ["spec"]}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "own", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}, "tests": ["spec"]}')))
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "own", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}, "tests": ["spec"]}')))
         ->and(Pest::none()->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
 });
 
 it('leaves any other runner\'s options as they are', function (): void {
@@ -37,7 +39,7 @@ it('boots the tail\'s workers only where pest.bootTail says so, a later layer wi
     expect([Pest::none()->workers()->bootTail(), $booting->workers()->bootTail(), $booting->over(Pest::of(bootTail: false))->workers()->bootTail(), $booting->over(Pest::of())->workers()->bootTail()])
         ->toBe([false, true, false, true])
         ->and($booting->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "mutation-canary", "bootTail": true, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": true, "canary": "mutation-canary", "bootTail": true, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
 });
 
 it('writes pest.bootTail as the PHP config calls it, and nothing where it is not set', function (): void {
@@ -58,7 +60,7 @@ it('caches in the warm workers unless pest.workerOpcache turns it off, a later l
     expect([Pest::none()->workers()->workerOpcache(), $off->workers()->workerOpcache(), $off->over(Pest::of(workerOpcache: true))->workers()->workerOpcache(), $off->over(Pest::of())->workers()->workerOpcache()])
         ->toBe([true, false, true, false])
         ->and($off->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": false, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": false, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')));
 });
 
 it('writes pest.workerOpcache as the PHP config calls it, and nothing where it is not set', function (): void {
@@ -81,7 +83,7 @@ it('compiles schemata unless pest.schemata turns them off, a later layer winning
     expect([Pest::none()->workers()->schemata(), $off->workers()->schemata(), $off->over(Pest::of(schemata: true))->workers()->schemata(), $off->over(Pest::of())->workers()->schemata()])
         ->toBe([true, false, true, false])
         ->and($off->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": false, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": false, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
         ->and([Pest::of(schemata: true)->php(ProjectRoot::origin()), $off->php(ProjectRoot::origin())])
         ->toEqual([PhpCalls::inWith('PestWorkers::compilingSchemata()'), PhpCalls::inWith('PestWorkers::withoutSchemata()')]);
 });
@@ -92,7 +94,7 @@ it('boots mutants\' workers unless pest.bootMutants turns it off, a later layer 
     expect([Pest::none()->workers()->bootMutants(), $off->workers()->bootMutants(), $off->over(Pest::of(bootMutants: true))->workers()->bootMutants(), $off->over(Pest::of())->workers()->bootMutants()])
         ->toBe([true, false, true, false])
         ->and($off->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": false, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": false, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "fresh", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
         ->and([Pest::of(bootMutants: true)->php(ProjectRoot::origin()), $off->php(ProjectRoot::origin())])
         ->toEqual([PhpCalls::inWith('PestWorkers::bootingMutants()'), PhpCalls::inWith('PestWorkers::mutantsUnbooted()')]);
 });
@@ -117,7 +119,7 @@ it('judges a preloaded mutant again in a fresh run unless pest.preloaded says un
     expect([Pest::none()->preloaded(), $unjudged->preloaded(), $unjudged->over(Pest::of(preloaded: Preloaded::Fresh))->preloaded(), $unjudged->over(Pest::of())->preloaded()])
         ->toBe([Preloaded::Fresh, Preloaded::Unjudged, Preloaded::Fresh, Preloaded::Unjudged])
         ->and($unjudged->beneath(Choice::of('pest', Configs::options('{}'))))
-        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "unjudged", "childProcesses": "serve", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
+        ->toEqual(Choice::of('pest', Configs::options('{"patch": false, "canary": "mutation-canary", "bootTail": false, "workerOpcache": true, "schemata": true, "bootMutants": true, "bootChunks": false, "narrowedKills": "vouch", "longFilter": "set", "preloaded": "unjudged", "childProcesses": "serve", "childCoverage": "off", "pcovKept": [], "splitStream": {"enabled": false, "children": "cores", "changeCheck": true, "killersFirst": true, "killerStreams": false, "bootOnce": false, "reconnect": true, "judging": "whole", "fallbackOwnRun": true, "coveringTestsOnly": true, "parentDeadline": true, "deadlineBackoff": 2.0, "slowdownCarry": "shard", "firstFork": "cheapest", "partsPerProcess": 4, "reachableOnly": true, "earlyVerdicts": true}}')))
         ->and([Pest::of(preloaded: Preloaded::Fresh)->php(ProjectRoot::origin()), $unjudged->php(ProjectRoot::origin()), Pest::none()->php(ProjectRoot::origin())])
         ->toEqual([PhpCalls::inWith('Pest::preloadedFresh()'), PhpCalls::inWith('Pest::preloadedUnjudged()'), PhpCalls::inWith()])
         ->and([Pest::of(preloaded: Preloaded::Unjudged)->written(ProjectRoot::origin()), Pest::none()->written(ProjectRoot::origin())])
@@ -130,9 +132,22 @@ it('serves a mutant to the processes its tests start unless pest.childProcesses 
     expect([Pest::none()->childProcesses(), $off->childProcesses(), $off->over(Pest::of(childProcesses: ChildProcesses::Serve))->childProcesses(), $off->over(Pest::of())->childProcesses()])
         ->toBe([ChildProcesses::Serve, ChildProcesses::Off, ChildProcesses::Serve, ChildProcesses::Off])
         ->and([Pest::of(childProcesses: ChildProcesses::Serve)->php(ProjectRoot::origin()), $off->php(ProjectRoot::origin())])
-        ->toEqual([PhpCalls::inWith('Pest::childProcessesServed()'), PhpCalls::inWith('Pest::childProcessesOff()')])
+        ->toEqual([PhpCalls::inWith('PestChildren::processesServed()'), PhpCalls::inWith('PestChildren::processesOff()')])
         ->and($off->written(ProjectRoot::origin()))
         ->toEqual(Json::object(Member::of('pest', Json::object(Member::of('childProcesses', 'off')))));
+});
+
+it('counts no line a test\'s processes run unless pest.childCoverage says counted, a later layer winning, and writes it as the PHP config calls it', function (): void {
+    $counted = Pest::of(childCoverage: ChildCoverage::Counted);
+
+    expect([Pest::none()->childCoverage(), $counted->childCoverage(), $counted->over(Pest::of(childCoverage: ChildCoverage::Off))->childCoverage(), $counted->over(Pest::of())->childCoverage()])
+        ->toBe([ChildCoverage::Off, ChildCoverage::Counted, ChildCoverage::Off, ChildCoverage::Counted])
+        ->and([Pest::of(childCoverage: ChildCoverage::Off)->php(ProjectRoot::origin()), $counted->php(ProjectRoot::origin())])
+        ->toEqual([PhpCalls::inWith('PestChildren::coverageOff()'), PhpCalls::inWith('PestChildren::coverageCounted()')])
+        ->and($counted->written(ProjectRoot::origin()))
+        ->toEqual(Json::object(Member::of('pest', Json::object(Member::of('childCoverage', 'counted')))))
+        ->and($counted->beneath(Choice::of('pest', Configs::options('{}')))->options()->text(Key::of('childCoverage')))
+        ->toBe('counted');
 });
 
 it('writes pest.canary as the PHP config calls it, beside the switches', function (): void {

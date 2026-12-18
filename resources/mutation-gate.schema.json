@@ -4150,6 +4150,13 @@
                     ],
                     "default": "serve"
                 },
+                "childCoverage": {
+                    "enum": [
+                        "off",
+                        "counted"
+                    ],
+                    "default": "off"
+                },
                 "pcovKept": {
                     "type": "array",
                     "items": {
@@ -8939,6 +8946,12 @@
                             "enum": [
                                 "serve",
                                 "off"
+                            ]
+                        },
+                        "childCoverage": {
+                            "enum": [
+                                "off",
+                                "counted"
                             ]
                         },
                         "pcovKept": {

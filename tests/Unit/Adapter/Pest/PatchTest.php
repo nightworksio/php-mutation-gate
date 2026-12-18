@@ -155,7 +155,7 @@ it('marks every hunk it writes, one mark to a hunk, so another version\'s are fo
         MutatePlugin::FILES,
     ));
 
-    expect($marks)->toBe(41);
+    expect($marks)->toBe(42);
 });
 
 it('compiles each file\'s mutants into a schema and serves a switched mutant the schema, its switch in force, where the gate asks for schemata', function () use ($vendor, $source): void {
@@ -250,6 +250,16 @@ it('serves a class Composer autoloads by an autoloader, and starts the wrapper f
             Bridged::class,
         ))
         ->and($source($at, 'MutationTest.php'))->toContain(sprintf("\$envs['%s'] = '1';\n", GateVariable::SourcePinned->value));
+});
+
+it('takes a lock through the wrapper as asked, exclusive or shared, waiting or not, where it shipped taking every lock shared', function () use ($vendor, $source): void {
+    $at = $vendor();
+    Patch::applyIn($at, new PackageDirectory());
+
+    expect($source($at, 'Support/StreamWrapper.php'))
+        ->toContain("\$locking = \$operation & (LOCK_SH | LOCK_EX | LOCK_UN | LOCK_NB);\n")
+        ->toContain("return \$locking === 0 || flock(\$this->resource, \$locking);\n")
+        ->and(str_contains($source($at, 'Support/StreamWrapper.php'), 'return flock($this->resource, LOCK_SH);'))->toBeFalse();
 });
 
 it('plans what patching would write, writing nothing, and plans nothing once the patch is in place', function () use ($vendor, $source): void {

@@ -142,10 +142,11 @@ it('keeps a shard\'s mutants\' workers for its next chunk only where pest.bootCh
     expect([
         $kept->stepping($asking)->keepsChunkWorkers(),
         $kept->keepsChunkWorkers(),
+        $kept->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce))->keepsChunkWorkers(),
         $kept->working(PestWorkers::of(bootMutants: true))->stepping($asking)->keepsChunkWorkers(),
         $kept->working(PestWorkers::of(workerOpcache: true))->stepping($asking)->keepsChunkWorkers(),
         Patching::off()->stepping($asking)->keepsChunkWorkers(),
-    ])->toBe([true, false, false, false, false]);
+    ])->toBe([true, false, false, false, false, false]);
 });
 
 it('guards no switch of its schemata under pest.switchGuard off', function (): void {

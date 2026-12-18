@@ -32,6 +32,7 @@ use NightWorksIO\MutationGate\Tests\Contract\Runner\Mutators\PinnedIdentical;
 use NightWorksIO\MutationGate\Tests\Support\Tree;
 use Pest\Mutate\Mutators\Equality\SmallerToSmallerOrEqual;
 use Pest\Mutate\Mutators\Number\IncrementInteger;
+use Symfony\Component\Process\Process;
 
 $holds = [
     'holds:src/Adapter/Pest',
@@ -170,4 +171,26 @@ it('kills a mutant pinned by source by the test that reads its file, which the w
     expect(overrideJudgedBy($pest, 'ComparedSpec.php', 'Compared.php', Mutators::named('contract/PinnedIdentical')))->toBe([
         [12, 'contract/PinnedIdentical', MutantStatus::Killed, '', ['P\\Tests\\ComparedSpec::__pest_evaluable_it_compares_a_token_in_constant_time__as_its_file_says']],
     ]);
+})->skip(fn(): bool => ! Library::isInstalled(), 'the runner contracts job installs the fixture library')->group(...$holds);
+
+// A test's process holds a file's lock while the override serves another
+// file, as the runner contract's copies of their fixtures are held: a lock
+// taken exclusively is one no other handle takes until it is let go, or two
+// processes would each count a copy as theirs alone.
+it('takes a lock as asked while the override serves a file, so one held exclusively is held until it is let go, with Pest', function (): void {
+    Library::patched();
+    $script = <<<'PHP'
+        require 'vendor/autoload.php';
+        Pest\Mutate\Support\StreamWrapper::start(realpath('src/Money.php'), realpath('src/Money.php'));
+        $path = tempnam(sys_get_temp_dir(), 'lock');
+        $held = fopen($path, 'r');
+        $other = fopen($path, 'r');
+        $said = [flock($held, LOCK_EX), flock($other, LOCK_EX | LOCK_NB), flock($held, LOCK_UN), flock($other, LOCK_EX | LOCK_NB)];
+        unlink($path);
+        echo json_encode($said);
+        PHP;
+    $run = new Process([PHP_BINARY, '-r', $script], Tree::at(Library::DIRECTORY));
+    $run->run();
+
+    expect($run->getOutput())->toBe('[true,false,true,true]');
 })->skip(fn(): bool => ! Library::isInstalled(), 'the runner contracts job installs the fixture library')->group(...$holds);

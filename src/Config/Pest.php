@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Config;
 
-use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\LongFilter;
 use NightWorksIO\MutationGate\Core\Config\NarrowedKillTrust;
 use NightWorksIO\MutationGate\Core\Config\Preloaded;
@@ -12,8 +11,9 @@ use NightWorksIO\MutationGate\Core\Format\Json;
 
 /**
  * The Pest runner's own settings (ADR-0004): its patches, the group that shows
- * they work, and how a kill is judged: `pest`. How its workers boot and the
- * speed-ups it takes have builders of their own: PestWorkers and PestSpeedUps.
+ * they work, and how a kill is judged: `pest`. How its workers boot, the
+ * speed-ups it takes and what reaches the processes its tests start have
+ * builders of their own: PestWorkers, PestSpeedUps and PestChildren.
  */
 final readonly class Pest implements Setting
 {
@@ -128,18 +128,6 @@ final readonly class Pest implements Setting
     public static function preloadedUnjudged(): self
     {
         return new self(Json::at('pest.preloaded', Preloaded::Unjudged->value));
-    }
-
-    /** `pest.childProcesses`, `serve`: every PHP process a mutant's test starts runs the mutant, as by default. */
-    public static function childProcessesServed(): self
-    {
-        return new self(Json::at('pest.childProcesses', ChildProcesses::Serve->value));
-    }
-
-    /** `pest.childProcesses`, `off`: a process a test starts runs the file as it is on disk (ADR-0150). */
-    public static function childProcessesOff(): self
-    {
-        return new self(Json::at('pest.childProcesses', ChildProcesses::Off->value));
     }
 
     public function written(): Json
