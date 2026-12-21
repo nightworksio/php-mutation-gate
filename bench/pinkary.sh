@@ -19,7 +19,14 @@ bench_resolve require --dev --no-interaction --no-progress --no-scripts --with-a
   'nightworksio/mutation-gate:@dev' 'symfony/yaml:^8.1.11'
 bench_versions pestphp/pest pestphp/pest-plugin-mutate phpunit/phpunit nightworksio/mutation-gate
 # pinkary.com commits no lock of its front end, so its locked packages at the
-# pinned commit are bench/pinkary/package-lock.json's.
+# pinned commit are bench/pinkary/package-lock.json's. Its
+# @tailwindcss/typography 0.5.20 pins postcss-selector-parser 6.0.10 exactly,
+# below the release that fixes GHSA-rj75-hqrm-r3gf: the override that lock
+# was made with lifts that one edge to a fixed 6.1, and npm ci needs it in
+# package.json too.
+jq --indent 4 '.overrides = {"@tailwindcss/typography": {"postcss-selector-parser": "^6.1.6"}}' \
+  package.json > package.json.tmp
+mv package.json.tmp package.json
 cp "${GITHUB_WORKSPACE}/bench/pinkary/package-lock.json" package-lock.json
 npm ci --no-audit --no-fund
 npm run build
