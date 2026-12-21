@@ -10,7 +10,7 @@ to run before a push.
 
 | Workflow | Runs | On |
 |----------|------|----|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every gate on PHP and the scripts, hygiene, the site, Outbreak's core, Tally's counts and the package's own mutation gate | every pull request and push to `main`, and nightly |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every gate on PHP and the scripts, hygiene, the site, Outbreak's core, Tally's counts and the package's own mutation gate | every pull request and push to `main` |
 | [`pr.yml`](../../.github/workflows/pr.yml) | The pull request's commits, title and body, in one job `pr` | every pull request, and each edit of its title or body |
 | [`hygiene.yml`](../../.github/workflows/hygiene.yml) | actionlint, zizmor, typos, lychee, markdownlint, the line cap, gitleaks and osv-scanner, in one job `tools` | called by `ci.yml` |
 | [`site.yml`](../../.github/workflows/site.yml) | The docs site's build and its link checks | called by `ci.yml` and `pages.yml` |
@@ -37,7 +37,7 @@ says which PHP gates it needs
 documentation alone runs none of them, and a runner's contract legs run only
 where its adapter, its fixture or what every runner shares changed. Every job
 still reports, skipped where `scope` leaves it out, so each one can be a
-required check. A push to `main` and the nightly run take every job.
+required check. A push to `main` takes every job.
 
 ## The package's own gate
 

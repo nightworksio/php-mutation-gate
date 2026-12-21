@@ -4,10 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Every gate, every night, whatever merged: a pull request runs only the
-  # runner legs and the warm workers its paths reach.
-  schedule:
-    - cron: "0 3 * * *"
 
 permissions:
   contents: read
