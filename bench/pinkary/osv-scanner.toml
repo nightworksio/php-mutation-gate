@@ -1,6 +1,0 @@
-# The front end of pinkary.com at the commit bench/pinkary.json pins, which
-# the benchmark builds and never serves.
-[[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-ignoreUntil = 2027-01-01
-reason = "build-time only, never shipped or run by the gate; no fixed release"
