@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8461314613d4c56e9c2e0c56b6d18fdf",
+    "content-hash": "4e1934999b482bb8b070b6afd6458c7f",
     "packages": [
         {
             "name": "fidry/cpu-core-counter",
@@ -278,16 +278,16 @@
         },
         {
             "name": "symfony/console",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/console.git",
-                "reference": "5388b16641eb82281608d24f1f00f91db9522f89"
+                "reference": "a4d1531da6c392a76233dc52f6e3ab610f6dae20"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/console/zipball/5388b16641eb82281608d24f1f00f91db9522f89",
-                "reference": "5388b16641eb82281608d24f1f00f91db9522f89",
+                "url": "https://api.github.com/repos/symfony/console/zipball/a4d1531da6c392a76233dc52f6e3ab610f6dae20",
+                "reference": "a4d1531da6c392a76233dc52f6e3ab610f6dae20",
                 "shasum": ""
             },
             "require": {
@@ -354,7 +354,7 @@
                 "terminal"
             ],
             "support": {
-                "source": "https://github.com/symfony/console/tree/v8.2.1"
+                "source": "https://github.com/symfony/console/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -374,7 +374,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00"
+            "time": "2026-12-15T14:03:18+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
@@ -1209,16 +1209,16 @@
         },
         {
             "name": "symfony/string",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/string.git",
-                "reference": "ff35e30c29ec3bccb8acf58e8b31f196596f0475"
+                "reference": "ec5772c79eb8ed2d3467b88ba407f25bec5e1c43"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/string/zipball/ff35e30c29ec3bccb8acf58e8b31f196596f0475",
-                "reference": "ff35e30c29ec3bccb8acf58e8b31f196596f0475",
+                "url": "https://api.github.com/repos/symfony/string/zipball/ec5772c79eb8ed2d3467b88ba407f25bec5e1c43",
+                "reference": "ec5772c79eb8ed2d3467b88ba407f25bec5e1c43",
                 "shasum": ""
             },
             "require": {
@@ -1275,7 +1275,7 @@
                 "utf8"
             ],
             "support": {
-                "source": "https://github.com/symfony/string/tree/v8.2.1"
+                "source": "https://github.com/symfony/string/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -1295,7 +1295,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-09T11:01:32+00:00"
+            "time": "2026-12-15T16:58:10+00:00"
         }
     ],
     "packages-dev": [
@@ -2062,6 +2062,94 @@
             "time": "2026-11-25T19:20:28+00:00"
         },
         {
+            "name": "cucumber/gherkin",
+            "version": "v39.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/cucumber/gherkin-php.git",
+                "reference": "c3b8380d208970273d059d7758cb1c0decd916e5"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/cucumber/gherkin-php/zipball/c3b8380d208970273d059d7758cb1c0decd916e5",
+                "reference": "c3b8380d208970273d059d7758cb1c0decd916e5",
+                "shasum": ""
+            },
+            "require": {
+                "cucumber/messages": ">=31.0.0 <34",
+                "ext-mbstring": "*",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.51",
+                "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0 || ^13.0",
+                "psalm/plugin-phpunit": "^0.19.5",
+                "vimeo/psalm": "6.14.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Cucumber\\Gherkin\\": [
+                        "src/",
+                        "src-generated/"
+                    ]
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Gherkin parser",
+            "support": {
+                "source": "https://github.com/cucumber/gherkin-php/tree/v39.1.0"
+            },
+            "time": "2026-05-06T14:31:29+00:00"
+        },
+        {
+            "name": "cucumber/messages",
+            "version": "v33.0.4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/cucumber/messages-php.git",
+                "reference": "621f8ebc267a47c6ab8e8e3b09123d769aa3ddab"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/cucumber/messages-php/zipball/621f8ebc267a47c6ab8e8e3b09123d769aa3ddab",
+                "reference": "621f8ebc267a47c6ab8e8e3b09123d769aa3ddab",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3",
+                "phpunit/phpunit": "^13",
+                "psalm/plugin-phpunit": "^0.19",
+                "ramsey/uuid": "^4",
+                "vimeo/psalm": "^6"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Cucumber\\Messages\\": [
+                        "src",
+                        "src-generated"
+                    ]
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "JSON schema-based messages for Cucumber's inter-process communication",
+            "support": {
+                "source": "https://github.com/cucumber/messages-php/tree/v33.0.4"
+            },
+            "time": "2026-06-24T19:53:04+00:00"
+        },
+        {
             "name": "doctrine/deprecations",
             "version": "1.2.0",
             "source": {
@@ -2108,75 +2196,6 @@
                 "source": "https://github.com/doctrine/deprecations/tree/1.2.0"
             },
             "time": "2026-11-11T10:04:49+00:00"
-        },
-        {
-            "name": "doctrine/instantiator",
-            "version": "2.2.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/doctrine/instantiator.git",
-                "reference": "bf3870fbe25c1b5f4febaf281be76d1e2d86df30"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/doctrine/instantiator/zipball/bf3870fbe25c1b5f4febaf281be76d1e2d86df30",
-                "reference": "bf3870fbe25c1b5f4febaf281be76d1e2d86df30",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^8.4"
-            },
-            "require-dev": {
-                "doctrine/coding-standard": "^14",
-                "ext-pdo": "*",
-                "ext-phar": "*",
-                "phpbench/phpbench": "^1.7",
-                "phpstan/phpstan": "^2.3",
-                "phpstan/phpstan-phpunit": "^2.1",
-                "phpunit/phpunit": "^13.4.6"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Doctrine\\Instantiator\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Marco Pivetta",
-                    "email": "ocramius@gmail.com",
-                    "homepage": "https://ocramius.github.io/"
-                }
-            ],
-            "description": "A small, lightweight utility to instantiate objects in PHP without invoking their constructors",
-            "homepage": "https://www.doctrine-project.org/projects/instantiator.html",
-            "keywords": [
-                "constructor",
-                "instantiate"
-            ],
-            "support": {
-                "issues": "https://github.com/doctrine/instantiator/issues",
-                "source": "https://github.com/doctrine/instantiator/tree/2.2.0"
-            },
-            "funding": [
-                {
-                    "url": "https://www.doctrine-project.org/sponsorship.html",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://www.patreon.com/phpdoctrine",
-                    "type": "patreon"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/doctrine%2Finstantiator",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2026-11-15T20:06:55+00:00"
         },
         {
             "name": "entropy/entropy",
@@ -5015,91 +5034,83 @@
             "time": "2026-09-27T19:32:54+00:00"
         },
         {
-            "name": "phpspec/php-diff",
-            "version": "v1.1.3",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/phpspec/php-diff.git",
-                "reference": "fc1156187f9f6c8395886fe85ed88a0a245d72e9"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/phpspec/php-diff/zipball/fc1156187f9f6c8395886fe85ed88a0a245d72e9",
-                "reference": "fc1156187f9f6c8395886fe85ed88a0a245d72e9",
-                "shasum": ""
-            },
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "1.0.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-0": {
-                    "Diff": "lib/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "BSD-3-Clause"
-            ],
-            "authors": [
-                {
-                    "name": "Chris Boulton",
-                    "homepage": "http://github.com/chrisboulton"
-                }
-            ],
-            "description": "A comprehensive library for generating differences between two hashable objects (strings or arrays).",
-            "support": {
-                "source": "https://github.com/phpspec/php-diff/tree/v1.1.3"
-            },
-            "time": "2020-09-18T13:47:07+00:00"
-        },
-        {
             "name": "phpspec/phpspec",
-            "version": "8.4.0",
+            "version": "9.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpspec/phpspec.git",
-                "reference": "736e6303c4b02a108ce39cfdb26a5296f3db0e7a"
+                "reference": "ef83210a35d5cea1bcb56df9b23ba3db6de0c329"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpspec/phpspec/zipball/736e6303c4b02a108ce39cfdb26a5296f3db0e7a",
-                "reference": "736e6303c4b02a108ce39cfdb26a5296f3db0e7a",
+                "url": "https://api.github.com/repos/phpspec/phpspec/zipball/ef83210a35d5cea1bcb56df9b23ba3db6de0c329",
+                "reference": "ef83210a35d5cea1bcb56df9b23ba3db6de0c329",
                 "shasum": ""
             },
             "require": {
-                "doctrine/instantiator": "^1.3 || ^2",
+                "cucumber/gherkin": "^39.0",
+                "ext-mbstring": "*",
+                "ext-sockets": "*",
                 "ext-tokenizer": "*",
-                "php": "8.2.* || 8.3.* || 8.4.* || 8.5.* || 8.6.*",
-                "phpspec/php-diff": "^1.0",
-                "phpspec/prophecy": "^1.26.1",
-                "sebastian/exporter": "^3.1 || ^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/console": "^5.4 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/event-dispatcher": "^5.4 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/finder": "^5.4 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/process": "^5.4 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/yaml": "^5.4 || ^6.0 || ^7.0 || ^8.0"
+                "php": "8.3.* || 8.4.* || 8.5.* || 8.6.*",
+                "symfony/console": "^7.0 || ^8.0",
+                "symfony/yaml": "^7.4.23 || ^8.1.11"
             },
             "conflict": {
-                "sebastian/comparator": "<1.2.4"
+                "papi-ai/anthropic": "<0.19.3",
+                "papi-ai/azure-openai": "<0.16.5",
+                "papi-ai/cohere": "<0.16.7",
+                "papi-ai/deepseek": "<0.17.6",
+                "papi-ai/google": "<0.17.8",
+                "papi-ai/grok": "<0.17.5",
+                "papi-ai/groq": "<0.16.6",
+                "papi-ai/mistral": "<0.16.7",
+                "papi-ai/ollama": "<0.16.6",
+                "papi-ai/openai": "<0.17.6",
+                "papi-ai/papi-core": "<0.15.12"
             },
             "require-dev": {
-                "bamarni/composer-bin-plugin": "^1.8",
-                "behat/behat": "^3.14",
-                "phpunit/phpunit": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0",
-                "symfony/filesystem": "^5.4  || ^6.0 || ^7.0 || ^8.0",
-                "vimeo/psalm": "^7.0"
+                "friendsofphp/php-cs-fixer": "^3.75",
+                "papi-ai/papi-core": "^0.15.12",
+                "phpstan/phpstan": "^2.4",
+                "psr/http-message": "^2.0"
             },
             "suggest": {
-                "phpspec/nyan-formatters": "Adds Nyan formatters"
+                "ext-curl": "Required for AI features (pair, next, generate, refactor)",
+                "ext-dom": "For JUnit XML and Clover coverage reports",
+                "ext-pcov": "For code coverage, or ext-xdebug or ext-turbocov",
+                "ext-posix": "For terminal width detection",
+                "ext-readline": "For interactive pair mode",
+                "ext-turbocov": "For code coverage, or ext-pcov or ext-xdebug",
+                "ext-xdebug": "For code coverage, or ext-pcov or ext-turbocov",
+                "papi-ai/anthropic": "Anthropic Claude AI provider; ^0.19.3 or newer",
+                "papi-ai/azure-openai": "Azure OpenAI AI provider; ^0.16.5 or newer",
+                "papi-ai/cohere": "Cohere AI provider; ^0.16.7 or newer",
+                "papi-ai/deepseek": "DeepSeek AI provider; ^0.17.6 or newer",
+                "papi-ai/google": "Google Gemini AI provider; ^0.17.8 or newer",
+                "papi-ai/grok": "xAI Grok AI provider; ^0.17.5 or newer",
+                "papi-ai/groq": "Groq AI provider; ^0.16.6 or newer",
+                "papi-ai/mistral": "Mistral AI provider; ^0.16.7 or newer",
+                "papi-ai/ollama": "Local models through Ollama; ^0.16.6 or newer",
+                "papi-ai/openai": "OpenAI GPT AI provider; ^0.17.6 or newer",
+                "papi-ai/papi-core": "Required for AI features (pair, next, generate, refactor); ^0.15.12 or newer"
             },
             "bin": [
                 "bin/phpspec"
             ],
             "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "9.1.x-dev"
+                }
+            },
             "autoload": {
+                "files": [
+                    "src/PhpSpec/functions.php",
+                    "src/PhpSpec/Mock/functions.php",
+                    "src/PhpSpec/StoryBDD/functions.php",
+                    "src/PhpSpec/Browser/functions.php"
+                ],
                 "psr-0": {
                     "PhpSpec": "src/"
                 }
@@ -5123,7 +5134,7 @@
                     "homepage": "https://ciaranmcnulty.com/"
                 }
             ],
-            "description": "Specification-oriented BDD framework for PHP 7.1+",
+            "description": "Specification-oriented BDD framework for PHP 8.3+",
             "homepage": "http://phpspec.net/",
             "keywords": [
                 "BDD",
@@ -5136,80 +5147,9 @@
             ],
             "support": {
                 "issues": "https://github.com/phpspec/phpspec/issues",
-                "source": "https://github.com/phpspec/phpspec/tree/8.4.0"
+                "source": "https://github.com/phpspec/phpspec/tree/9.1.1"
             },
-            "time": "2026-12-01T13:37:11+00:00"
-        },
-        {
-            "name": "phpspec/prophecy",
-            "version": "v1.27.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/phpspec/prophecy.git",
-                "reference": "d9204008a440fb5356ed9904cf59dda034b347c1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/phpspec/prophecy/zipball/d9204008a440fb5356ed9904cf59dda034b347c1",
-                "reference": "d9204008a440fb5356ed9904cf59dda034b347c1",
-                "shasum": ""
-            },
-            "require": {
-                "doctrine/instantiator": "^1.2 || ^2.0",
-                "php": "8.2.* || 8.3.* || 8.4.* || 8.5.* || 8.6.*",
-                "phpdocumentor/reflection-docblock": "^5.2 || ^6.0",
-                "sebastian/comparator": "^3.0 || ^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0",
-                "sebastian/recursion-context": "^3.0 || ^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/deprecation-contracts": "^2.5 || ^3.1"
-            },
-            "require-dev": {
-                "php-cs-fixer/shim": "^3.93.1",
-                "phpspec/phpspec": "^6.0 || ^7.0 || ^8.0",
-                "phpstan/phpstan": "^2.1.13, <2.1.34 || ^2.1.39",
-                "phpunit/phpunit": "^11.0 || ^12.0 || ^13.0"
-            },
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "1.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Prophecy\\": "src/Prophecy"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Konstantin Kudryashov",
-                    "email": "ever.zet@gmail.com",
-                    "homepage": "http://everzet.com"
-                },
-                {
-                    "name": "Marcello Duarte",
-                    "email": "marcello.duarte@gmail.com"
-                }
-            ],
-            "description": "Highly opinionated mocking framework for PHP 5.3+",
-            "homepage": "https://github.com/phpspec/prophecy",
-            "keywords": [
-                "Double",
-                "Dummy",
-                "dev",
-                "fake",
-                "mock",
-                "spy",
-                "stub"
-            ],
-            "support": {
-                "issues": "https://github.com/phpspec/prophecy/issues",
-                "source": "https://github.com/phpspec/prophecy/tree/v1.27.0"
-            },
-            "time": "2026-12-01T12:34:35+00:00"
+            "time": "2026-12-14T11:33:53+00:00"
         },
         {
             "name": "phpstan/phpdoc-parser",
@@ -9562,16 +9502,16 @@
         },
         {
             "name": "symfony/yaml",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/yaml.git",
-                "reference": "2b59d67f959434da4d8bccd575d0d8eab5ffa74c"
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/2b59d67f959434da4d8bccd575d0d8eab5ffa74c",
-                "reference": "2b59d67f959434da4d8bccd575d0d8eab5ffa74c",
+                "url": "https://api.github.com/repos/symfony/yaml/zipball/0125834befd5ec35e087c7b4df9d4181a4837149",
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149",
                 "shasum": ""
             },
             "require": {
@@ -9615,7 +9555,7 @@
             "description": "Loads and dumps YAML files",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/yaml/tree/v8.2.1"
+                "source": "https://github.com/symfony/yaml/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -9635,7 +9575,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00"
+            "time": "2026-12-16T07:52:44+00:00"
         },
         {
             "name": "ta-tikoma/phpunit-architecture-test",
