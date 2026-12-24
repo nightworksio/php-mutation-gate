@@ -316,7 +316,7 @@ jobs:
             NAMED="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .default_branch)"
           fi
           echo "name=${NAMED}" >> "${GITHUB_OUTPUT}"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -392,7 +392,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: ${{ env.GATE_ACTION }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -499,7 +499,7 @@ jobs:
             NAMED="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .default_branch)"
           fi
           echo "name=${NAMED}" >> "${GITHUB_OUTPUT}"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -748,7 +748,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: ${{ env.GATE_ACTION }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -935,7 +935,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: ${{ env.GATE_ACTION }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -1259,7 +1259,7 @@ jobs:
         run: bash "${GATE_ACTION}/resources/action/services.sh" start "${RUNNER_TEMP}/mutation-gate-services"
       - name: Refuse an event the gate never runs under
         run: python3 "${GATE_ACTION}/resources/action/gate_action.py" guard
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -1445,7 +1445,7 @@ jobs:
         run: bash "${GATE_ACTION}/resources/action/services.sh" start "${RUNNER_TEMP}/mutation-gate-services"
       - name: Refuse an event the gate never runs under
         run: python3 "${GATE_ACTION}/resources/action/gate_action.py" guard
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -1589,7 +1589,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: ${{ env.GATE_ACTION }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -1713,7 +1713,7 @@ jobs:
               -H 'Accept: application/vnd.github.raw' > ".mutation-gate/publish/${file}" 2>/dev/null \
               || rm -f ".mutation-gate/publish/${file}"
           done
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
@@ -2065,7 +2065,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: ${{ env.GATE_ACTION }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           extensions: ${{ inputs.extensions }}
