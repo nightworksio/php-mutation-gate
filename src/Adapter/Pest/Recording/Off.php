@@ -6,7 +6,8 @@ namespace NightWorksIO\MutationGate\Adapter\Pest\Recording;
 
 /**
  * The plugin records nothing, guards nothing, names no killer, names no test,
- * orders no mutant's tests, stops no replay or times no test: the adapter did not start this Pest for that,
+ * orders no mutant's tests, stops no replay, times no test or names no test to its
+ * processes: the adapter did not start this Pest for that,
  * or this is, or is not, a mutant's own process.
  *
  * @internal
@@ -21,4 +22,5 @@ enum Off
     case Stopping;
     case TimingTests;
     case WatchingPackages;
+    case NamingToChildren;
 }

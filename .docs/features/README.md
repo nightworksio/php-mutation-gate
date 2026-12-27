@@ -47,6 +47,7 @@ More in [why a verdict can be trusted](trust.md).
 | A shard lost to its machine says so, and leaves its progress, the mutant it judged and the largest processes, as an artifact while it runs (`shards.progress`) | [0121](../decisions/0121-a-shard-lost-to-its-machine-says-so.md), [0157](../decisions/0157-a-ci-shard-leaves-its-progress-as-it-runs.md) |
 | Every process the gate starts held in a session of its own and, on Linux, a cgroup capped in memory and processes (`processes.group`, `processes.contain`, `processes.memory`, `processes.pids`) | [0158](../decisions/0158-the-gate-holds-every-process-it-starts-in-a-session-and-a-cgroup.md) |
 | A mutant reaches the PHP processes its tests start (`pest.childProcesses`) | [0150](../decisions/0150-a-mutant-reaches-the-php-processes-its-tests-start.md) |
+| A test's PHP processes count the lines they run as the test's (`pest.childCoverage`) | [0360](../decisions/0360-a-tests-php-processes-count-the-lines-they-run-as-the-tests.md) |
 | The gate's own pull request is judged by its base's build | [0140](../decisions/0140-the-gate-s-own-pull-request-is-judged-by-its-base-s-build.md) |
 
 ## Speed

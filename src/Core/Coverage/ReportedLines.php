@@ -72,6 +72,12 @@ final readonly class ReportedLines
         return new self($ids, $lines);
     }
 
+    /** These lines, each also run by every test whose PHP processes ran it (ADR-0360). */
+    public function counting(ChildLines $children): self
+    {
+        return new self($this->ids, $children->onto($this->ids, $this->lines));
+    }
+
     /**
      * The map of these lines, each file by the path the closure makes of its
      * path on disk: every test placed where a line first names it, file by

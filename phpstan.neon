@@ -248,6 +248,7 @@ services:
                 - src/Adapter/Testo/GateConfig.php # a project's testo.php returns whatever its code returns
                 - src/Adapter/Pest/Split/Zygote.php # a project's bootstrap/app.php returns whatever its code returns
                 - src/Adapter/Pest/Warm/Database/Laravel.php # Laravel's container hands its services untyped
+                - src/Adapter/Pest/ChildRecording.php # a coverage driver hands each file's lines untyped
                 - src/Adapter/Pest/Split/Reconnect/LaravelDatabases.php # Laravel's container hands its services untyped
                 - src/Adapter/Pest/ByName.php # a framework the gate does not require answers its calls untyped
                 - src/Adapter/Pest/Warm/Database/LaravelConfig.php # Laravel holds a connection's config untyped

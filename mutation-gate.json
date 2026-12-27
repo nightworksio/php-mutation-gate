@@ -110,7 +110,8 @@
         ]
     },
     "pest": {
-        "patch": true
+        "patch": true,
+        "childCoverage": "counted"
     },
     "splitStream": {
         "enabled": true

@@ -178,9 +178,11 @@ it('reaps each program it ends and closes its pipes, whether it exited or was st
 
 it('reads a program\'s progress afresh at each look, though it was read before the program grew it and no pipe was read between', function (): void {
     $progress = sprintf('%s/progress', Scratch::directory());
+    $go = sprintf('%s/go', Scratch::directory());
     file_put_contents($progress, 'a');
     $grows = sprintf(
-        'fclose(STDOUT); fclose(STDERR); usleep(500000); file_put_contents(%s, "b", FILE_APPEND); sleep(30);',
+        'fclose(STDOUT); fclose(STDERR); while (! file_exists(%s)) { usleep(10000); } file_put_contents(%s, "b", FILE_APPEND); sleep(30);',
+        var_export($go, return: true),
         var_export($progress, return: true),
     );
     $running = Started::command(
@@ -191,7 +193,11 @@ it('reads a program\'s progress afresh at each look, though it was read before t
     $read = [$running->endedBy(0.5)];
     Running::awaitAny(Seconds::of(0.2));
     $read = [...$read, $running->endedBy(0.6), $running->endedBy(1.0)];
-    Running::awaitAny(Seconds::of(1.5));
+    touch($go);
+
+    for ($waited = 0; file_get_contents($progress) !== 'ab' && $waited < 300; ++$waited) {
+        Running::awaitAny(Seconds::of(0.1));
+    }
 
     expect([...$read, $running->endedBy(4.0), $running->endedBy(8.0)])->toEqual(array_fill(0, 5, NotGiven::value()))
         ->and($running->endedBy(9.5))->toEqual(Ran::silenced('', '')->took(Seconds::of(9.5)));

@@ -136,6 +136,12 @@ enum GateVariable: string
     case TimedTests = 'MUTATION_GATE_TIMED_TESTS';
 
     /**
+     * The directory each PHP process a coverage run's test starts writes the lines it ran to, where
+     * `pest.childCoverage` counts them: each process of the run names its test to those it starts (ADR-0360).
+     */
+    case ChildLines = 'MUTATION_GATE_CHILD_LINES';
+
+    /**
      * Set in a mutant's own run where its mutator is pinned by source, so the
      * run serves its file through the wrapper a test reads it by (see
      * ServedClasses); unset in every other run.

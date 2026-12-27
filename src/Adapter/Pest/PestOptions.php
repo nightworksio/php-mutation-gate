@@ -8,7 +8,6 @@ use Closure;
 
 use function ini_get;
 use function is_bool;
-use function is_string;
 
 use NightWorksIO\MutationGate\Adapter\Pest\Split\StreamOptions;
 use NightWorksIO\MutationGate\Core\CannotJudge;
@@ -16,6 +15,7 @@ use NightWorksIO\MutationGate\Core\Composer\PackageFiles;
 use NightWorksIO\MutationGate\Core\Config\Absent;
 use NightWorksIO\MutationGate\Core\Config\BoundsOptions;
 use NightWorksIO\MutationGate\Core\Config\BuiltinRunner;
+use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\Config\Invalid;
@@ -62,7 +62,8 @@ use function sprintf;
  * `valueReaders` and `narrow`, which steps of a run are on (ADR-0142), all
  * of them by default; `narrowedKills`, `vouch` by default, `longFilter`,
  * `set` by default (ADR-0138, ADR-0142, ADR-0168), `preloaded`, `fresh` by
- * default (ADR-0148), and `childProcesses`, `serve` by default (ADR-0150);
+ * default (ADR-0148), `childProcesses`, `serve` by default (ADR-0150), and
+ * `childCoverage`, `off` by default (ADR-0360);
  * `splitStream`,
  * whether and how a patched run judges its mutants in split streams
  * (ADR-0117), off by default; `tests`, the directories the tests live
@@ -128,6 +129,12 @@ final readonly class PestOptions
             ChildProcesses::Serve,
             ChildProcesses::tryFrom(...),
         );
+        $counting = self::chosen(
+            $options,
+            ConfigPest::CHILD_COVERAGE,
+            ChildCoverage::Off,
+            ChildCoverage::tryFrom(...),
+        );
 
         return match (true) {
             $patch instanceof Problem => Invalid::because($patch),
@@ -148,6 +155,7 @@ final readonly class PestOptions
             $judging instanceof Problem => Invalid::because($judging),
             $rejudging instanceof Problem => Invalid::because($rejudging),
             $serving instanceof Problem => Invalid::because($serving),
+            $counting instanceof Problem => Invalid::because($counting),
             default => new self(
                 self::patchingOf($patch, $canary)
                     ->working(PestWorkers::of(
@@ -167,6 +175,7 @@ final readonly class PestOptions
                             $rejudging,
                             $serving,
                             $pcovKept instanceof Listed ? [...$pcovKept] : [],
+                            $counting,
                         ),
                     ),
                 $tests instanceof NotGiven ? Paths::of(TestsDirectory::conventional()) : $tests,
@@ -207,14 +216,13 @@ final readonly class PestOptions
             return $read;
         }
 
-        $prepended = ini_get('auto_prepend_file');
         $project = Project::at(
             self::ROOT,
             $read->tests,
             Workspace::root(),
             $vendor,
             $placing,
-            is_string($prepended) ? $prepended : '',
+            (string) ini_get('auto_prepend_file'),
         );
         $loading = $archive instanceof OwnArchive
             ? ArchiveLoading::writtenFor($project, $archive, GatePlugins::listedIn($project, $packages), $plugin)
@@ -273,7 +281,7 @@ final readonly class PestOptions
     /**
      * The case of an enum an option names, read by the enum, this one where it names none, or why it names no case.
      *
-     * @template E of NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses
+     * @template E of NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses|ChildCoverage
      *
      * @param  E                         $standard
      * @param  Closure(string): (E|null) $read
@@ -282,9 +290,9 @@ final readonly class PestOptions
     private static function chosen(
         Options $options,
         string $key,
-        NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses $standard,
+        NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses|ChildCoverage $standard,
         Closure $read,
-    ): NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses|Problem {
+    ): NarrowedKillTrust|LongFilter|Duplicates|Preloaded|ChildProcesses|ChildCoverage|Problem {
         $named = $options->text(Key::of($key));
 
         return match (true) {

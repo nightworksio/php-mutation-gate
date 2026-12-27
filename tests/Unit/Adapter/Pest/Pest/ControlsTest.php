@@ -9,10 +9,15 @@ use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Invocation;
 use NightWorksIO\MutationGate\Adapter\Pest\Patching;
 use NightWorksIO\MutationGate\Adapter\Pest\Pest;
+use NightWorksIO\MutationGate\Adapter\Pest\PestSteps;
 use NightWorksIO\MutationGate\Adapter\Pest\Printed;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
 use NightWorksIO\MutationGate\Adapter\Pest\Selection;
 use NightWorksIO\MutationGate\Adapter\Runtime\CapDirectory;
+use NightWorksIO\MutationGate\Core\Config\Duplicates;
+use NightWorksIO\MutationGate\Core\Config\LongFilter;
+use NightWorksIO\MutationGate\Core\Config\NarrowedKillTrust;
+use NightWorksIO\MutationGate\Core\Config\Toggles;
 use NightWorksIO\MutationGate\Core\Config\Triage;
 use NightWorksIO\MutationGate\Core\Control\Control;
 use NightWorksIO\MutationGate\Core\Control\ControlRun;
@@ -27,6 +32,7 @@ use NightWorksIO\MutationGate\Core\OwnScript;
 use NightWorksIO\MutationGate\Core\Runner\IniScan;
 use NightWorksIO\MutationGate\Core\Runner\MutationRequest;
 use NightWorksIO\MutationGate\Core\Runner\MutationResult;
+use NightWorksIO\MutationGate\Core\Runner\PhpUnitOption;
 use NightWorksIO\MutationGate\Core\Runner\Pool;
 use NightWorksIO\MutationGate\Core\Runner\ProcessCount;
 use NightWorksIO\MutationGate\Core\Runner\Ran;
@@ -193,6 +199,25 @@ it('runs each control through the client of a warm worker where runner.workers f
 })->with([
     'fork' => [Workers::Fork, true],
     'mutants' => [Workers::Mutants, false],
+]);
+
+it('names a control\'s tests in a file, where Pest\'s filter cannot hold them, only where a patched run sets them as pest.longFilter says, run now or started', function (Patching $patching, bool $started, bool $named): void {
+    $shell = ShellFake::answering(Ran::finished(succeeded: true, output: '')->took(Seconds::of(0.4)));
+    $pest = new Pest(PestCases::project(), $shell, $patching, new CapDirectory(), new PackageDirectory(), Triage::standard()->limits()->bounds());
+    $many = array_map(static fn(int $test): TestId => TestId::of(sprintf('P\Tests\MoneySpec::__pest_evaluable_it_adds_case_%04d_of_a_long_data_set', $test)), range(1, 2000));
+    $controls = UnmutatedControls::of(Control::of(Path::of('src/Money.php'), TestIds::of(...$many), Seconds::of(5.0)));
+
+    $started ? $pest->controlsStarted(PestCases::money(), $controls)->taken() : $pest->controls(PestCases::money(), $controls);
+    $option = sprintf('%s=', PhpUnitOption::TestIdFilterFile->value);
+    $files = array_filter($shell->commands()[0]->arguments(), static fn(string $argument): bool => str_starts_with($argument, $option));
+
+    expect($files !== [])->toBe($named);
+})->with([
+    'set, run now' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), false, true],
+    'set, started' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, true],
+    'files, run now' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), false, false],
+    'files, started' => [fn(): Patching => PestCases::canary()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Files, Duplicates::JudgeOnce)), true, false],
+    'unpatched, started' => [fn(): Patching => Patching::off()->stepping(PestSteps::of(Toggles::none(), NarrowedKillTrust::Vouch, LongFilter::Set, Duplicates::JudgeOnce)), true, false],
 ]);
 
 it('starts the unmutated controls of a run beside its survivors\' runs again, and reads what they found once taken', function (): void {

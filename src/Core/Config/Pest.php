@@ -16,7 +16,8 @@ use function sprintf;
  * whether the verification tail's workers boot the project (ADR-0075),
  * how Pest's warm workers compile, serve and boot each mutant's run
  * (ADR-0088, ADR-0091), and what becomes of a mutant whose file its own run
- * loaded first (ADR-0148): `pest`; and whether a patched run judges its
+ * loaded first (ADR-0148), and whether the lines a test's PHP processes run
+ * are the test's (ADR-0360): `pest`; and whether a patched run judges its
  * mutants in split streams (ADR-0117): `splitStream`.
  */
 final readonly class Pest implements Part
@@ -33,6 +34,9 @@ final readonly class Pest implements Part
     /** The key and option that say whether a mutant is served to the PHP processes its tests start (ADR-0150). */
     public const string CHILD_PROCESSES = 'childProcesses';
 
+    /** The key and option that say whether the lines a test's PHP processes run are the test's (ADR-0360). */
+    public const string CHILD_COVERAGE = 'childCoverage';
+
     private const string CANARY = 'mutation-canary';
 
     private function __construct(
@@ -45,6 +49,7 @@ final readonly class Pest implements Part
         private Preloaded|Absent $preloaded,
         private ChildProcesses|Absent $childProcesses,
         private PcovKept $pcovKept,
+        private ChildCoverage|Absent $childCoverage,
     ) {
     }
 
@@ -62,6 +67,7 @@ final readonly class Pest implements Part
         Preloaded|Absent $preloaded = new Absent(),
         ChildProcesses|Absent $childProcesses = new Absent(),
         Listed|Absent $pcovKept = new Absent(),
+        ChildCoverage|Absent $childCoverage = new Absent(),
     ): self {
         return new self(
             $patch,
@@ -73,6 +79,7 @@ final readonly class Pest implements Part
             $preloaded,
             $childProcesses,
             PcovKept::of($pcovKept),
+            $childCoverage,
         );
     }
 
@@ -81,7 +88,18 @@ final readonly class Pest implements Part
     {
         $none = new Absent();
 
-        return new self($none, $none, PestWorkers::of(), $splitStream, $none, $none, $none, $none, PcovKept::of());
+        return new self(
+            $none,
+            $none,
+            PestWorkers::of(),
+            $splitStream,
+            $none,
+            $none,
+            $none,
+            $none,
+            PcovKept::of(),
+            $none,
+        );
     }
 
     public static function none(): self
@@ -106,6 +124,7 @@ final readonly class Pest implements Part
             $workers->bootChunks(),
             $none->preloaded(),
             $none->childProcesses(),
+            childCoverage: $none->childCoverage(),
         )->over(self::splitting(SplitStream::standard()));
     }
 
@@ -122,6 +141,7 @@ final readonly class Pest implements Part
                 Absent::laid($this->preloaded, $later->preloaded),
                 Absent::laid($this->childProcesses, $later->childProcesses),
                 $this->pcovKept->over($later->pcovKept),
+                Absent::laid($this->childCoverage, $later->childCoverage),
             )
             : $this;
     }
@@ -154,6 +174,15 @@ final readonly class Pest implements Part
     public function childProcesses(): ChildProcesses
     {
         return $this->childProcesses instanceof ChildProcesses ? $this->childProcesses : ChildProcesses::Serve;
+    }
+
+    /**
+     * `pest.childCoverage`: whether the lines the PHP processes a test starts run are the test's in a coverage run
+     * the gate starts; `off` unless a layer says (ADR-0360).
+     */
+    public function childCoverage(): ChildCoverage
+    {
+        return $this->childCoverage instanceof ChildCoverage ? $this->childCoverage : ChildCoverage::Off;
     }
 
     /** Whether the optional Pest patches are applied. */
@@ -217,6 +246,7 @@ final readonly class Pest implements Part
                 Member::of(self::LONG_FILTER, $this->longFilter()->value),
                 Member::of(self::PRELOADED, $this->preloaded()->value),
                 Member::of(self::CHILD_PROCESSES, $this->childProcesses()->value),
+                Member::of(self::CHILD_COVERAGE, $this->childCoverage()->value),
                 $this->pcovKept->option(),
                 $this->splitStream->option(),
             );
@@ -255,6 +285,12 @@ final readonly class Pest implements Part
                             ? $this->childProcesses->value
                             : $this->childProcesses,
                     ),
+                    Member::of(
+                        self::CHILD_COVERAGE,
+                        $this->childCoverage instanceof ChildCoverage
+                            ? $this->childCoverage->value
+                            : $this->childCoverage,
+                    ),
                     $this->pcovKept->written($origin),
                 ),
             ),
@@ -274,6 +310,7 @@ final readonly class Pest implements Part
                 ...$this->longFilter instanceof LongFilter ? [$this->longFilter->php()] : [],
                 ...$this->preloaded instanceof Preloaded ? [$this->preloaded->php()] : [],
                 ...$this->childProcesses instanceof ChildProcesses ? [$this->childProcesses->php()] : [],
+                ...$this->childCoverage instanceof ChildCoverage ? [$this->childCoverage->php()] : [],
             ]))
             ->and($this->pcovKept->php($origin))
             ->and($this->splitStream->php());

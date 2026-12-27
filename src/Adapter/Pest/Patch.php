@@ -62,6 +62,11 @@ use function sprintf;
  *   one fails in a mutant's run whatever the mutant changes. The override
  *   raises no warning of its own; PHP warns of a failed stat where the caller
  *   did not ask for quiet (`STREAM_URL_STAT_QUIET`), as it does without it.
+ * - While the override serves a file, a lock is taken as asked: exclusive or
+ *   shared, waiting or not, or let go. The override shipped takes every lock
+ *   shared and waits for it, so two processes that each lock a file
+ *   exclusively both hold it, and one that tests whether a lock is free
+ *   finds it free though another holds it.
  * - How a mutant's own run that failed ended, its code and whether a signal
  *   ended it, is recorded by its mutated copy (see Ending).
  * - Where the gate names a directory for warm workers, each mutant's own run
@@ -299,6 +304,24 @@ final readonly class Patch
                     }
 
                     return $link ? lstat($path) : stat($path);
+        PHP;
+
+    private const string LOCK_SHIPS = <<<'PHP'
+            public function stream_lock(int $operation): bool
+            {
+                return flock($this->resource, LOCK_SH);
+            }
+        PHP;
+
+    private const string LOCK_BECOMES = <<<'PHP'
+            public function stream_lock(int $operation): bool
+            {
+                {MARK} a lock is taken as asked, exclusive or shared, waiting or not, or let go;
+                // asked with no operation, as a write with LOCK_EX asks first, it says that it can.
+                $locking = $operation & (LOCK_SH | LOCK_EX | LOCK_UN | LOCK_NB);
+
+                return $locking === 0 || flock($this->resource, $locking);
+            }
         PHP;
 
     private const string FILTER_SHIPS = <<<'PHP'
@@ -920,6 +943,7 @@ final readonly class Patch
                 sprintf(self::PINNED_BECOMES, Bridged::class, GateVariable::SourcePinned->value),
             ),
             Hunk::in(self::STREAM_WRAPPER, self::STAT_SHIPS, self::STAT_BECOMES),
+            Hunk::in(self::STREAM_WRAPPER, self::LOCK_SHIPS, self::LOCK_BECOMES),
             Hunk::in(self::GENERATOR, self::AFRESH_SHIPS, sprintf(self::AFRESH_BECOMES, Schemata::class)),
             Hunk::in(self::GENERATOR, self::SITED_SHIPS, sprintf(self::SITED_BECOMES, Schemata::class)),
             Hunk::in(self::GENERATOR, self::COMPILED_SHIPS, sprintf(self::COMPILED_BECOMES, Schemata::class)),

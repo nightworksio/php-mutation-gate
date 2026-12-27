@@ -21,6 +21,7 @@ use NightWorksIO\MutationGate\Adapter\Pest\Order\Seeder;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\EndedInTest;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Guard;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Killers;
+use NightWorksIO\MutationGate\Adapter\Pest\Recording\NamedToChildren;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Naming;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Off;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
@@ -54,7 +55,8 @@ use function register_shutdown_function;
  * process it runs the tests in that order and names the test that killed the
  * mutant. In a run that lists the tests for the adapter, it names each test
  * the suite loaded, and in the adapter's coverage run it times every test
- * that finished (see TimedTests). In a child a warm worker forked, it readies the test
+ * that finished (see TimedTests) and, where it counts the lines of a test's
+ * processes, names each test to them (see NamedToChildren). In a child a warm worker forked, it readies the test
  * databases from what the worker handed it (see Warm\Database\WarmDatabase).
  *
  * Pest loads this class before pest-plugin-mutate puts a mutated file in the
@@ -115,6 +117,7 @@ final class Plugin implements Bootable, HandlesArguments
         $this->seeder = Seeder::fromEnvironment();
         $this->stop = ReplayStop::fromEnvironment(Facade::instance());
         TimedTests::fromEnvironment();
+        NamedToChildren::fromEnvironment();
         MutantsAtOnce::fromEnvironment();
 
         if ($this->guard instanceof Guard || $this->naming instanceof Naming || $this->killers instanceof Killers) {

@@ -16,6 +16,7 @@ use function filesize;
 use function is_file;
 
 use NightWorksIO\MutationGate\Core\CannotJudge;
+use NightWorksIO\MutationGate\Core\Coverage\ChildLines;
 use NightWorksIO\MutationGate\Core\Coverage\CoverageMap;
 use NightWorksIO\MutationGate\Core\Coverage\PhpReport;
 use NightWorksIO\MutationGate\Core\Coverage\ReportedLines;
@@ -68,6 +69,12 @@ final readonly class CoverageFile implements Covering
         }
 
         return $this->lines->map($project->relative(...), ...$timed);
+    }
+
+    /** This map, with the lines each test's PHP processes ran as the test's own (ADR-0360). */
+    public function counting(ChildLines $children): self
+    {
+        return new self($this->lines->counting($children), $this->durations);
     }
 
     public function testsCovering(DiskPath $file, Line $first, Line $last): TestIds

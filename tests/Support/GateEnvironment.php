@@ -7,6 +7,7 @@ namespace NightWorksIO\MutationGate\Tests\Support;
 use function array_map;
 use function getenv;
 
+use NightWorksIO\MutationGate\Adapter\Pest\ChildRecording;
 use NightWorksIO\MutationGate\Adapter\Pest\GateVariable;
 use NightWorksIO\MutationGate\Adapter\Pest\Recording\Recorder;
 use NightWorksIO\MutationGate\Core\Runner\ChildVariable;
@@ -35,6 +36,7 @@ final class GateEnvironment
             Recorder::MUTATED,
             IniScan::KEPT,
             IniScan::ADDED,
+            ChildRecording::TEST,
         ];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NightWorksIO\MutationGate\Adapter\Pest;
 
+use NightWorksIO\MutationGate\Core\Config\ChildCoverage;
 use NightWorksIO\MutationGate\Core\Config\ChildProcesses;
 use NightWorksIO\MutationGate\Core\Config\Duplicates;
 use NightWorksIO\MutationGate\Core\Config\LongFilter;
@@ -17,7 +18,8 @@ use NightWorksIO\MutationGate\Core\Config\Toggles;
  * a narrowed kill needs before it counts, what a run selects where its filter cannot be passed, whether
  * mutants that are one program are judged once, whether a shard's chunks keep their mutants' workers, what
  * becomes of a mutant whose file its own run loaded first, and whether the PHP processes a mutant's tests start
- * run it too (ADR-0023, ADR-0137, ADR-0138, ADR-0142, ADR-0148, ADR-0150).
+ * run it too, and whether the lines those processes run are their test's in a coverage run (ADR-0023, ADR-0137,
+ * ADR-0138, ADR-0142, ADR-0148, ADR-0150, ADR-0360).
  *
  * @internal
  */
@@ -33,6 +35,7 @@ final readonly class PestSteps
         private Preloaded $preloaded = Preloaded::Fresh,
         private ChildProcesses $childProcesses = ChildProcesses::Serve,
         private array $pcovKept = [],
+        private ChildCoverage $childCoverage = ChildCoverage::Off,
     ) {
     }
 
@@ -51,6 +54,7 @@ final readonly class PestSteps
         Preloaded $preloaded = Preloaded::Fresh,
         ChildProcesses $childProcesses = ChildProcesses::Serve,
         array $pcovKept = [],
+        ChildCoverage $childCoverage = ChildCoverage::Off,
     ): self {
         return new self(
             $toggles,
@@ -61,6 +65,7 @@ final readonly class PestSteps
             $preloaded,
             $childProcesses,
             $pcovKept,
+            $childCoverage,
         );
     }
 
@@ -79,6 +84,12 @@ final readonly class PestSteps
     public function childProcesses(): ChildProcesses
     {
         return $this->childProcesses;
+    }
+
+    /** Whether the lines a test's PHP processes run are the test's in a coverage run, as `pest.childCoverage` says. */
+    public function childCoverage(): ChildCoverage
+    {
+        return $this->childCoverage;
     }
 
     /** What becomes of a mutant whose file its own run loaded first, as `pest.preloaded` says (ADR-0148). */

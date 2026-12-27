@@ -63,16 +63,26 @@ final readonly class PcovReach
     /** @return list<string> the options of PHP's command line that set both */
     public function options(): array
     {
-        $vendor = preg_quote($this->vendor, self::DELIMITER);
-        $excluded = $this->kept === ''
-            ? sprintf(self::WITHIN, $vendor)
-            : sprintf(self::WITHIN_BUT, $vendor, preg_quote($this->kept, self::DELIMITER));
+        [$directory, $excluded] = $this->settings();
 
         return [
             self::SETS,
-            sprintf(self::SETTING, self::DIRECTORY, $this->root),
+            sprintf(self::SETTING, self::DIRECTORY, $directory),
             self::SETS,
             sprintf(self::SETTING, self::EXCLUDE, $excluded),
+        ];
+    }
+
+    /** @return array{string, string} the values of both: the directory pcov collects from, then what it leaves out */
+    public function settings(): array
+    {
+        $vendor = preg_quote($this->vendor, self::DELIMITER);
+
+        return [
+            $this->root,
+            $this->kept === ''
+                ? sprintf(self::WITHIN, $vendor)
+                : sprintf(self::WITHIN_BUT, $vendor, preg_quote($this->kept, self::DELIMITER)),
         ];
     }
 }

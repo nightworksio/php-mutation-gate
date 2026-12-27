@@ -120,9 +120,9 @@ final class OwnFixtures
         self::sweptBeside(sprintf('%s/%s', Tree::root(), $fixture));
         $lock = self::locked($into);
         FixtureCopy::copied(sprintf('%s/%s', Tree::root(), $fixture), $into);
-        register_shutdown_function(static function () use ($into, $lock): void {
-            self::removed($into);
-            $lock->flock(LOCK_UN);
+        $maker = getmypid();
+        register_shutdown_function(static function () use ($into, $lock, $maker): void {
+            self::ended($into, $lock, $maker);
         });
 
         return $copy;
@@ -182,6 +182,21 @@ final class OwnFixtures
                 $lock->flock(LOCK_UN);
             }
         }
+    }
+
+    /**
+     * A copy removed and its lock let go as the process that made it ends,
+     * and left as it is where a process forked from that one ends: the fork
+     * shares the lock, and its maker still runs in the copy.
+     */
+    private static function ended(string $copy, SplFileObject $lock, int|false $maker): void
+    {
+        if (getmypid() !== $maker) {
+            return;
+        }
+
+        self::removed($copy);
+        $lock->flock(LOCK_UN);
     }
 
     /** A copy and its lock removed. */
