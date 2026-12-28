@@ -88,7 +88,7 @@ jobs:
             ~/.cargo/registry/cache
             outbreak/target
           key: outbreak-clippy-${{ runner.arch }}-${{ hashFiles('outbreak/rust-toolchain.toml', 'outbreak/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -131,7 +131,7 @@ jobs:
             ~/.cargo/registry/cache
             outbreak/target
           key: outbreak-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('outbreak/rust-toolchain.toml', 'outbreak/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -164,7 +164,7 @@ jobs:
             ~/.cargo/registry/cache
             outbreak/target
           key: outbreak-coverage-${{ runner.arch }}-${{ hashFiles('outbreak/rust-toolchain.toml', 'outbreak/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -258,7 +258,7 @@ jobs:
             ~/.cargo/registry/cache
             outbreak/target
           key: outbreak-msrv-${{ runner.arch }}-${{ hashFiles('outbreak/Cargo.toml', 'outbreak/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -370,7 +370,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: outbreak-mutants-${{ hashFiles('outbreak/rust-toolchain.toml', 'outbreak/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -502,7 +502,7 @@ jobs:
             outbreak/target
           key: outbreak-boundary-${{ runner.arch }}-${{ hashFiles('outbreak/rust-toolchain.toml', 'outbreak/Cargo.lock') }}
       - run: cargo build --release --locked --package outbreak
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: pcov
@@ -655,7 +655,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           coverage: none
